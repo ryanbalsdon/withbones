@@ -17,6 +17,14 @@ all: build/libwithbones.a
 build/libwithbones.a: $(objects)
 	$(AR) rcs $@ $^
 
+# Build a patched copy so the pinned submodule remains a clean checkout.
+build/libr/src/R_String.c: libr/src/R_String.c patches/libr-string.patch
+	@mkdir -p $(@D)
+	patch -s -o $@ $< < patches/libr-string.patch
+
+build/libr/src/R_String.o: build/libr/src/R_String.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
 build/%.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@

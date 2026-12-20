@@ -37,6 +37,11 @@ WithBones_Sprite_Mesh* WithBones_Sprite_Mesh_alloc(void);
 WithBones_Sprite_Mesh* WithBones_Sprite_Mesh_reset(WithBones_Sprite_Mesh* self);
 WithBones_Sprite_Mesh* WithBones_Sprite_Mesh_free(WithBones_Sprite_Mesh* self);
 
+// Borrowed buffers contain XYZ and UV values respectively, valid until the next mesh update.
+int WithBones_Sprite_Mesh_vertexCount(const WithBones_Sprite_Mesh* self);
+const float* WithBones_Sprite_Mesh_getVertexBuffer(const WithBones_Sprite_Mesh* self);
+const float* WithBones_Sprite_Mesh_getTexCoordBuffer(const WithBones_Sprite_Mesh* self);
+
 void WithBones_Sprite_Mesh_beginCompiling(WithBones_Sprite_Mesh* self);
 void WithBones_Sprite_Mesh_endCompiling(WithBones_Sprite_Mesh* self);
 

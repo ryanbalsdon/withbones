@@ -46,6 +46,7 @@ void WithBones_Texture_load(WithBones_Texture* self, const char* textureFileName
 void WithBones_Texture_loadData(WithBones_Texture* self, const char* textureFileName, int keepData);
 
 //Returns the data array. If the data array is null, it's first re-loaded.
+unsigned int WithBones_Texture_getID(const WithBones_Texture* self);
 void* WithBones_Texture_getData(WithBones_Texture* self);
 
 WithBones_Size WithBones_Texture_size(WithBones_Texture* self);

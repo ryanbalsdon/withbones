@@ -166,8 +166,8 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_previousOrCurren
 }
 
 void WithBones_Sprite_Animation_updateCurrentFrame(WithBones_Sprite_Animation* self, WithBones_Sprite_Animation_Frame currentFrame[WithBones_Animation_Keyframe_Type_Size], float currentTime) {
-	while (self->doLoop && currentTime >= self->length)
-		currentTime -= self->length;
+	if (self->doLoop && self->length > 0 && currentTime >= self->length)
+		currentTime = fmodf(currentTime, self->length);
 
 	for (int i=0; i<WithBones_Animation_Keyframe_Type_Size; i++) {
 		WithBones_Sprite_Animation_Keyframe* nextKeyframe = WithBones_Sprite_Animation_nextOrCurrentKeyframe(self,i, currentTime);
@@ -273,6 +273,7 @@ R_Dictionary* WithBones_Sprite_Animation_toWhit(WithBones_Sprite_Animation* self
 	return whit;
 }
 WithBones_Sprite_Animation* WithBones_Sprite_Animation_fromWhit(WithBones_Sprite_Animation* self, R_Dictionary* whit) {
+	if (!whit || !R_Dictionary_getString(whit, "name")) return NULL;
 	WithBones_Sprite_Animation_reset(self);
 	WithBones_Sprite_Animation_setName(self, R_Dictionary_getString(whit, "name"));
 	self->length = R_Dictionary_getFloat(whit, "length");

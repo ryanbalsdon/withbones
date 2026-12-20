@@ -4,8 +4,6 @@
 #include <string.h>
 #include "WithBones_Sprite_Mesh.h"
 
-float* WithBones_Sprite_Mesh_getVertexBuffer(WithBones_Sprite_Mesh* self);
-
 
 int main(void) {
 	WithBones_Sprite_Mesh* mesh = NULL;
@@ -30,7 +28,7 @@ int main(void) {
 	WithBones_Sprite_Mesh_addVertices(mesh, vertices, tex, colours, 3);
 	WithBones_Sprite_Mesh_endCompiling(mesh);
 
-	float* vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
+	const float* vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
 	assert(memcmp(vertexOut, vertices, 9*sizeof(float)) == 0);
 
 	//unneccessary visualisation

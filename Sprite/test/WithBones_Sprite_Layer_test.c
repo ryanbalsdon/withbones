@@ -3,9 +3,6 @@
 #include <stdlib.h>
 #include "WithBones_Sprite_Layer.h"
 
-//super-secret internal function!
-float* WithBones_Sprite_Mesh_getVertexBuffer(WithBones_Sprite_Mesh* self);
-
 
 int main(void) {
 	WithBones_Sprite_Layer* layer = WithBones_Sprite_Layer_alloc();
@@ -47,7 +44,7 @@ int main(void) {
 	//WithBones_Sprite_Layer_setTime(layer, 0.0f);
 	WithBones_Sprite_Mesh* mesh = WithBones_Sprite_Mesh_alloc();
 	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	float* vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
+	const float* vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
 	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
 	assert(vertexOut[3]  == 1.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
 	assert(vertexOut[6]  == 1.0f); assert(vertexOut[7]  == 1.0f); assert(vertexOut[8]  == 0.0f);

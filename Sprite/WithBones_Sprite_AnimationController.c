@@ -69,6 +69,7 @@ WithBones_Sprite_Animation* WithBones_Sprite_AnimationController_newAnimation(Wi
 }
 
 int WithBones_Sprite_AnimationController_getAnimationIndex(WithBones_Sprite_AnimationController* self, const char* animationName) {
+    if (!animationName) return -1;
     for (int i=0; i<R_ObjectArray_length(self->animations); i++) {
         WithBones_Sprite_Animation* animation = (WithBones_Sprite_Animation*)R_ObjectArray_pointerAtIndex(self->animations, i);
         if (strcmp(WithBones_Sprite_Animation_getName(animation), animationName) == 0) {

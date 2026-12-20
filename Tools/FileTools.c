@@ -26,7 +26,7 @@
 
 int ftTestForExtension(const char* filename, const char* extension) {
     const char* fileExtension = strrchr(filename, '.');
-    if (!extension) {
+    if (!fileExtension || !extension) {
         printf("File has no extension: %s\n", filename);
         return NO;
     }

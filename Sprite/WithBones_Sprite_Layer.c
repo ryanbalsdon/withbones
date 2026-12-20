@@ -17,7 +17,8 @@
  *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "WithBones_Sprite_Layer.h"
+#include "WithBones_Sprite_Layer_internal.h"
+#include <limits.h>
 #include "WithBones_2DGL.h"
 #include <stdlib.h>
 #include "ObjCTypes.h"
@@ -30,15 +31,11 @@
 #include <stdbool.h>
 
 void WithBones_Sprite_Layer_resetInternalBuffers(WithBones_Sprite_Layer* self);
-int WithBones_Sprite_Layer_findLowestRenderOrder(WithBones_Sprite_Layer* self);
-void WithBones_Sprite_Layer_internalRenderOrderToMesh(WithBones_Sprite_Layer* self, int renderOrder, WithBones_Sprite_Mesh* mesh, WithBones_2DGL_Matrix currentMatrix);
 void WithBones_Sprite_Layer_internalRenderToMesh(WithBones_Sprite_Layer* self, WithBones_Sprite_Mesh* mesh, WithBones_2DGL_Matrix currentMatrix);
 bool WithBones_Sprite_Layer_isIndependentFollowMode(WithBones_Sprite_Layer* self);
 bool WithBones_Sprite_Layer_testFollowMode(WithBones_Sprite_Layer* self, WithBones_Sprite_Layer_FollowMode followMode);
 WithBones_2DGL_Matrix WithBones_Sprite_Layer_getTransformMatrix(WithBones_Sprite_Layer* self);
 WithBones_2DGL_Vertex WithBones_Sprite_Layer_GetCenterVertex(WithBones_2DGL_Vertex* vertices);
-void WithBones_Sprite_Layer_internalSetTime(WithBones_Sprite_Layer* self, float absoluteTime, WithBones_2DGL_Matrix currentMatrix);
-bool WithBones_Sprite_Layer_findNextRenderOrder(WithBones_Sprite_Layer* self, int* renderOrder);
 
 
 struct WithBones_Sprite_Layer {
@@ -48,6 +45,7 @@ struct WithBones_Sprite_Layer {
 
 	R_String* name;
 	int renderOrder;
+    bool hidden;
 
 	WithBones_2DGL_Vertex vertices[4];
 	WithBones_Sprite_Layer_FollowMode followMode[4];
@@ -83,6 +81,7 @@ WithBones_Sprite_Layer* WithBones_Sprite_Layer_reset(WithBones_Sprite_Layer* sel
 
 	self->currentMatrix = WithBones_2DGL_Matrix_Identity();
 	self->renderOrder = 0;
+    self->hidden = false;
 	self->currentTime = 0.0f;
 
 	for (int i=0; i<4; i++) {
@@ -306,52 +305,33 @@ void WithBones_Sprite_Layer_internalSetTime(WithBones_Sprite_Layer* self, float 
 		WithBones_Sprite_Layer_internalSetTime(R_ObjectArray_pointerAtIndex(self->children, i), absoluteTime, self->currentMatrix);
 }
 
+WithBones_Sprite_Layer* WithBones_Sprite_Layer_childAt(WithBones_Sprite_Layer* self, int index) {
+    return R_ObjectArray_pointerAtIndex(self->children, index);
+}
+
 WithBones_Sprite_Mesh* WithBones_Sprite_Layer_renderToMesh(WithBones_Sprite_Layer* self, WithBones_Sprite_Mesh* mesh) {
-	WithBones_Sprite_Mesh_beginCompiling(mesh);
-	int renderOrder = WithBones_Sprite_Layer_findLowestRenderOrder(self);
-	do {
-		WithBones_Sprite_Layer_internalRenderOrderToMesh(self, renderOrder, mesh, self->currentMatrix);
-	} while (WithBones_Sprite_Layer_findNextRenderOrder(self, &renderOrder));
-
-	WithBones_Sprite_Mesh_endCompiling(mesh);
-	return mesh;
-}
-
-int WithBones_Sprite_Layer_findLowestRenderOrder(WithBones_Sprite_Layer* self) {
-	int lowestRenderOrder = self->renderOrder;
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		int thisRenderOrder = WithBones_Sprite_Layer_findLowestRenderOrder(R_ObjectArray_pointerAtIndex(self->children, i));
-		if (thisRenderOrder < lowestRenderOrder) {
-			lowestRenderOrder = thisRenderOrder;
-		}
-	}
-	return lowestRenderOrder;
-}
-
-bool WithBones_Sprite_Layer_findNextRenderOrder(WithBones_Sprite_Layer* self, int* renderOrder) {
-	int nextRenderOrder = *renderOrder;
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		int thisRenderOrder = WithBones_Sprite_Layer_findLowestRenderOrder(R_ObjectArray_pointerAtIndex(self->children, i));
-		if ((thisRenderOrder > *renderOrder) && (thisRenderOrder < nextRenderOrder)) {
-			nextRenderOrder = thisRenderOrder;
-		}
-	}
-	if (nextRenderOrder != *renderOrder) {
-		*renderOrder = nextRenderOrder;
-		return true;
-	}
-	return false;
-}
-
-void WithBones_Sprite_Layer_internalRenderOrderToMesh(WithBones_Sprite_Layer* self, int renderOrder, WithBones_Sprite_Mesh* mesh, WithBones_2DGL_Matrix currentMatrix) {
-	if (renderOrder == self->renderOrder) {
-		WithBones_Sprite_Layer_internalRenderToMesh(self, mesh, currentMatrix);
-	}
-
-	//move to children
-    for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-        WithBones_Sprite_Layer_internalRenderOrderToMesh(R_ObjectArray_pointerAtIndex(self->children, i), renderOrder, mesh, currentMatrix);
+    WithBones_Sprite_Mesh_beginCompiling(mesh);
+    int order = INT_MIN;
+    for (;;) {
+        int next = order;
+        WithBones_Sprite_Layer_renderPass(self, mesh, self->currentMatrix, order, &next);
+        if (next == order) break;
+        order = next;
     }
+    WithBones_Sprite_Mesh_endCompiling(mesh);
+    return mesh;
+}
+
+void WithBones_Sprite_Layer_renderPass(WithBones_Sprite_Layer* self, WithBones_Sprite_Mesh* mesh,
+                                      WithBones_2DGL_Matrix parent, int order, int* next) {
+    if (!self->hidden) {
+        if (self->renderOrder == order)
+            WithBones_Sprite_Layer_internalRenderToMesh(self, mesh, parent);
+        else if (self->renderOrder > order && (*next == order || self->renderOrder < *next))
+            *next = self->renderOrder;
+    }
+    for (int i = 0; i < R_ObjectArray_length(self->children); ++i)
+        WithBones_Sprite_Layer_renderPass(WithBones_Sprite_Layer_childAt(self, i), mesh, self->currentMatrix, order, next);
 }
 
 void WithBones_Sprite_Layer_internalRenderToMesh(WithBones_Sprite_Layer* self, WithBones_Sprite_Mesh* mesh, WithBones_2DGL_Matrix currentMatrix) {
@@ -493,6 +473,7 @@ R_Dictionary* WithBones_Sprite_Layer_toWhit(WithBones_Sprite_Layer* self, R_Dict
 	whit = R_Dictionary_reset(whit);
 	R_Dictionary_setString(whit, "name", R_String_getString(self->name));
 	R_Dictionary_setInt(whit, "render_order", self->renderOrder);
+    if (self->hidden) R_Dictionary_setInt(whit, "hidden", 1);
 	R_Dictionary* animationControllerWhit = R_Dictionary_setObject(whit, "animation_controller");
 	if (WithBones_Sprite_AnimationController_toWhit(self->animationController, animationControllerWhit) == NULL) return NULL;
 
@@ -513,8 +494,11 @@ R_Dictionary* WithBones_Sprite_Layer_toWhit(WithBones_Sprite_Layer* self, R_Dict
 }
 
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_fromWhit(WithBones_Sprite_Layer* self, R_Dictionary* whit) {
-	WithBones_Sprite_Layer_reset(self);
-	WithBones_Sprite_Layer_setName(self, R_Dictionary_getString(whit, "name"));
+	if (!whit || !R_Dictionary_getString(whit, "name") ||
+        !R_Dictionary_getObject(whit, "animation_controller")) return NULL;
+    WithBones_Sprite_Layer_reset(self);
+    self->hidden = R_Dictionary_getInt(whit, "hidden") != 0;
+    WithBones_Sprite_Layer_setName(self, R_Dictionary_getString(whit, "name"));
 	self->renderOrder = R_Dictionary_getInt(whit, "render_order");
 	R_Dictionary* animationControllerWhit = R_Dictionary_getObject(whit, "animation_controller");
 	if (WithBones_Sprite_AnimationController_fromWhit(self->animationController, animationControllerWhit) == NULL) return NULL;
@@ -523,7 +507,9 @@ WithBones_Sprite_Layer* WithBones_Sprite_Layer_fromWhit(WithBones_Sprite_Layer* 
 		R_Dictionary* vertexWhit = R_Dictionary_getArrayIndex(whit, "vertices", i);
 		self->vertices[i].x = R_Dictionary_getFloat(vertexWhit, "x");
 		self->vertices[i].y = R_Dictionary_getFloat(vertexWhit, "y");
-		self->followMode[i] = R_Dictionary_getInt(vertexWhit, "follow_mode");
+		int mode = R_Dictionary_getInt(vertexWhit, "follow_mode");
+        if (mode < 0 || mode >= WithBones_Sprite_Layer_FollowMode_Count) return NULL;
+        self->followMode[i] = mode;
 	}
 
 	for (int i=0; i<R_Dictionary_getArraySize(whit, "children"); i++) {

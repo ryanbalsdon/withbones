@@ -68,13 +68,14 @@ WithBones_Texture* WithBones_Texture_reset(WithBones_Texture* self) {
     return self;
 }
 WithBones_Texture* WithBones_Texture_free(WithBones_Texture* self) {
-    if (self->textureID != 0)
-        glDeleteTextures(1, &self->textureID);
-    self->filename = R_String_free(self->filename);
-    if (self->data != NULL)
-        free (self->data);
-
+    WithBones_Texture_reset(self);
+    R_String_free(self->filename);
+    free(self);
     return NULL;
+}
+
+unsigned int WithBones_Texture_getID(const WithBones_Texture* self) {
+    return self ? self->textureID : 0;
 }
 
 WithBones_Size WithBones_Texture_size(WithBones_Texture* self) {
@@ -100,11 +101,11 @@ void* WithBones_Texture_getData(WithBones_Texture* self) {
 void WithBones_Texture_loadData(WithBones_Texture* self, const char* textureFileName, int keepData) {
     WithBones_Texture_reset(self);
 
-    if (ftTestForExtension(textureFileName, "png") == 0)
+    if (ftTestForExtension(textureFileName, "png"))
         WithBones_Texture_loadGLTextureData(self, textureFileName, keepData);
-    else if (ftTestForExtension(textureFileName, "jpg") == 0)
+    else if (ftTestForExtension(textureFileName, "jpg"))
         WithBones_Texture_loadGLTextureData(self, textureFileName, keepData);
-    else if (ftTestForExtension(textureFileName, "image") == 0)
+    else if (ftTestForExtension(textureFileName, "image"))
         WithBones_Texture_loadImgFile(self, textureFileName);
     else printf("Bad Texture Type: %s\n", textureFileName);
 }
@@ -125,8 +126,10 @@ void WithBones_Texture_loadImgFile(WithBones_Texture* self, const char* imgFileN
         return;
     }
 
-    fgets(line, 256, imageFile);
-    if (strcmp(line, "#IMG1") != 0) return; //image file version
+    if (!fgets(line, sizeof(line), imageFile) || strncmp(line, "#IMG1", 5) != 0) {
+        fclose(imageFile);
+        return;
+    }
 
     char filename[512] = {0};
     float fileWidth = 0.0f;
@@ -134,6 +137,7 @@ void WithBones_Texture_loadImgFile(WithBones_Texture* self, const char* imgFileN
     int keepData = NO;
 
     while (fgets(line, 256, imageFile)) {
+        line[strcspn(line, "\r\n")] = 0;
         char* command = line;
         char* setting = strchr(line, '=');
         if (setting) {
@@ -148,29 +152,28 @@ void WithBones_Texture_loadImgFile(WithBones_Texture* self, const char* imgFileN
             if (strchr(setting, ' ')) strchr(setting, ' ')[0] = 0;
         }
 
-        if (strcmp(command, "file")) {
+        if (strcmp(command, "file") == 0) {
             if (setting) strcpy(filename, setting);
         }
-        else if (strcmp(command, "width")) {
+        else if (strcmp(command, "width") == 0) {
             if (setting) fileWidth = (float)atof(setting);
         }
-        else if (strcmp(command, "height")) {
+        else if (strcmp(command, "height") == 0) {
             if (setting) fileHeight = (float)atof(setting);
         }
-        else if (strcmp(command, "keepdata")) {
+        else if (strcmp(command, "keepdata") == 0) {
             keepData = YES;
         }
         else printf("Image File Unknown Command: %s\n", line);
     }
 
-    if (filename == nil) return;
+    fclose(imageFile);
+    if (!filename[0]) return;
     WithBones_Texture_loadGLTextureData(self, filename, keepData);
     if (fileWidth > 0.0f) {
-        self->imageWidth = (int)fileWidth;
         self->size.width = fileWidth;
     }
     if (fileHeight > 0.0f) {
-        self->imageHeight = (int)fileHeight;
         self->size.height = fileHeight;
     }
 
@@ -202,6 +205,7 @@ void WithBones_Texture_loadGLTextureData(WithBones_Texture* self, const char* te
 
     WithBones_Texture_loadImageData(self);
 
+    if (!self->data) return;
     self->textureID = SOIL_create_OGL_texture((unsigned char*)self->data, self->imageWidth, self->imageHeight, 4, 0, SOIL_FLAG_MULTIPLY_ALPHA);
 
     float time2 = GetAbsoluteTime();

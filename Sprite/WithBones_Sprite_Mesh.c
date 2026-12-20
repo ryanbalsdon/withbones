@@ -63,17 +63,20 @@ WithBones_Sprite_Mesh* WithBones_Sprite_Mesh_reset(WithBones_Sprite_Mesh* self) 
 	return self;
 }
 WithBones_Sprite_Mesh* WithBones_Sprite_Mesh_free(WithBones_Sprite_Mesh* self) {
-	if (self->arrayCapacity > 0) {
-        free(self->vertexArray);
-        free(self->texArray);
-        free(self->colourArray);
-        //free(indexArray);
-    }
-
+	WithBones_Sprite_Mesh_reset(self);
+    free(self);
     return NULL;
 }
 
-float* WithBones_Sprite_Mesh_getVertexBuffer(WithBones_Sprite_Mesh* self) {
+int WithBones_Sprite_Mesh_vertexCount(const WithBones_Sprite_Mesh* self) {
+    return self->currentArrayIndex;
+}
+
+const float* WithBones_Sprite_Mesh_getTexCoordBuffer(const WithBones_Sprite_Mesh* self) {
+    return self->texArray;
+}
+
+const float* WithBones_Sprite_Mesh_getVertexBuffer(const WithBones_Sprite_Mesh* self) {
 	return self->vertexArray;
 }
 
@@ -287,7 +290,10 @@ void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data
 		float bv23 = y2-mv23*v2;
 
 		float line;
-		for (line=y1; line>=y2; line--) {
+		// A flat top starts on the lower pair of edges. A horizontal
+		// triangle has no area and no usable edge slope.
+		if (y1 == y3) continue;
+		for (line=y1; y1>y2 && line>=y2; line--) {
 			int p1 = (int)((line-b12)/m12);
 			int p2 = (int)((line-b13)/m13);
 			float pu1 = (line-bu12)/mu12;
@@ -296,18 +302,19 @@ void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data
 			float pv2 = (line-bv13)/mv13;
 			int start, end;
 			float u,v,uDelta,vDelta;
-			if (p2>p1) {start=p1; end=p2; u=pu1; v=pv1; uDelta=(pu2-pu1)/(end-start); vDelta=(pv2-pv1)/(end-start);}
-			else {start=p2; end=p1; u=pu2; v=pv2; uDelta=(pu1-pu2)/(end-start); vDelta=(pv1-pv2)/(end-start);}
+			float span = p1 == p2 ? 1 : abs(p2-p1);
+			if (p2>p1) {start=p1; end=p2; u=pu1; v=pv1; uDelta=(pu2-pu1)/span; vDelta=(pv2-pv1)/span;}
+			else {start=p2; end=p1; u=pu2; v=pv2; uDelta=(pu1-pu2)/span; vDelta=(pv1-pv2)/span;}
 			if (line>=size.height || line<0)
 				continue;
 			if (end >= size.width) end = (int)size.width-1;
-			if (start<0) start=0;
+			if (start < 0) { u -= start*uDelta; v -= start*vDelta; start = 0; }
 			for (int point = start; point<=end; point++) {
 				int index = ((int)line+(int)size.height*(int)point)*4;
 				if (texture != NULL) {
 					WithBones_Size texSize = WithBones_Texture_size(texture);
-					int texUindex = (int)(u*(float)texSize.width);
-					int texVindex = (int)(v*(float)texSize.height);
+					int texUindex = u > 0 ? (int)(u*texSize.width) : 0;
+					int texVindex = v > 0 ? (int)(v*texSize.height) : 0;
 					texUindex = texUindex>=texSize.width?texSize.width-1:texUindex;
 					texVindex = texVindex>=texSize.height?texSize.height-1:texVindex;
 					int imageIndex = 4*(texVindex*(int)texSize.width + texUindex);
@@ -337,18 +344,19 @@ void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data
 			float pv2 = (line-bv13)/mv13;
 			int start, end;
 			float u,v,uDelta,vDelta;
-			if (p2>p1) {start=p1; end=p2; u=pu1; v=pv1; uDelta=(pu2-pu1)/(end-start); vDelta=(pv2-pv1)/(end-start);}
-			else {start=p2; end=p1; u=pu2; v=pv2; uDelta=(pu1-pu2)/(end-start); vDelta=(pv1-pv2)/(end-start);}
+			float span = p1 == p2 ? 1 : abs(p2-p1);
+			if (p2>p1) {start=p1; end=p2; u=pu1; v=pv1; uDelta=(pu2-pu1)/span; vDelta=(pv2-pv1)/span;}
+			else {start=p2; end=p1; u=pu2; v=pv2; uDelta=(pu1-pu2)/span; vDelta=(pv1-pv2)/span;}
 			if (line>=size.height || line<0)
 				continue;
 			if (end >= size.width) end = (int)size.width-1;
-			if (start<0) start=0;
+			if (start < 0) { u -= start*uDelta; v -= start*vDelta; start = 0; }
 			for (int point = start; point<=end; point++) {
 				int index = ((int)line+(int)size.height*(int)point)*4;
 				if (texture != NULL) {
 					WithBones_Size texSize = WithBones_Texture_size(texture);
-					int texUindex = (int)(u*(float)texSize.width);
-					int texVindex = (int)(v*(float)texSize.height);
+					int texUindex = u > 0 ? (int)(u*texSize.width) : 0;
+					int texVindex = v > 0 ? (int)(v*texSize.height) : 0;
 					texUindex = texUindex>=texSize.width?texSize.width-1:texUindex;
 					texVindex = texVindex>=texSize.height?texSize.height-1:texVindex;
 					int imageIndex = 4*(texVindex*(int)texSize.width + texUindex);
