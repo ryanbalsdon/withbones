@@ -52,6 +52,19 @@ parser’s scratch strings. The submodule stays unchanged.
 Use `-Iinclude -Ilibr/include` when compiling and link the archive followed
 by `-lGL -lm` on Linux. Run `make clean` to remove build outputs.
 
+Each C file in `Sprite/test` and `Tools/test` builds as a separate Unity
+suite. FFF simulates failed dictionary writes in the keyframe failure
+suite. The other suites use the real dictionary, including the test that
+loads the viewer’s dinosaur and samples its walk animation.
+
+Run a subset by matching a case-sensitive part of the suite filename.
+
+```sh
+make test TEST=Keyframe  # Real dictionary and simulated failures
+make test TEST=FFF       # Simulated failures only
+make test TEST=Layer     # Layer tests
+```
+
 The tests exercise the sprite API, animation, layers, mesh data and matrix
 math. Native texture loading and on-screen drawing need a current desktop
 OpenGL compatibility context with vertex and texture coordinate arrays
@@ -61,4 +74,4 @@ The original game's versioned sprite file loader is outside this extraction.
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL and libr retain their own notices.
+files. SOIL, libr, Unity and FFF retain their own notices.

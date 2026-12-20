@@ -1,157 +1,171 @@
-#include <stdio.h>
-#include <assert.h>
-#include <string.h>
+#include "unity.h"
 #include "WithBones_Sprite_Animation.h"
 
+typedef WithBones_Sprite_Animation_Keyframe Key;
+typedef WithBones_Sprite_Animation_Frame Frame;
+static WithBones_Sprite_Animation *clip, *copy;
+static R_Dictionary *data;
+static const WithBones_Animation_Keyframe_Type translation = WithBones_Animation_Keyframe_Type_Translation;
 
-int main(void) {
-	//printf("Alloc Test 1\n");
-	WithBones_Sprite_Animation* animation = NULL;
-	animation = WithBones_Sprite_Animation_alloc();
-	animation = WithBones_Sprite_Animation_free(animation);
-	assert(animation == NULL);
+void setUp(void)
+{
+    clip = WithBones_Sprite_Animation_alloc();
+    copy = WithBones_Sprite_Animation_alloc();
+    data = R_Dictionary_alloc();
+    TEST_ASSERT_NOT_NULL(clip);
+    TEST_ASSERT_NOT_NULL(copy);
+    TEST_ASSERT_NOT_NULL(data);
+}
 
-	//printf("Alloc Test 2\n");
-	animation = WithBones_Sprite_Animation_free(WithBones_Sprite_Animation_reset(WithBones_Sprite_Animation_alloc()));
-	assert(animation==NULL);
+void tearDown(void)
+{
+    data = R_Dictionary_free(data);
+    copy = WithBones_Sprite_Animation_free(copy);
+    clip = WithBones_Sprite_Animation_free(clip);
+    TEST_ASSERT_NULL(clip);
+}
 
-	//printf("Keyframe Add Tests\n");
-	animation = WithBones_Sprite_Animation_alloc();
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 0);
-	WithBones_Sprite_Animation_Keyframe* keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 0.0f);
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 1);
-	assert(keyframe->time == 0.0f);
-	keyframe->x = 1.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 2.0f);
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 2);
-	assert(keyframe->time == 2.0f);
-	keyframe->x = 2.0f;
+static void test_closest_keyframe_on_each_side_of_midpoint(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, WithBones_Sprite_Animation_keyframeCount(clip));
+    TEST_ASSERT_NULL(WithBones_Sprite_Animation_closestKeyframe(clip, translation, 0));
+    Key *first = WithBones_Sprite_Animation_newKeyframe(clip, translation, 0);
+    TEST_ASSERT_EQUAL_INT(1, WithBones_Sprite_Animation_keyframeCount(clip));
+    Key *last = WithBones_Sprite_Animation_newKeyframe(clip, translation, 2);
+    TEST_ASSERT_EQUAL_INT(2, WithBones_Sprite_Animation_keyframeCount(clip));
+    TEST_ASSERT_EQUAL_FLOAT(0, first->time);
+    TEST_ASSERT_EQUAL_FLOAT(2, last->time);
+    TEST_ASSERT_EQUAL_PTR(first, WithBones_Sprite_Animation_closestKeyframe(clip, translation, 0.5f));
+    TEST_ASSERT_EQUAL_PTR(last, WithBones_Sprite_Animation_closestKeyframe(clip, translation, 1.5f));
+}
 
-	//printf("Get Closest Test\n");
-	keyframe = WithBones_Sprite_Animation_closestKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 0.5f);
-	assert(keyframe->x == 1.0f);
-	keyframe = WithBones_Sprite_Animation_closestKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 1.5f);
-	assert(keyframe->x == 2.0f);
+static void test_reset_discards_name_length_and_tracks(void)
+{
+    TEST_ASSERT_EQUAL_STRING("Unnamed Animation", WithBones_Sprite_Animation_getName(clip));
+    WithBones_Sprite_Animation_setName(clip, "Name 1");
+    TEST_ASSERT_EQUAL_STRING("Name 1", WithBones_Sprite_Animation_getName(clip));
+    WithBones_Sprite_Animation_setName(clip, "The Second Name");
+    TEST_ASSERT_EQUAL_STRING("The Second Name", WithBones_Sprite_Animation_getName(clip));
+    WithBones_Sprite_Animation_newKeyframe(clip, translation, 0);
+    WithBones_Sprite_Animation_setLength(clip, 23.54f);
+    TEST_ASSERT_EQUAL_FLOAT(23.54f, WithBones_Sprite_Animation_getLength(clip));
+    WithBones_Sprite_Animation_reset(clip);
+    TEST_ASSERT_EQUAL_FLOAT(2, WithBones_Sprite_Animation_getLength(clip));
+    TEST_ASSERT_EQUAL_INT(0, WithBones_Sprite_Animation_keyframeCount(clip));
+    TEST_ASSERT_EQUAL_STRING("Unnamed Animation", WithBones_Sprite_Animation_getName(clip));
+}
 
-	//printf("Reset Test\n");
-	animation = WithBones_Sprite_Animation_reset(animation);
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 0);
+// Give every channel a distinct range to catch swapped or mixed tracks.
+static void add_tracks(void)
+{
+    for (int i = 0; i < WithBones_Animation_Keyframe_Type_Size; i++) {
+        WithBones_Sprite_Animation_newKeyframe(clip, i, 0)->x = 10 * i;
+        WithBones_Sprite_Animation_newKeyframe(clip, i, 2)->x = 10 * i + 1;
+    }
+}
 
-	//printf("Single Frame Test\n");
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 0.0f);
-	keyframe->x = 0.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 2.0f);
-	keyframe->x = 1.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Rotation, 0.0f);
-	keyframe->x = 10.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Rotation, 2.0f);
-	keyframe->x = 11.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_RotationCentre, 0.0f);
-	keyframe->x = 20.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_RotationCentre, 2.0f);
-	keyframe->x = 21.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Scale, 0.0f);
-	keyframe->x = 30.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Scale, 2.0f);
-	keyframe->x = 31.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Colour, 0.0f);
-	keyframe->x = 40.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Colour, 2.0f);
-	keyframe->x = 41.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Alpha, 0.0f);
-	keyframe->x = 50.0f;
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Alpha, 2.0f);
-	keyframe->x = 51.0f;
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 12);
+static void assert_tracks(WithBones_Sprite_Animation *animation, float time, float fraction)
+{
+    Frame values[WithBones_Animation_Keyframe_Type_Size];
+    WithBones_Sprite_Animation_updateCurrentFrame(animation, values, time);
+    for (int i = 0; i < WithBones_Animation_Keyframe_Type_Size; i++)
+        TEST_ASSERT_EQUAL_FLOAT(10 * i + fraction, values[i].x);
+}
 
-	WithBones_Sprite_Animation_Frame currentFrame[WithBones_Animation_Keyframe_Type_Size];
-	WithBones_Sprite_Animation_updateCurrentFrame(animation, currentFrame, 1.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Translation].x == 0.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Rotation].x == 10.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_RotationCentre].x == 20.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Scale].x == 30.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Colour].x == 40.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Alpha].x == 50.5f);
+static void test_nonlooping_tracks_hold_their_endpoints(void)
+{
+    add_tracks();
+    WithBones_Sprite_Animation_setLooping(clip, false);
+    TEST_ASSERT_FALSE(WithBones_Sprite_Animation_getLooping(clip));
+    assert_tracks(clip, -1, 0);
+    assert_tracks(clip, 0, 0);
+    assert_tracks(clip, 1, 0.5f);
+    assert_tracks(clip, 2, 1);
+    assert_tracks(clip, 3, 1);
+}
 
-	WithBones_Sprite_Animation_updateCurrentFrame(animation, currentFrame, 0.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Translation].x == 0.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Rotation].x == 10.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_RotationCentre].x == 20.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Scale].x == 30.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Colour].x == 40.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Alpha].x == 50.0f);
+static void test_loop_wraps_at_duration_and_after_multiple_cycles(void)
+{
+    add_tracks();
+    WithBones_Sprite_Animation_setLooping(clip, true);
+    TEST_ASSERT_TRUE(WithBones_Sprite_Animation_getLooping(clip));
+    assert_tracks(clip, 2, 0);
+    assert_tracks(clip, 3, 0.5f);
+    assert_tracks(clip, 7, 0.5f);
+}
 
-	WithBones_Sprite_Animation_updateCurrentFrame(animation, currentFrame, 2.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Translation].x == 1.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Rotation].x == 11.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_RotationCentre].x == 21.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Scale].x == 31.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Colour].x == 41.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Alpha].x == 51.0f);
+// X travels from 0 to 1, so its value is the fraction of the move completed.
+static float progress_at(float time)
+{
+    Frame values[WithBones_Animation_Keyframe_Type_Size];
+    WithBones_Sprite_Animation_updateCurrentFrame(clip, values, time);
+    Frame position = values[translation];
+    TEST_ASSERT_EQUAL_FLOAT(-2 * position.x, position.y);
+    TEST_ASSERT_EQUAL_FLOAT(4 * position.x, position.z);
+    return position.x;
+}
 
-	WithBones_Sprite_Animation_updateCurrentFrame(animation, currentFrame, 3.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Translation].x == 1.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Rotation].x == 11.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_RotationCentre].x == 21.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Scale].x == 31.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Colour].x == 41.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Alpha].x == 51.0f);
+static void test_easing_changes_progress_on_all_axes(void)
+{
+    Key *first = WithBones_Sprite_Animation_newKeyframe(clip, translation, 0);
+    Key *last = WithBones_Sprite_Animation_newKeyframe(clip, translation, 1);
+    last->x = 1;
+    last->y = -2;
+    last->z = 4;
 
-	WithBones_Sprite_Animation_setLooping(animation, NO);
-	assert(WithBones_Sprite_Animation_getLooping(animation) == NO);
-	WithBones_Sprite_Animation_setLooping(animation, YES);
-	assert(WithBones_Sprite_Animation_getLooping(animation) == YES);
-	WithBones_Sprite_Animation_updateCurrentFrame(animation, currentFrame, 3.0f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Translation].x == 0.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Rotation].x == 10.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_RotationCentre].x == 20.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Scale].x == 30.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Colour].x == 40.5f);
-	assert(currentFrame[WithBones_Animation_Keyframe_Type_Alpha].x == 50.5f);
+    TEST_ASSERT_EQUAL_FLOAT(0.25f, progress_at(0.25f));
 
-	WithBones_Sprite_Animation_setLength(animation, 23.54f);
-	assert(WithBones_Sprite_Animation_getLength(animation) == 23.54f);
-	WithBones_Sprite_Animation_setLength(animation, 2.0f);
-	assert(WithBones_Sprite_Animation_getLength(animation) == 2.0f);
+    first->easeOut = true;
+    TEST_ASSERT_LESS_THAN_FLOAT(0.25f, progress_at(0.25f));
 
+    last->easeIn = true;
+    TEST_ASSERT_LESS_THAN_FLOAT(0.25f, progress_at(0.25f));
+    TEST_ASSERT_GREATER_THAN_FLOAT(0.75f, progress_at(0.75f));
 
-	//printf("Keyframe Remove Tests\n");
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 12);
-	WithBones_Sprite_Animation_deleteKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 2.0f);
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 11);
-	keyframe = WithBones_Sprite_Animation_closestKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 1.5f);
-	assert(keyframe->time == 0.0f);
-	WithBones_Sprite_Animation_deleteKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 0.0f);
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 10);
-	WithBones_Sprite_Animation_deleteKeyframe(animation, WithBones_Animation_Keyframe_Type_Translation, 0.0f);
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == 10);
+    first->easeOut = false;
+    TEST_ASSERT_GREATER_THAN_FLOAT(0.25f, progress_at(0.25f));
+}
 
-	//naming tests
-	char name1[] = "Name 1";
-	char name2[] = "The Second Name";
-	assert(strcmp(WithBones_Sprite_Animation_getName(animation), "Unnamed Animation") == 0);
-	WithBones_Sprite_Animation_setName(animation, name1);
-	assert(strcmp(WithBones_Sprite_Animation_getName(animation), name1) == 0);
-	WithBones_Sprite_Animation_setName(animation, name2);
-	assert(strcmp(WithBones_Sprite_Animation_getName(animation), name2) == 0);
+static void test_deleting_an_empty_track_leaves_other_tracks_alone(void)
+{
+    add_tracks();
+    TEST_ASSERT_EQUAL_INT(12, WithBones_Sprite_Animation_keyframeCount(clip));
+    WithBones_Sprite_Animation_deleteKeyframe(clip, translation, 2);
+    TEST_ASSERT_EQUAL_INT(11, WithBones_Sprite_Animation_keyframeCount(clip));
+    Key *remaining = WithBones_Sprite_Animation_closestKeyframe(clip, translation, 1.5f);
+    TEST_ASSERT_NOT_NULL(remaining);
+    TEST_ASSERT_EQUAL_FLOAT(0, remaining->time);
+    WithBones_Sprite_Animation_deleteKeyframe(clip, translation, 0);
+    TEST_ASSERT_EQUAL_INT(10, WithBones_Sprite_Animation_keyframeCount(clip));
+    WithBones_Sprite_Animation_deleteKeyframe(clip, translation, 0);
+    TEST_ASSERT_EQUAL_INT(10, WithBones_Sprite_Animation_keyframeCount(clip));
+}
 
-	R_Dictionary* whit = R_Dictionary_alloc();
-	assert(WithBones_Sprite_Animation_toWhit(animation, whit) != NULL);
-	WithBones_Sprite_Animation* animation2 = WithBones_Sprite_Animation_alloc();
-	assert(WithBones_Sprite_Animation_fromWhit(animation2, whit) != NULL);
-	assert(strcmp(WithBones_Sprite_Animation_getName(animation), WithBones_Sprite_Animation_getName(animation2)) == 0);
-	assert(WithBones_Sprite_Animation_getLooping(animation) == WithBones_Sprite_Animation_getLooping(animation2));
-	assert(WithBones_Sprite_Animation_getLength(animation) == WithBones_Sprite_Animation_getLength(animation2));
-	assert(WithBones_Sprite_Animation_keyframeCount(animation) == WithBones_Sprite_Animation_keyframeCount(animation2));
-	assert(WithBones_Sprite_Animation_closestKeyframe(animation, WithBones_Animation_Keyframe_Type_Scale, 0.0f)->x == 30.0f);
-	assert(WithBones_Sprite_Animation_closestKeyframe(animation2, WithBones_Animation_Keyframe_Type_Scale, 0.0f)->x == 30.0f);
-	assert(WithBones_Sprite_Animation_closestKeyframe(animation, WithBones_Animation_Keyframe_Type_Rotation, 2.0f)->x == 11.0f);
-	assert(WithBones_Sprite_Animation_closestKeyframe(animation2, WithBones_Animation_Keyframe_Type_Rotation, 2.0f)->x == 11.0f);
+static void test_round_trip_preserves_metadata_and_channel_values(void)
+{
+    add_tracks();
+    WithBones_Sprite_Animation_setName(clip, "walk");
+    WithBones_Sprite_Animation_setLength(clip, 3);
+    WithBones_Sprite_Animation_setLooping(clip, true);
+    TEST_ASSERT_EQUAL_PTR(data, WithBones_Sprite_Animation_toWhit(clip, data));
+    TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_Animation_fromWhit(copy, data));
+    TEST_ASSERT_EQUAL_STRING("walk", WithBones_Sprite_Animation_getName(copy));
+    TEST_ASSERT_TRUE(WithBones_Sprite_Animation_getLooping(copy));
+    TEST_ASSERT_EQUAL_FLOAT(3, WithBones_Sprite_Animation_getLength(copy));
+    TEST_ASSERT_EQUAL_INT(12, WithBones_Sprite_Animation_keyframeCount(copy));
+    assert_tracks(copy, 0, 0);
+    assert_tracks(copy, 2, 1);
+}
 
-
-	animation = WithBones_Sprite_Animation_free(animation);
-	animation2 = WithBones_Sprite_Animation_free(animation2);
-	whit = R_Dictionary_free(whit);
-
-	printf("Pass\n");
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_closest_keyframe_on_each_side_of_midpoint);
+    RUN_TEST(test_reset_discards_name_length_and_tracks);
+    RUN_TEST(test_nonlooping_tracks_hold_their_endpoints);
+    RUN_TEST(test_loop_wraps_at_duration_and_after_multiple_cycles);
+    RUN_TEST(test_easing_changes_progress_on_all_axes);
+    RUN_TEST(test_deleting_an_empty_track_leaves_other_tracks_alone);
+    RUN_TEST(test_round_trip_preserves_metadata_and_channel_values);
+    return UNITY_END();
 }

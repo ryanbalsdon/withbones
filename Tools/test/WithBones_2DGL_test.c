@@ -1,73 +1,97 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <assert.h>
-#include <string.h>
+#include "unity.h"
 #include "WithBones_2DGL.h"
 
-int main(void) {
-	//testing identity matrix doesn't change vertex
-	WithBones_2DGL_Matrix matrixIdent = WithBones_2DGL_Matrix_Identity();
-	WithBones_2DGL_Matrix matrix = matrixIdent;
-	WithBones_2DGL_Vertex vertexX = WithBones_2DGL_Vertex_XYMake(1.0f, 0.0f);
-	WithBones_2DGL_Vertex vertexY = WithBones_2DGL_Vertex_XYMake(0.0f, 1.0f);
-	WithBones_2DGL_Vertex vertex = vertexX;
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	assert(memcmp(&vertex, &vertexX, sizeof(WithBones_2DGL_Vertex)) == 0);
-	vertex = vertexY;
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	assert(memcmp(&vertex, &vertexY, sizeof(WithBones_2DGL_Vertex)) == 0);
+static WithBones_2DGL_Matrix matrix;
 
-//WithBones_2DGL_Matrix* WithBones_2DGL_Matrix_transform(WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Vertex* translation, WithBones_2DGL_Vertex* center, WithBones_2DGL_Vertex* scale, WithBones_2DGL_Vertex* rotation);
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(1.0f,1.0f), WithBones_2DGL_Vertex_ZMake(0.0f));
-	assert(memcmp(&matrix, &matrixIdent, sizeof(WithBones_2DGL_Matrix)) == 0);
+void setUp(void)
+{
+    WithBones_2DGL_Matrix_initIdentity(&matrix);
+}
 
-	//testing rotation transform
-	WithBones_2DGL_Matrix_initIdentity(&matrix);
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(1.0f,1.0f), WithBones_2DGL_Vertex_ZMake(90.0f));
-	vertex = WithBones_2DGL_Vertex_XYMake(0.0f, 1.0f);
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	//assert(memcmp(&vertex, &vertexX, sizeof(WithBones_2DGL_Vertex)) == 0); //This assert fails because we only get 7 digits of precision
-	assert(vertex.x == -1.0f);
-	assert(vertex.y < 0.000001f && vertex.y > -0.000001f); //close enough to zero...
-	assert(vertex.z == 0.0f);
+void tearDown(void) {}
 
-	//testing scale transform
-	WithBones_2DGL_Matrix_initIdentity(&matrix);
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(2.0f,2.0f), WithBones_2DGL_Vertex_ZMake(0.0f));
-	vertex = WithBones_2DGL_Vertex_XYMake(0.75f, 0.5f);
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	assert(vertex.x == 1.5f);
-	assert(vertex.y == 1.0f);
-	assert(vertex.z == 0.0f);
+static WithBones_2DGL_Vertex xy(float x, float y)
+{
+    return WithBones_2DGL_Vertex_XYMake(x, y);
+}
 
-	//testing translation transform
-	WithBones_2DGL_Matrix_initIdentity(&matrix);
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(50.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(1.0f,1.0f), WithBones_2DGL_Vertex_ZMake(0.0f));
-	vertex = WithBones_2DGL_Vertex_XYMake(0.75f, 0.5f);
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	assert(vertex.data[0] == 50.75f);
-	assert(vertex.data[1] == 0.5f);
-	assert(vertex.data[2] == 0.0f);
+static void assert_transform(WithBones_2DGL_Vertex point, WithBones_2DGL_Vertex expected)
+{
+    WithBones_2DGL_Matrix_transformVertex(&matrix, &point);
+    TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-6f, expected.data, point.data, 3);
+}
 
-	//testing rotation with a different center-point
-	WithBones_2DGL_Matrix_initIdentity(&matrix);
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,2.0f), WithBones_2DGL_Vertex_XYMake(1.0f,1.0f), WithBones_2DGL_Vertex_ZMake(90.0f));
-	vertex = WithBones_2DGL_Vertex_XYMake(0.0f, 1.0f);
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	assert(vertex.data[0] == 1.0f);
-	assert(vertex.data[1] == 2.0f);
-	assert(vertex.data[2] == 0.0f);
+static void test_vertex_stores_xyz_in_order(void)
+{
+    WithBones_2DGL_Vertex vertex = WithBones_2DGL_Vertex_Make(1, 2, 3);
+    const float expected[] = {1, 2, 3};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, vertex.data, 3);
+}
 
-	//testing cascaded transforms
-	WithBones_2DGL_Matrix_initIdentity(&matrix);
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(2.0f,2.0f), WithBones_2DGL_Vertex_ZMake(0.0f));
-	WithBones_2DGL_Matrix_transform(&matrix, WithBones_2DGL_Vertex_XYMake(0.0f,0.0f), WithBones_2DGL_Vertex_XYMake(0.0f,2.0f), WithBones_2DGL_Vertex_XYMake(1.0f,1.0f), WithBones_2DGL_Vertex_ZMake(90.0f));
-	vertex = WithBones_2DGL_Vertex_XYMake(0.0f, 1.0f);
-	WithBones_2DGL_Matrix_transformVertex(&matrix, &vertex);
-	assert(vertex.data[0] == 2.0f);
-	assert(vertex.data[1] == 4.0f);
-	assert(vertex.data[2] == 0.0f);
+static void test_identity_preserves_basis_vectors(void)
+{
+    assert_transform(xy(1, 0), xy(1, 0));
+    assert_transform(xy(0, 1), xy(0, 1));
+}
 
+static void test_neutral_transform_preserves_identity(void)
+{
+    WithBones_2DGL_Matrix identity = WithBones_2DGL_Matrix_Identity();
+    WithBones_2DGL_Matrix_transform(&matrix, xy(0, 0), xy(0, 0), xy(1, 1), WithBones_2DGL_Vertex_ZMake(0));
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(identity.data, matrix.data, 16);
+}
 
-	printf("Pass\n");
+static void test_positive_rotation_is_counterclockwise(void)
+{
+    WithBones_2DGL_Matrix_transform(&matrix, xy(0, 0), xy(0, 0), xy(1, 1), WithBones_2DGL_Vertex_ZMake(90));
+    assert_transform(xy(0, 1), xy(-1, 0));
+}
+
+static void test_scale_multiplies_coordinates(void)
+{
+    WithBones_2DGL_Matrix_transform(&matrix, xy(0, 0), xy(0, 0), xy(2, 2), WithBones_2DGL_Vertex_ZMake(0));
+    assert_transform(xy(0.75f, 0.5f), xy(1.5f, 1));
+}
+
+static void test_translation_offsets_x(void)
+{
+    WithBones_2DGL_Matrix_transform(&matrix, xy(50, 0), xy(0, 0), xy(1, 1), WithBones_2DGL_Vertex_ZMake(0));
+    assert_transform(xy(0.75f, 0.5f), xy(50.75f, 0.5f));
+}
+
+static void test_rotation_uses_supplied_pivot(void)
+{
+    WithBones_2DGL_Matrix_transform(&matrix, xy(0, 0), xy(0, 2), xy(1, 1), WithBones_2DGL_Vertex_ZMake(90));
+    assert_transform(xy(0, 1), xy(1, 2));
+}
+
+static void test_parent_scale_applies_after_local_rotation(void)
+{
+    WithBones_2DGL_Matrix_transform(&matrix, xy(0, 0), xy(0, 0), xy(2, 2), WithBones_2DGL_Vertex_ZMake(0));
+    WithBones_2DGL_Matrix_transform(&matrix, xy(0, 0), xy(0, 2), xy(1, 1), WithBones_2DGL_Vertex_ZMake(90));
+    assert_transform(xy(0, 1), xy(2, 4));
+}
+
+static void test_blend_ratio_weights_first_transform(void)
+{
+    WithBones_2DGL_Matrix a = matrix, b = matrix;
+    WithBones_2DGL_Matrix_transform(&a, xy(4, 8), xy(0, 0), xy(1, 1), WithBones_2DGL_Vertex_ZMake(0));
+    WithBones_2DGL_Matrix_transform(&b, xy(0, 0), xy(0, 0), xy(9, 5), WithBones_2DGL_Vertex_ZMake(0));
+    WithBones_2DGL_Matrix_blendMatrix(&a, &b, 0.25f, &matrix);
+    assert_transform(xy(1, 1), xy(8, 6));
+}
+
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_vertex_stores_xyz_in_order);
+    RUN_TEST(test_identity_preserves_basis_vectors);
+    RUN_TEST(test_neutral_transform_preserves_identity);
+    RUN_TEST(test_positive_rotation_is_counterclockwise);
+    RUN_TEST(test_scale_multiplies_coordinates);
+    RUN_TEST(test_translation_offsets_x);
+    RUN_TEST(test_rotation_uses_supplied_pivot);
+    RUN_TEST(test_parent_scale_applies_after_local_rotation);
+    RUN_TEST(test_blend_ratio_weights_first_transform);
+    return UNITY_END();
 }

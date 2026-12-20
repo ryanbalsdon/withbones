@@ -220,6 +220,8 @@ void WithBones_Sprite_Mesh_renderWireframe(WithBones_Sprite_Mesh* self) {
  * The expected data resolution is around 100x100 so 1E30 fits both criteria.
  */
 #define DIVINF(a,b)  ((b) == 0.0f ? 1E30f : ((a)/(b)))
+// TODO: Interpolate vertex colours in the software renderer and modulate the texture when present.
+// TODO: Use a consistent edge rule so adjacent triangles never blend a shared edge twice.
 void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data, WithBones_Size size, WithBones_Texture* texture) {
 	//CFAbsoluteTime time = CFAbsoluteTimeGetCurrent();
 

@@ -40,6 +40,7 @@ WithBones_Sprite_Animation* WithBones_Sprite_AnimationController_newAnimation(Wi
 WithBones_Sprite_Animation* WithBones_Sprite_AnimationController_getAnimation(WithBones_Sprite_AnimationController* self, const char* animationName);
 int WithBones_Sprite_AnimationController_animationCount(WithBones_Sprite_AnimationController* self);
 
+// Adding an already selected animation keeps its original offset and applies it only once.
 void WithBones_Sprite_AnimationController_addSelection(WithBones_Sprite_AnimationController* self, const char* animationName, float startTime);
 void WithBones_Sprite_AnimationController_removeSelection(WithBones_Sprite_AnimationController* self, const char* animationName);
 void WithBones_Sprite_AnimationController_resetSelection(WithBones_Sprite_AnimationController* self, const char* animationName);

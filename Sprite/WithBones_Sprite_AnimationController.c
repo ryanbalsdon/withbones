@@ -94,9 +94,17 @@ int WithBones_Sprite_AnimationController_selectionCount(WithBones_Sprite_Animati
 }
 
 
+static int selectionIndex(WithBones_Sprite_AnimationController* self, int animationIndex) {
+    for (int i = 0; i < R_ObjectArray_length(self->animationSelections); i++) {
+        WithBones_Sprite_AnimationController_Selection* selection = R_ObjectArray_pointerAtIndex(self->animationSelections, i);
+        if (selection->index == animationIndex) return i;
+    }
+    return -1;
+}
+
 void WithBones_Sprite_AnimationController_addSelection(WithBones_Sprite_AnimationController* self, const char* animationName, float startTime) {
     int animationIndex = WithBones_Sprite_AnimationController_getAnimationIndex(self, animationName);
-    if (animationIndex < 0) return;
+    if (animationIndex < 0 || selectionIndex(self, animationIndex) >= 0) return;
 
     WithBones_Sprite_AnimationController_Selection* newSelection = R_ObjectArray_addPointer(self->animationSelections, sizeof(WithBones_Sprite_AnimationController_Selection));
     newSelection->index = animationIndex;
@@ -106,14 +114,10 @@ void WithBones_Sprite_AnimationController_removeSelection(WithBones_Sprite_Anima
     int animationIndex = WithBones_Sprite_AnimationController_getAnimationIndex(self, animationName);
     if (animationIndex < 0) return;
 
-    for (int i=0; i<R_ObjectArray_length(self->animationSelections); i++) {
-        WithBones_Sprite_AnimationController_Selection* selection = (WithBones_Sprite_AnimationController_Selection*)R_ObjectArray_pointerAtIndex(self->animationSelections, i);
-        if (selection->index == animationIndex) {
-            R_ObjectArray_removeIndex(self->animationSelections, i);
-            i--;
-        }
-    }
+    int index = selectionIndex(self, animationIndex);
+    if (index >= 0) R_ObjectArray_removeIndex(self->animationSelections, index);
 }
+
 void WithBones_Sprite_AnimationController_resetSelection(WithBones_Sprite_AnimationController* self, const char* animationName) {
     R_ObjectArray_removeAll(self->animationSelections);
     WithBones_Sprite_AnimationController_addSelection(self, animationName, 0.0f);

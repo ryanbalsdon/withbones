@@ -1,235 +1,180 @@
-#include <stdio.h>
-#include <assert.h>
-#include <stdlib.h>
+#include "unity.h"
 #include "WithBones_Sprite_Layer.h"
 
+typedef WithBones_Sprite_Layer Layer;
+static Layer *root, *copy;
+static WithBones_Sprite_Mesh *mesh;
+static R_Dictionary *data;
 
-int main(void) {
-	WithBones_Sprite_Layer* layer = WithBones_Sprite_Layer_alloc();
-	layer = WithBones_Sprite_Layer_reset(layer);
-	layer = WithBones_Sprite_Layer_free(layer);
+static void set_quad(Layer *layer, float low)
+{
+    for (int i = 0; i < 4; i++)
+        WithBones_Sprite_Layer_setVertex(layer, i, i % 2 ? 1 : low, i / 2 ? 1 : low,
+                                         WithBones_Sprite_Layer_FollowMode_Independent);
+}
 
-	//test naming and search
-	layer = WithBones_Sprite_Layer_alloc();
-	WithBones_Sprite_Layer_setName(layer, "top");
-	WithBones_Sprite_Layer* foundLayer = WithBones_Sprite_Layer_findLayerWithName(layer, "top");
-	assert(layer == foundLayer);
+void setUp(void)
+{
+    root = WithBones_Sprite_Layer_alloc();
+    mesh = WithBones_Sprite_Mesh_alloc();
+    TEST_ASSERT_NOT_NULL(root);
+    TEST_ASSERT_NOT_NULL(mesh);
+    WithBones_Sprite_Layer_setName(root, "parent");
+    set_quad(root, 0);
+}
 
-	//test children
-	WithBones_Sprite_Layer* childBob = WithBones_Sprite_Layer_newChild(layer);
-	WithBones_Sprite_Layer_setName(childBob, "bob");
-	WithBones_Sprite_Layer* childBilly = WithBones_Sprite_Layer_newChild(layer);
-	WithBones_Sprite_Layer_setName(childBilly, "billy");
-	WithBones_Sprite_Layer* childJoe = WithBones_Sprite_Layer_newChild(layer);
-	WithBones_Sprite_Layer_setName(childJoe, "joe");
-	assert(childBob == WithBones_Sprite_Layer_findLayerWithName(layer, "bob"));
-	assert(childBilly == WithBones_Sprite_Layer_findLayerWithName(layer, "billy"));
-	assert(childJoe == WithBones_Sprite_Layer_findLayerWithName(layer, "joe"));
+void tearDown(void)
+{
+    if (data) data = R_Dictionary_free(data);
+    if (copy) copy = WithBones_Sprite_Layer_free(copy);
+    root = WithBones_Sprite_Layer_free(root);
+    mesh = WithBones_Sprite_Mesh_free(mesh);
+}
 
-	//test grandchildren
-	WithBones_Sprite_Layer* childBobSecond = WithBones_Sprite_Layer_newChild(childBob);
-	WithBones_Sprite_Layer_setName(childBobSecond, "bob second");
-	assert(childBobSecond == WithBones_Sprite_Layer_findLayerWithName(layer, "bob second"));
+static Layer *add_child(Layer *parent, const char *name)
+{
+    Layer *child = WithBones_Sprite_Layer_newChild(parent);
+    WithBones_Sprite_Layer_setName(child, name);
+    set_quad(child, 0.5f);
+    return child;
+}
 
-	//clean up everything
-	layer = WithBones_Sprite_Layer_free(layer);
-	layer = WithBones_Sprite_Layer_alloc();
-	WithBones_Sprite_Layer_setName(layer, "parent0");
+static void test_recursive_lookup_and_reset(void)
+{
+    Layer *bob = add_child(root, "bob");
+    Layer *billy = add_child(root, "billy");
+    Layer *joe = add_child(root, "joe");
+    Layer *grandchild = add_child(bob, "bob second");
 
-	//set vertices
-	WithBones_Sprite_Layer_setVertex(layer, 0, 0.0f, 0.0f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_setVertex(layer, 1, 1.0f, 0.0f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_setVertex(layer, 2, 0.0f, 1.0f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_setVertex(layer, 3, 1.0f, 1.0f, WithBones_Sprite_Layer_FollowMode_Independent);
-	//WithBones_Sprite_Layer_setTime(layer, 0.0f);
-	WithBones_Sprite_Mesh* mesh = WithBones_Sprite_Mesh_alloc();
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	const float* vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 1.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 1.0f); assert(vertexOut[7]  == 1.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 1.0f); assert(vertexOut[13] == 1.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 1.0f); assert(vertexOut[17] == 0.0f);
+    TEST_ASSERT_EQUAL_PTR(root, WithBones_Sprite_Layer_findLayerWithName(root, "parent"));
+    TEST_ASSERT_EQUAL_PTR(bob, WithBones_Sprite_Layer_findLayerWithName(root, "bob"));
+    TEST_ASSERT_EQUAL_PTR(billy, WithBones_Sprite_Layer_findLayerWithName(root, "billy"));
+    TEST_ASSERT_EQUAL_PTR(joe, WithBones_Sprite_Layer_findLayerWithName(root, "joe"));
+    TEST_ASSERT_EQUAL_PTR(grandchild, WithBones_Sprite_Layer_findLayerWithName(root, "bob second"));
+    WithBones_Sprite_Layer_reset(root);
+    TEST_ASSERT_NULL(WithBones_Sprite_Layer_findLayerWithName(root, "bob"));
+}
 
-	//test rendering vretices
-	float actualTestDataRGBA[2*2*4];
-	WithBones_Sprite_Mesh_renderToData(mesh, actualTestDataRGBA, WithBones_Size_Make(2.0f, 2.0f), NULL);
-	float actualTestDataBW[2*2];
-	for (int i=0; i<(2*2); i++) actualTestDataBW[i] = actualTestDataRGBA[i*4+3]*(actualTestDataRGBA[i*4+0] + actualTestDataRGBA[i*4+1] + actualTestDataRGBA[i*4+2])/3.0f;
-	assert(actualTestDataBW[0] == 1.0f);
-	assert(actualTestDataBW[1] == 1.0f);
-	assert(actualTestDataBW[2] == 1.0f);
-	assert(actualTestDataBW[3] == 1.0f);
+static void assert_quad(const float *xyz, float low, float high)
+{
+    const float expected[] = {
+        low, low, 0,  high, low, 0,   high, high, 0,
+        low, low, 0,  high, high, 0,  low, high, 0
+    };
+    TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-6f, expected, xyz, 18);
+}
 
-	//drawing with a child
-	WithBones_Sprite_Layer_setName(layer, "parent1");
-	WithBones_Sprite_Layer* child = WithBones_Sprite_Layer_newChild(layer);
-	WithBones_Sprite_Layer_setName(child, "child");
-	WithBones_Sprite_Layer_setVertex(child, 0, 0.5f, 0.5f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_setVertex(child, 1, 1.0f, 0.5f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_setVertex(child, 2, 0.5f, 1.0f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_setVertex(child, 3, 1.0f, 1.0f, WithBones_Sprite_Layer_FollowMode_Independent);
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 1.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 1.0f); assert(vertexOut[7]  == 1.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 1.0f); assert(vertexOut[13] == 1.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 1.0f); assert(vertexOut[17] == 0.0f);
+static void test_unit_quad_covers_every_pixel(void)
+{
+    WithBones_Sprite_Layer_renderToMesh(root, mesh);
+    TEST_ASSERT_EQUAL_INT(6, WithBones_Sprite_Mesh_vertexCount(mesh));
+    assert_quad(WithBones_Sprite_Mesh_getVertexBuffer(mesh), 0, 1);
 
-	assert(vertexOut[18] == 0.5f); assert(vertexOut[19] == 0.5f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 1.0f); assert(vertexOut[22] == 0.5f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 1.0f); assert(vertexOut[25] == 1.0f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 0.5f); assert(vertexOut[28] == 0.5f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 1.0f); assert(vertexOut[31] == 1.0f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 0.5f); assert(vertexOut[34] == 1.0f); assert(vertexOut[35] == 0.0f);
+    float pixels[2 * 2 * 4];
+    WithBones_Sprite_Mesh_renderToData(mesh, pixels, WithBones_Size_Make(2, 2), NULL);
+    TEST_ASSERT_EACH_EQUAL_FLOAT(1, pixels, 16);
+}
 
-	//parent animation applies to children
-	WithBones_Sprite_Animation* animation = WithBones_Sprite_Layer_newAnimation(layer, "Scale Test");
-	WithBones_Sprite_Animation_Keyframe* keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Scale, 0.0f);
-	keyframe->x = 2.0f;
-	keyframe->y = 2.0f;
-	WithBones_Sprite_Layer_resetAnimationSelection(layer, "Scale Test");
-	WithBones_Sprite_Layer_setTime(layer, 0.0f);
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 2.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 2.0f); assert(vertexOut[7]  == 2.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 2.0f); assert(vertexOut[13] == 2.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 2.0f); assert(vertexOut[17] == 0.0f);
+static void add_scale(Layer *layer, const char *name, float factor)
+{
+    WithBones_Sprite_Animation *clip = WithBones_Sprite_Layer_newAnimation(layer, name);
+    WithBones_Sprite_Animation_Keyframe *key =
+        WithBones_Sprite_Animation_newKeyframe(clip, WithBones_Animation_Keyframe_Type_Scale, 0);
+    key->x = key->y = factor;
+}
 
-	assert(vertexOut[18] == 1.0f); assert(vertexOut[19] == 1.0f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 2.0f); assert(vertexOut[22] == 1.0f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 2.0f); assert(vertexOut[25] == 2.0f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 1.0f); assert(vertexOut[28] == 1.0f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 2.0f); assert(vertexOut[31] == 2.0f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 1.0f); assert(vertexOut[34] == 2.0f); assert(vertexOut[35] == 0.0f);
+static void add_animated_child(void)
+{
+    Layer *child = add_child(root, "child");
+    add_scale(root, "grow", 2);
+    add_scale(root, "shrink child", 2);
+    add_scale(child, "shrink child", 0.1f);
+}
 
-	//children animations apply on top of parents
-	animation = WithBones_Sprite_Layer_newAnimation(layer, "Scale Test 2");
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Scale, 0.0f);
-	keyframe->x = 2.0f;
-	keyframe->y = 2.0f;
-	animation = WithBones_Sprite_Layer_newAnimation(child, "Scale Test 2");
-	keyframe = WithBones_Sprite_Animation_newKeyframe(animation, WithBones_Animation_Keyframe_Type_Scale, 0.0f);
-	keyframe->x = 0.1f;
-	keyframe->y = 0.1f;
-	WithBones_Sprite_Layer_resetAnimationSelection(layer, "Scale Test 2");
-	WithBones_Sprite_Layer_setTime(layer, 0.0f);
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 2.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 2.0f); assert(vertexOut[7]  == 2.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 2.0f); assert(vertexOut[13] == 2.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 2.0f); assert(vertexOut[17] == 0.0f);
+static void assert_pose(Layer *parent, float parentHigh, float childLow, float childHigh)
+{
+    WithBones_Sprite_Layer_setTime(parent, 0);
+    WithBones_Sprite_Layer_renderToMesh(parent, mesh);
+    TEST_ASSERT_EQUAL_INT(12, WithBones_Sprite_Mesh_vertexCount(mesh));
+    const float *vertices = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
+    assert_quad(vertices, 0, parentHigh);
+    assert_quad(vertices + 18, childLow, childHigh);
+}
 
-	assert(vertexOut[18] == 0.1f); assert(vertexOut[19] == 0.1f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 0.2f); assert(vertexOut[22] == 0.1f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 0.2f); assert(vertexOut[25] == 0.2f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 0.1f); assert(vertexOut[28] == 0.1f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 0.2f); assert(vertexOut[31] == 0.2f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 0.1f); assert(vertexOut[34] == 0.2f); assert(vertexOut[35] == 0.0f);
+static void test_child_inherits_parent_scale(void)
+{
+    add_animated_child();
+    assert_pose(root, 1, 0.5f, 1);
+    WithBones_Sprite_Layer_resetAnimationSelection(root, "grow");
+    assert_pose(root, 2, 1, 2);
+}
 
-	//animation-selection
-	WithBones_Sprite_Layer_resetAnimationSelection(layer, "Scale Test");
-	WithBones_Sprite_Layer_setTime(layer, 0.0f);
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 2.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 2.0f); assert(vertexOut[7]  == 2.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 2.0f); assert(vertexOut[13] == 2.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 2.0f); assert(vertexOut[17] == 0.0f);
+static void test_replacing_selection_clears_child_scale(void)
+{
+    add_animated_child();
+    WithBones_Sprite_Layer_resetAnimationSelection(root, "shrink child");
+    assert_pose(root, 2, 0.1f, 0.2f);
+    WithBones_Sprite_Layer_resetAnimationSelection(root, "grow");
+    assert_pose(root, 2, 1, 2);
+}
 
-	assert(vertexOut[18] == 1.0f); assert(vertexOut[19] == 1.0f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 2.0f); assert(vertexOut[22] == 1.0f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 2.0f); assert(vertexOut[25] == 2.0f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 1.0f); assert(vertexOut[28] == 1.0f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 2.0f); assert(vertexOut[31] == 2.0f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 1.0f); assert(vertexOut[34] == 2.0f); assert(vertexOut[35] == 0.0f);
+static void test_removing_one_selection_preserves_the_other(void)
+{
+    add_animated_child();
+    WithBones_Sprite_Layer_resetAnimationSelection(root, "grow");
+    WithBones_Sprite_Layer_addAnimationSelection(root, "shrink child", 0);
+    assert_pose(root, 4, 0.2f, 0.4f);
+    WithBones_Sprite_Layer_removeAnimationSelection(root, "grow");
+    assert_pose(root, 2, 0.1f, 0.2f);
+}
 
-	//multiple animation selections
-	WithBones_Sprite_Layer_resetAnimationSelection(layer, "Scale Test");
-	WithBones_Sprite_Layer_addAnimationSelection(layer, "Scale Test 2", 0.0f);
-	WithBones_Sprite_Layer_setTime(layer, 0.0f);
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 4.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 4.0f); assert(vertexOut[7]  == 4.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 4.0f); assert(vertexOut[13] == 4.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 4.0f); assert(vertexOut[17] == 0.0f);
+static void test_linked_vertex_uses_immediate_parent_transform(void)
+{
+    Layer *child = add_child(root, "child");
+    Layer *tip = add_child(child, "tip");
+    add_scale(child, "grow", 2);
+    add_scale(tip, "grow", 3);
+    WithBones_Sprite_Layer_setVertex(tip, 0, 0.5f, 0.5f, WithBones_Sprite_Layer_FollowMode_LinkParent);
+    WithBones_Sprite_Layer_resetAnimationSelection(root, "grow");
+    WithBones_Sprite_Layer_advanceTime(root, 0.5f);
+    WithBones_Sprite_Layer_renderToMesh(root, mesh);
 
-	assert(vertexOut[18] == 0.2f); assert(vertexOut[19] == 0.2f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 0.4f); assert(vertexOut[22] == 0.2f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 0.4f); assert(vertexOut[25] == 0.4f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 0.2f); assert(vertexOut[28] == 0.2f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 0.4f); assert(vertexOut[31] == 0.4f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 0.2f); assert(vertexOut[34] == 0.4f); assert(vertexOut[35] == 0.0f);
+    TEST_ASSERT_EQUAL_INT(24, WithBones_Sprite_Mesh_vertexCount(mesh));
+    const float *vertices = WithBones_Sprite_Mesh_getVertexBuffer(mesh) + 36;
+    const float expected[] = {1, 1, 0, 6, 3, 0};
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, vertices, 6);
+}
 
-	WithBones_Sprite_Layer_removeAnimationSelection(layer, "Scale Test");
-	WithBones_Sprite_Layer_setTime(layer, 0.0f);
-	WithBones_Sprite_Layer_renderToMesh(layer, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 2.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 2.0f); assert(vertexOut[7]  == 2.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 2.0f); assert(vertexOut[13] == 2.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 2.0f); assert(vertexOut[17] == 0.0f);
+static void test_round_trip_preserves_hierarchy_tracks_and_geometry(void)
+{
+    add_animated_child();
+    data = R_Dictionary_alloc();
+    copy = WithBones_Sprite_Layer_alloc();
+    TEST_ASSERT_EQUAL_PTR(data, WithBones_Sprite_Layer_toWhit(root, data));
+    TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_Layer_fromWhit(copy, data));
+    TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_Layer_findLayerWithName(copy, "parent"));
+    TEST_ASSERT_NOT_NULL(WithBones_Sprite_Layer_findLayerWithName(copy, "child"));
+    WithBones_Sprite_Animation *clip = WithBones_Sprite_Layer_getAnimation(copy, "grow");
+    TEST_ASSERT_NOT_NULL(clip);
+    WithBones_Sprite_Animation_Keyframe *key =
+        WithBones_Sprite_Animation_closestKeyframe(clip, WithBones_Animation_Keyframe_Type_Scale, 0);
+    TEST_ASSERT_NOT_NULL(key);
+    TEST_ASSERT_EQUAL_FLOAT(2, key->x);
+    TEST_ASSERT_EQUAL_FLOAT(2, key->y);
+    WithBones_Sprite_Layer_resetAnimationSelection(copy, "grow");
+    WithBones_Sprite_Layer_addAnimationSelection(copy, "shrink child", 0);
+    assert_pose(copy, 4, 0.2f, 0.4f);
+}
 
-	assert(vertexOut[18] == 0.1f); assert(vertexOut[19] == 0.1f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 0.2f); assert(vertexOut[22] == 0.1f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 0.2f); assert(vertexOut[25] == 0.2f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 0.1f); assert(vertexOut[28] == 0.1f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 0.2f); assert(vertexOut[31] == 0.2f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 0.1f); assert(vertexOut[34] == 0.2f); assert(vertexOut[35] == 0.0f);
-
-	R_Dictionary* whit = R_Dictionary_alloc();
-	assert(WithBones_Sprite_Layer_toWhit(layer, whit) != NULL);
-	WithBones_Sprite_Layer* layer2 = WithBones_Sprite_Layer_alloc();
-	assert(WithBones_Sprite_Layer_fromWhit(layer2, whit) != NULL);
-
-	assert(WithBones_Sprite_Layer_findLayerWithName(layer2, "parent1") == layer2);
-	assert(WithBones_Sprite_Layer_findLayerWithName(layer2, "child") != NULL);
-	assert(WithBones_Sprite_Layer_getAnimation(layer2, "Scale Test") != NULL);
-	WithBones_Sprite_Animation_Keyframe* keyframe2 = WithBones_Sprite_Animation_closestKeyframe(WithBones_Sprite_Layer_getAnimation(layer2, "Scale Test"), WithBones_Animation_Keyframe_Type_Scale, 0.0f);
-	WithBones_Sprite_Animation_Keyframe* keyframe1 = WithBones_Sprite_Animation_closestKeyframe(WithBones_Sprite_Layer_getAnimation(layer,  "Scale Test"), WithBones_Animation_Keyframe_Type_Scale, 0.0f);
-	assert(keyframe1->x == keyframe2->x);
-	assert(keyframe1->y == keyframe2->y);
-
-	WithBones_Sprite_Layer_resetAnimationSelection(layer2, "Scale Test");
-	WithBones_Sprite_Layer_addAnimationSelection(layer2, "Scale Test 2", 0.0f);
-	WithBones_Sprite_Layer_setTime(layer2, 0.0f);
-	WithBones_Sprite_Layer_renderToMesh(layer2, mesh);
-	vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(vertexOut[0]  == 0.0f); assert(vertexOut[1]  == 0.0f); assert(vertexOut[2]  == 0.0f);
-	assert(vertexOut[3]  == 4.0f); assert(vertexOut[4]  == 0.0f); assert(vertexOut[5]  == 0.0f);
-	assert(vertexOut[6]  == 4.0f); assert(vertexOut[7]  == 4.0f); assert(vertexOut[8]  == 0.0f);
-	assert(vertexOut[9]  == 0.0f); assert(vertexOut[10] == 0.0f); assert(vertexOut[11] == 0.0f);
-	assert(vertexOut[12] == 4.0f); assert(vertexOut[13] == 4.0f); assert(vertexOut[14] == 0.0f);
-	assert(vertexOut[15] == 0.0f); assert(vertexOut[16] == 4.0f); assert(vertexOut[17] == 0.0f);
-
-	assert(vertexOut[18] == 0.2f); assert(vertexOut[19] == 0.2f); assert(vertexOut[20] == 0.0f);
-	assert(vertexOut[21] == 0.4f); assert(vertexOut[22] == 0.2f); assert(vertexOut[23] == 0.0f);
-	assert(vertexOut[24] == 0.4f); assert(vertexOut[25] == 0.4f); assert(vertexOut[26] == 0.0f);
-	assert(vertexOut[27] == 0.2f); assert(vertexOut[28] == 0.2f); assert(vertexOut[29] == 0.0f);
-	assert(vertexOut[30] == 0.4f); assert(vertexOut[31] == 0.4f); assert(vertexOut[32] == 0.0f);
-	assert(vertexOut[33] == 0.2f); assert(vertexOut[34] == 0.4f); assert(vertexOut[35] == 0.0f);
-
-	layer = WithBones_Sprite_Layer_free(layer);
-	mesh = WithBones_Sprite_Mesh_free(mesh);
-	whit = R_Dictionary_free(whit);
-	layer2 = WithBones_Sprite_Layer_free(layer2);
-
-
-	printf("Pass\n");
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_recursive_lookup_and_reset);
+    RUN_TEST(test_unit_quad_covers_every_pixel);
+    RUN_TEST(test_child_inherits_parent_scale);
+    RUN_TEST(test_replacing_selection_clears_child_scale);
+    RUN_TEST(test_removing_one_selection_preserves_the_other);
+    RUN_TEST(test_linked_vertex_uses_immediate_parent_transform);
+    RUN_TEST(test_round_trip_preserves_hierarchy_tracks_and_geometry);
+    return UNITY_END();
 }

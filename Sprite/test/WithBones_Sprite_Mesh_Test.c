@@ -1,56 +1,77 @@
-#include <stdio.h>
-#include <assert.h>
-#include <stdlib.h>
-#include <string.h>
+#include "unity.h"
 #include "WithBones_Sprite_Mesh.h"
 
+static WithBones_Sprite_Mesh *mesh;
+static float xyz[] = {0, 0, 0,  0.5f, 0, 0,  0, 0.5f, 0};
+static float uv[] = {0, 0,  1, 0.2f,  0, 1};
+static float rgba[] = {1, 0, 0, 1,  0, 1, 0, 1,  0, 0, 1, 1};
 
-int main(void) {
-	WithBones_Sprite_Mesh* mesh = NULL;
-	mesh = WithBones_Sprite_Mesh_alloc();
-	mesh = WithBones_Sprite_Mesh_free(mesh);
-	assert(mesh == NULL);
+void setUp(void)
+{
+    mesh = WithBones_Sprite_Mesh_alloc();
+    TEST_ASSERT_NOT_NULL(mesh);
+    WithBones_Sprite_Mesh_beginCompiling(mesh);
+    WithBones_Sprite_Mesh_addVertices(mesh, xyz, uv, rgba, 3);
+    WithBones_Sprite_Mesh_endCompiling(mesh);
+}
 
-	mesh = WithBones_Sprite_Mesh_free(WithBones_Sprite_Mesh_reset(WithBones_Sprite_Mesh_alloc()));
-	assert(mesh==NULL);
+void tearDown(void)
+{
+    mesh = WithBones_Sprite_Mesh_free(mesh);
+    TEST_ASSERT_NULL(mesh);
+}
 
-	mesh = WithBones_Sprite_Mesh_alloc();
-	float vertices[] = {0.0f, 0.0f, 0.0f,
-						0.5f, 0.0f, 0.0f,
-						0.0f, 0.5f, 0.0f};
-	float tex[] = { 0.0f, 0.0f,
-					1.0f, 0.2f,
-					1.0f, 1.0f};
-	float colours[] = { 1.0f, 0.0f, 0.0f, 1.0f,
-						0.0f, 1.0f, 0.0f, 1.0f,
-						0.0f, 0.0f, 1.0f, 1.0f};
-	WithBones_Sprite_Mesh_beginCompiling(mesh);
-	WithBones_Sprite_Mesh_addVertices(mesh, vertices, tex, colours, 3);
-	WithBones_Sprite_Mesh_endCompiling(mesh);
+static void test_capacity_growth_preserves_positions_and_uvs(void)
+{
+    WithBones_Sprite_Mesh_increaseCapacityTo(mesh, 12);
+    WithBones_Sprite_Mesh_increaseCapacityTo(mesh, 1);
+    TEST_ASSERT_EQUAL_INT(3, WithBones_Sprite_Mesh_vertexCount(mesh));
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(xyz, WithBones_Sprite_Mesh_getVertexBuffer(mesh), 9);
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, WithBones_Sprite_Mesh_getTexCoordBuffer(mesh), 6);
+}
 
-	const float* vertexOut = WithBones_Sprite_Mesh_getVertexBuffer(mesh);
-	assert(memcmp(vertexOut, vertices, 9*sizeof(float)) == 0);
+static void test_reset_empties_mesh_and_allows_reuse(void)
+{
+    WithBones_Sprite_Mesh_reset(mesh);
+    TEST_ASSERT_EQUAL_INT(0, WithBones_Sprite_Mesh_vertexCount(mesh));
 
-	//unneccessary visualisation
-	float data[16*16*4];
-	WithBones_Sprite_Mesh_renderToData(mesh, data, WithBones_Size_Make(16.0f, 16.0f), NULL);
-	for (int y=15; y>=0; y--) {
-		for (int x=0; x<16; x++) {
-			if (data[(x*16+y)*4] >= 0.5f) printf("X");
-			else printf(".");
-		}
-		printf("\n");
-	}
+    float replacement[] = {1, 1, 0,  0, 1, 0,  1, 0, 0};
+    WithBones_Sprite_Mesh_beginCompiling(mesh);
+    WithBones_Sprite_Mesh_addVertices(mesh, replacement, uv, rgba, 3);
+    WithBones_Sprite_Mesh_endCompiling(mesh);
+    TEST_ASSERT_EQUAL_INT(3, WithBones_Sprite_Mesh_vertexCount(mesh));
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(replacement, WithBones_Sprite_Mesh_getVertexBuffer(mesh), 9);
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, WithBones_Sprite_Mesh_getTexCoordBuffer(mesh), 6);
+}
 
-	float actualTestDataRGBA[2*2*4];
-	WithBones_Sprite_Mesh_renderToData(mesh, actualTestDataRGBA, WithBones_Size_Make(2.0f, 2.0f), NULL);
-	float actualTestDataBW[2*2];
-	for (int i=0; i<(2*2); i++) actualTestDataBW[i] = actualTestDataRGBA[i*4+3]*(actualTestDataRGBA[i*4+0] + actualTestDataRGBA[i*4+1] + actualTestDataRGBA[i*4+2])/3.0f;
-	assert(actualTestDataBW[0] == 1.0f);
-	assert(actualTestDataBW[1] == 1.0f);
-	assert(actualTestDataBW[2] == 1.0f);
-	assert(actualTestDataBW[3] == 0.0f);
+// The diagonal runs from (8, 0) to (0, 8). Check only pixels whose
+// entire area lies strictly inside or outside the triangle.
+static void test_triangle_interior_is_opaque(void)
+{
+    float pixels[16 * 16 * 4] = {0};
+    WithBones_Sprite_Mesh_renderToData(mesh, pixels, WithBones_Size_Make(16, 16), NULL);
+    for (int x = 1; x < 6; x++)
+        for (int y = 1; x + y + 2 < 8; y++)
+            TEST_ASSERT_EQUAL_FLOAT(1, pixels[(x * 16 + y) * 4 + 3]);
+}
 
+static void test_triangle_exterior_is_transparent(void)
+{
+    float pixels[16 * 16 * 4];
+    for (int i = 0; i < 16 * 16; i++) pixels[i * 4 + 3] = 1;
+    WithBones_Sprite_Mesh_renderToData(mesh, pixels, WithBones_Size_Make(16, 16), NULL);
+    for (int x = 0; x < 16; x++)
+        for (int y = 0; y < 16; y++)
+            if (x + y > 8)
+                TEST_ASSERT_EQUAL_FLOAT(0, pixels[(x * 16 + y) * 4 + 3]);
+}
 
-	printf("Pass\n");
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_capacity_growth_preserves_positions_and_uvs);
+    RUN_TEST(test_reset_empties_mesh_and_allows_reuse);
+    RUN_TEST(test_triangle_interior_is_opaque);
+    RUN_TEST(test_triangle_exterior_is_transparent);
+    return UNITY_END();
 }

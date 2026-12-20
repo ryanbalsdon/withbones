@@ -47,6 +47,7 @@ WithBones_Sprite_Animation* WithBones_Sprite_getAnimation(WithBones_Sprite* self
 // Setting it updates all matching tracks. Times are in seconds.
 float WithBones_Sprite_getAnimationLength(WithBones_Sprite* self, const char* name);
 void WithBones_Sprite_setAnimationLength(WithBones_Sprite* self, const char* name, float length);
+// Adding an already selected animation keeps its original offset and applies it only once.
 void WithBones_Sprite_addAnimationSelection(WithBones_Sprite* self, const char* name, float startOffset);
 void WithBones_Sprite_removeAnimationSelection(WithBones_Sprite* self, const char* name);
 void WithBones_Sprite_resetAnimationSelection(WithBones_Sprite* self, const char* name);
