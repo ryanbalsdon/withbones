@@ -40,6 +40,7 @@
 #include "image_helper.h"
 #include "image_DXT.h"
 
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 

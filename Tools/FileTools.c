@@ -14,11 +14,8 @@
 #include <string.h>
 #include "FileTools.h"
 #if TARGET_OS_MAC || TARGET_OS_IPHONE
-#include "objc/objc.h"
-#include "objc/runtime.h"
-#include "objc/message.h"
-#include "CoreFoundation/CFBase.h"
-#include "CoreFoundation/CFString.h"
+#include <CoreFoundation/CoreFoundation.h>
+#include <unistd.h>
 #endif
 #include <stdlib.h>
 
@@ -53,28 +50,29 @@ void ftGetFilePath(const char* filename, char* fileWithPath) {
         printf("fileWithPath unallocated in ftGetFilePath\n");
         return;
     }
+    fileWithPath[0] = 0;
     
     char path[512];
 	path[0] = 0;
     
 #if TARGET_OS_MAC || TARGET_OS_IPHONE
     
-    Class NSBundle = objc_lookUpClass("NSBundle");
-    id obj_mainBundle = objc_msgSend((id)NSBundle, sel_getUid("mainBundle"));
-
-    CFStringRef cfFilename = CFStringCreateWithCString(nil, filename, kCFStringEncodingUTF8);
-    
-    id (*objc_msgSend_pathForResource)(id self, SEL _cmd, id name, id ext) = (void*)objc_msgSend;
-    id obj_path = objc_msgSend_pathForResource(obj_mainBundle, sel_getUid("pathForResource:ofType:"), (id)cfFilename, 0);
-    
-    CFRelease(cfFilename);
-    
-    if (obj_path == nil) {
-        printf("Failed to find file: %s\n", filename);
-        return;
+    // Use the path as given if it exists, otherwise look inside the app bundle.
+    if (access(filename, R_OK) == 0) {
+        snprintf(path, sizeof(path), "%s", filename);
+    } else {
+        CFStringRef name = CFStringCreateWithCString(NULL, filename, kCFStringEncodingUTF8);
+        CFBundleRef bundle = CFBundleGetMainBundle();
+        CFURLRef url = name && bundle ? CFBundleCopyResourceURL(bundle, name, NULL, NULL) : NULL;
+        if (name) CFRelease(name);
+        if (!url) {
+            printf("Failed to find file: %s\n", filename);
+            return;
+        }
+        CFURLGetFileSystemRepresentation(url, true, (UInt8*)path, sizeof(path));
+        CFRelease(url);
     }
-    CFStringGetCString((CFStringRef)obj_path, path, 512, kCFStringEncodingUTF8);
-    
+
 #elif defined(__linux__)
     if (applPath && filename[0] != '/')
         snprintf(path, sizeof(path), "%s/resources/%s", applPath, filename);
