@@ -1,25 +1,22 @@
 #include "unity.h"
+#include "JSON_test_helpers.h"
 #include "WithBones_Sprite_Animation.h"
 
 typedef WithBones_Sprite_Animation_Keyframe Key;
 typedef WithBones_Sprite_Animation_Frame Frame;
 static WithBones_Sprite_Animation *clip, *copy;
-static R_Dictionary *data;
 static const WithBones_Animation_Keyframe_Type translation = WithBones_Animation_Keyframe_Type_Translation;
 
 void setUp(void)
 {
     clip = WithBones_Sprite_Animation_alloc();
     copy = WithBones_Sprite_Animation_alloc();
-    data = R_Dictionary_alloc();
     TEST_ASSERT_NOT_NULL(clip);
     TEST_ASSERT_NOT_NULL(copy);
-    TEST_ASSERT_NOT_NULL(data);
 }
 
 void tearDown(void)
 {
-    data = R_Dictionary_free(data);
     copy = WithBones_Sprite_Animation_free(copy);
     clip = WithBones_Sprite_Animation_free(clip);
     TEST_ASSERT_NULL(clip);
@@ -147,14 +144,35 @@ static void test_round_trip_preserves_metadata_and_channel_values(void)
     WithBones_Sprite_Animation_setName(clip, "walk");
     WithBones_Sprite_Animation_setLength(clip, 3);
     WithBones_Sprite_Animation_setLooping(clip, true);
-    TEST_ASSERT_EQUAL_PTR(data, WithBones_Sprite_Animation_toWhit(clip, data));
-    TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_Animation_fromWhit(copy, data));
+    ROUND_TRIP(WithBones_Sprite_Animation, clip, copy);
     TEST_ASSERT_EQUAL_STRING("walk", WithBones_Sprite_Animation_getName(copy));
     TEST_ASSERT_TRUE(WithBones_Sprite_Animation_getLooping(copy));
     TEST_ASSERT_EQUAL_FLOAT(3, WithBones_Sprite_Animation_getLength(copy));
     TEST_ASSERT_EQUAL_INT(12, WithBones_Sprite_Animation_keyframeCount(copy));
     assert_tracks(copy, 0, 0);
     assert_tracks(copy, 2, 1);
+}
+
+static void test_name_can_be_replaced_with_part_of_itself(void)
+{
+    WithBones_Sprite_Animation_setName(clip, "dino walk");
+    WithBones_Sprite_Animation_setName(clip, WithBones_Sprite_Animation_getName(clip) + 5);
+    TEST_ASSERT_EQUAL_STRING("walk", WithBones_Sprite_Animation_getName(clip));
+}
+
+static void test_keyframe_growth_and_deletion_preserve_other_pointers(void)
+{
+    WithBones_Sprite_Animation_setLength(clip, 20);
+    Key *keys[20];
+    for (int i = 0; i < 20; i++) {
+        keys[i] = WithBones_Sprite_Animation_newKeyframe(clip, translation, i);
+        TEST_ASSERT_NOT_NULL(keys[i]);
+    }
+    WithBones_Sprite_Animation_deleteKeyframe(clip, translation, 7);
+    TEST_ASSERT_EQUAL_INT(19, WithBones_Sprite_Animation_keyframeCount(clip));
+    for (int i = 0; i < 20; i++)
+        if (i != 7)
+            TEST_ASSERT_EQUAL_PTR(keys[i], WithBones_Sprite_Animation_closestKeyframe(clip, translation, i));
 }
 
 int main(void)
@@ -167,5 +185,7 @@ int main(void)
     RUN_TEST(test_easing_changes_progress_on_all_axes);
     RUN_TEST(test_deleting_an_empty_track_leaves_other_tracks_alone);
     RUN_TEST(test_round_trip_preserves_metadata_and_channel_values);
+    RUN_TEST(test_name_can_be_replaced_with_part_of_itself);
+    RUN_TEST(test_keyframe_growth_and_deletion_preserve_other_pointers);
     return UNITY_END();
 }

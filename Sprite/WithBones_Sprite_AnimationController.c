@@ -22,16 +22,20 @@
 #include <stdio.h>
 #include "ObjCTypes.h"
 #include "WithBones_Sprite_AnimationController.h"
-#include "R_ObjectArray.h"
+#include "../internal/WithBones_JSON.h"
+#include "../internal/WithBones_Storage.h"
 
 typedef struct {
     int index;
     float startOffset;
  } WithBones_Sprite_AnimationController_Selection;
 
+WB_DEFINE_ARRAY(Selections, WithBones_Sprite_AnimationController_Selection)
+WB_DEFINE_ARRAY(Animations, WithBones_Sprite_Animation*)
+
 struct WithBones_Sprite_AnimationController {
-    R_ObjectArray* animationSelections; //WithBones_Sprite_AnimationController_Selection*
-    R_ObjectArray* animations; //WithBones_Sprite_Animation*
+    Selections selections;
+    Animations animations;
 };
 
 int WithBones_Sprite_AnimationController_getAnimationIndex(WithBones_Sprite_AnimationController* self, const char* animationName);
@@ -39,39 +43,43 @@ int WithBones_Sprite_AnimationController_getAnimationIndex(WithBones_Sprite_Anim
 
 
 WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_alloc(void) {
-    WithBones_Sprite_AnimationController* self = (WithBones_Sprite_AnimationController*)calloc(1,sizeof(WithBones_Sprite_AnimationController));
-    self->animationSelections = R_ObjectArray_alloc();
-    self->animations = R_ObjectArray_alloc();
-    WithBones_Sprite_AnimationController_resetSelection(self, 0);
-    return self;
+    return calloc(1, sizeof(WithBones_Sprite_AnimationController));
 }
-WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_reset(WithBones_Sprite_AnimationController* self) {
-    R_ObjectArray_removeManagedAll(self->animations, (R_ObjectArray_Deallocator)WithBones_Sprite_Animation_free);
-    R_ObjectArray_reset(self->animations);
-    R_ObjectArray_removeAll(self->animationSelections);
-    R_ObjectArray_reset(self->animationSelections);
-    WithBones_Sprite_AnimationController_resetSelection(self, 0);
-    return self;
-}
-WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_free(WithBones_Sprite_AnimationController* self) {
-    R_ObjectArray_removeManagedAll(self->animations, (R_ObjectArray_Deallocator)WithBones_Sprite_Animation_free);
-    R_ObjectArray_free(self->animations);
-    R_ObjectArray_free(self->animationSelections);
 
+WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_reset(WithBones_Sprite_AnimationController* self) {
+    for (int i = 0; i < self->animations.count; ++i)
+        WithBones_Sprite_Animation_free(self->animations.items[i]);
+    free(self->animations.items);
+    free(self->selections.items);
+    self->animations = (Animations){0};
+    self->selections = (Selections){0};
+    return self;
+}
+
+WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_free(WithBones_Sprite_AnimationController* self) {
+    WithBones_Sprite_AnimationController_reset(self);
     free(self);
     return NULL;
 }
 
+static WithBones_Sprite_Animation* appendAnimation(WithBones_Sprite_AnimationController* self) {
+    if (!Animations_reserveOne(&self->animations)) return NULL;
+    WithBones_Sprite_Animation* animation = WithBones_Sprite_Animation_alloc();
+    if (animation) self->animations.items[self->animations.count++] = animation;
+    return animation;
+}
+
 WithBones_Sprite_Animation* WithBones_Sprite_AnimationController_newAnimation(WithBones_Sprite_AnimationController* self, const char* animationName) {
-    WithBones_Sprite_Animation* animation = (WithBones_Sprite_Animation*)R_ObjectArray_addManagedPointer(self->animations, (R_ObjectArray_Allocator)WithBones_Sprite_Animation_alloc);
+    WithBones_Sprite_Animation* animation = appendAnimation(self);
+    if (!animation) return NULL;
     WithBones_Sprite_Animation_setName(animation, animationName);
     return animation;
 }
 
 int WithBones_Sprite_AnimationController_getAnimationIndex(WithBones_Sprite_AnimationController* self, const char* animationName) {
     if (!animationName) return -1;
-    for (int i=0; i<R_ObjectArray_length(self->animations); i++) {
-        WithBones_Sprite_Animation* animation = (WithBones_Sprite_Animation*)R_ObjectArray_pointerAtIndex(self->animations, i);
+    for (int i=0; i<self->animations.count; i++) {
+        WithBones_Sprite_Animation* animation = self->animations.items[i];
         if (strcmp(WithBones_Sprite_Animation_getName(animation), animationName) == 0) {
             return i;
         }
@@ -82,21 +90,21 @@ int WithBones_Sprite_AnimationController_getAnimationIndex(WithBones_Sprite_Anim
 WithBones_Sprite_Animation* WithBones_Sprite_AnimationController_getAnimation(WithBones_Sprite_AnimationController* self, const char* animationName) {
     int animationIndex = WithBones_Sprite_AnimationController_getAnimationIndex(self, animationName);
     if (animationIndex < 0) return NULL;
-    return (WithBones_Sprite_Animation*)R_ObjectArray_pointerAtIndex(self->animations, animationIndex);
+    return self->animations.items[animationIndex];
 }
 
 int WithBones_Sprite_AnimationController_animationCount(WithBones_Sprite_AnimationController* self) {
-    return R_ObjectArray_length(self->animations);
+    return self->animations.count;
 }
 
 int WithBones_Sprite_AnimationController_selectionCount(WithBones_Sprite_AnimationController* self) {
-    return R_ObjectArray_length(self->animationSelections);
+    return self->selections.count;
 }
 
 
 static int selectionIndex(WithBones_Sprite_AnimationController* self, int animationIndex) {
-    for (int i = 0; i < R_ObjectArray_length(self->animationSelections); i++) {
-        WithBones_Sprite_AnimationController_Selection* selection = R_ObjectArray_pointerAtIndex(self->animationSelections, i);
+    for (int i = 0; i < self->selections.count; i++) {
+        WithBones_Sprite_AnimationController_Selection* selection = &self->selections.items[i];
         if (selection->index == animationIndex) return i;
     }
     return -1;
@@ -106,20 +114,24 @@ void WithBones_Sprite_AnimationController_addSelection(WithBones_Sprite_Animatio
     int animationIndex = WithBones_Sprite_AnimationController_getAnimationIndex(self, animationName);
     if (animationIndex < 0 || selectionIndex(self, animationIndex) >= 0) return;
 
-    WithBones_Sprite_AnimationController_Selection* newSelection = R_ObjectArray_addPointer(self->animationSelections, sizeof(WithBones_Sprite_AnimationController_Selection));
-    newSelection->index = animationIndex;
-    newSelection->startOffset = startTime;
+    if (!Selections_reserveOne(&self->selections)) return;
+    self->selections.items[self->selections.count++] =
+        (WithBones_Sprite_AnimationController_Selection){animationIndex, startTime};
 }
+
 void WithBones_Sprite_AnimationController_removeSelection(WithBones_Sprite_AnimationController* self, const char* animationName) {
     int animationIndex = WithBones_Sprite_AnimationController_getAnimationIndex(self, animationName);
     if (animationIndex < 0) return;
 
     int index = selectionIndex(self, animationIndex);
-    if (index >= 0) R_ObjectArray_removeIndex(self->animationSelections, index);
+    if (index < 0) return;
+    self->selections.count--;
+    memmove(&self->selections.items[index], &self->selections.items[index + 1],
+            (self->selections.count - index) * sizeof(*self->selections.items));
 }
 
 void WithBones_Sprite_AnimationController_resetSelection(WithBones_Sprite_AnimationController* self, const char* animationName) {
-    R_ObjectArray_removeAll(self->animationSelections);
+    self->selections.count = 0;
     WithBones_Sprite_AnimationController_addSelection(self, animationName, 0.0f);
 }
 
@@ -134,9 +146,9 @@ void WithBones_Sprite_AnimationController_updateCurrentFrame(WithBones_Sprite_An
         }
     }
 
-    for (int i=0; i<R_ObjectArray_length(self->animationSelections); i++) {
-        WithBones_Sprite_AnimationController_Selection* selection = (WithBones_Sprite_AnimationController_Selection*)R_ObjectArray_pointerAtIndex(self->animationSelections, i);
-        WithBones_Sprite_Animation* animation = (WithBones_Sprite_Animation*)R_ObjectArray_pointerAtIndex(self->animations, selection->index);
+    for (int i=0; i<self->selections.count; i++) {
+        WithBones_Sprite_AnimationController_Selection* selection = &self->selections.items[i];
+        WithBones_Sprite_Animation* animation = self->animations.items[selection->index];
         if (animation != NULL) {
             WithBones_Sprite_Animation_Frame currentAnimationFrame[WithBones_Animation_Keyframe_Type_Size];
             WithBones_Sprite_Animation_updateCurrentFrame(animation, currentAnimationFrame, currentTime+selection->startOffset);
@@ -150,21 +162,22 @@ void WithBones_Sprite_AnimationController_updateCurrentFrame(WithBones_Sprite_An
     }
 }
 
-R_Dictionary* WithBones_Sprite_AnimationController_toWhit(WithBones_Sprite_AnimationController* self, R_Dictionary* whit) {
-    whit = R_Dictionary_reset(whit);
-    for (int i=0; i<R_ObjectArray_length(self->animations); i++) {
-        WithBones_Sprite_Animation* animation = R_ObjectArray_pointerAtIndex(self->animations, i);
-        R_Dictionary* animationWhit = R_Dictionary_addToArray(whit, "animations");
-        if (WithBones_Sprite_Animation_toWhit(animation, animationWhit) == NULL) return NULL;
+bool WithBones_Sprite_AnimationController_toJSON(WithBones_Sprite_AnimationController* self, yyjson_mut_doc* doc, yyjson_mut_val* object) {
+    yyjson_mut_val* animations = yyjson_mut_obj_add_arr(doc, object, "animations");
+    for (int i=0; i<self->animations.count; i++) {
+        yyjson_mut_val* animation = yyjson_mut_arr_add_obj(doc, animations);
+        if (!animation || !WithBones_Sprite_Animation_toJSON(self->animations.items[i], doc, animation)) return false;
     }
-    return whit;
+    return animations != NULL;
 }
 
-WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_fromWhit(WithBones_Sprite_AnimationController* self, R_Dictionary* whit) {
+WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_fromJSON(WithBones_Sprite_AnimationController* self, yyjson_val* object) {
     WithBones_Sprite_AnimationController_reset(self);
-    for (int i=0; i<R_Dictionary_getArraySize(whit, "animations"); i++) {
-        WithBones_Sprite_Animation* animation = (WithBones_Sprite_Animation*)R_ObjectArray_addManagedPointer(self->animations, (R_ObjectArray_Allocator)WithBones_Sprite_Animation_alloc);
-        if (WithBones_Sprite_Animation_fromWhit(animation, R_Dictionary_getArrayIndex(whit, "animations", i)) == NULL) return NULL;
+    size_t i, count;
+    yyjson_val* data;
+    yyjson_arr_foreach(yyjson_obj_get(object, "animations"), i, count, data) {
+        WithBones_Sprite_Animation* animation = appendAnimation(self);
+        if (!animation || !WithBones_Sprite_Animation_fromJSON(animation, data)) return NULL;
     }
 
     return self;

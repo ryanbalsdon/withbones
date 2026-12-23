@@ -23,8 +23,8 @@ function drawMesh(image, p, uv) {
 async function start() {
   const image=new Image();
   image.src='dino_red.png';
-  const [wb,text]=await Promise.all([WithBones(),fetch('dino.sand').then(r=>r.text()),image.decode()]);
-  if (!wb.ccall('load_dino','number',['string'],[text])) throw Error('Cannot load dino.sand');
+  const [wb,text]=await Promise.all([WithBones(),fetch('dino.json').then(r=>r.text()),image.decode()]);
+  if (!wb.ccall('load_dino','number',['string'],[text])) throw Error('Cannot load dino.json');
   device.textContent='Canvas 2D';
   const slider=document.querySelector('input'), time=document.querySelector('output');
   const play=document.querySelector('#play'), clips=document.querySelectorAll('[data-id]');

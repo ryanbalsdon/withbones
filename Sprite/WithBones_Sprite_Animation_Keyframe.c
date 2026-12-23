@@ -18,6 +18,7 @@
  */
 
 #include "WithBones_Sprite_Animation_Keyframe.h"
+#include "../internal/WithBones_JSON.h"
 #include "ObjCTypes.h"
 #include <stdlib.h>
 
@@ -25,7 +26,7 @@
 WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_alloc(void) {
 	WithBones_Sprite_Animation_Keyframe* keyframe = (WithBones_Sprite_Animation_Keyframe*)calloc(1,sizeof(WithBones_Sprite_Animation_Keyframe));
 
-	keyframe->active = YES;
+	if (keyframe) keyframe->active = YES;
 
 	return keyframe;
 }
@@ -50,34 +51,28 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_free(Wi
     return NULL;
 }
 
-R_Dictionary* WithBones_Sprite_Animation_Keyframe_toWhit(WithBones_Sprite_Animation_Keyframe* self, R_Dictionary* whit) {
-	whit = R_Dictionary_reset(whit);
-	if (R_Dictionary_setFloat(whit, "x", self->x) == false) return NULL;
-	if (R_Dictionary_setFloat(whit, "y", self->y) == false) return NULL;
-	if (R_Dictionary_setFloat(whit, "z", self->z) == false) return NULL;
-	if (R_Dictionary_setFloat(whit, "time", self->time) == false) return NULL;
-
-	if (R_Dictionary_setInt(whit, "active", self->active) == false) return NULL;
-	if (R_Dictionary_setInt(whit, "easeIn", self->easeIn) == false) return NULL;
-	if (R_Dictionary_setInt(whit, "easeOut", self->easeOut) == false) return NULL;
-
-	if (R_Dictionary_setInt(whit, "type", self->type) == false) return NULL;
-
-
-	return whit;
+bool WithBones_Sprite_Animation_Keyframe_toJSON(const WithBones_Sprite_Animation_Keyframe* self, yyjson_mut_doc* doc, yyjson_mut_val* object) {
+	return yyjson_mut_obj_add_float(doc, object, "x", self->x) &&
+		yyjson_mut_obj_add_float(doc, object, "y", self->y) &&
+		yyjson_mut_obj_add_float(doc, object, "z", self->z) &&
+		yyjson_mut_obj_add_float(doc, object, "time", self->time) &&
+		yyjson_mut_obj_add_int(doc, object, "active", self->active) &&
+		yyjson_mut_obj_add_int(doc, object, "easeIn", self->easeIn) &&
+		yyjson_mut_obj_add_int(doc, object, "easeOut", self->easeOut) &&
+		yyjson_mut_obj_add_int(doc, object, "type", self->type);
 }
 
-WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_fromWhit(WithBones_Sprite_Animation_Keyframe* self, R_Dictionary* whit) {
-	self->x = R_Dictionary_getFloat(whit, "x");
-	self->y = R_Dictionary_getFloat(whit, "y");
-	self->z = R_Dictionary_getFloat(whit, "z");
-	self->time = R_Dictionary_getFloat(whit, "time");
+WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_fromJSON(WithBones_Sprite_Animation_Keyframe* self, yyjson_val* object) {
+	self->x = wb_getFloat(object, "x");
+	self->y = wb_getFloat(object, "y");
+	self->z = wb_getFloat(object, "z");
+	self->time = wb_getFloat(object, "time");
 
-	self->active = R_Dictionary_getInt(whit, "active");
-	self->easeIn = R_Dictionary_getInt(whit, "easeIn");
-	self->easeOut = R_Dictionary_getInt(whit, "easeOut");
+	self->active = wb_getInt(object, "active");
+	self->easeIn = wb_getInt(object, "easeIn");
+	self->easeOut = wb_getInt(object, "easeOut");
 
-	self->type = R_Dictionary_getInt(whit, "type");
+	self->type = wb_getInt(object, "type");
 
 	return self;
 }

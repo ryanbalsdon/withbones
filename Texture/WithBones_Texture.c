@@ -25,7 +25,7 @@
 #include "FileTools.h"
 #include "OpenGLHelperFunctions.h"
 #include "SOIL.h"
-#include "R_String.h"
+#include "../internal/WithBones_Storage.h"
 
 struct WithBones_Texture{
     float imageScalarX;
@@ -35,7 +35,7 @@ struct WithBones_Texture{
     unsigned int textureID;     //openGL texture ID of this texture
     WithBones_Size size;                //size (in pixels) of the texture
 
-    R_String* filename;
+    char* filename;
 
     void* data;                 //image data. By default, this is erased but it's used by other systems like the particle stamps.
 
@@ -46,9 +46,7 @@ void WithBones_Texture_loadGLTextureData(WithBones_Texture* self, const char* te
 void WithBones_Texture_loadImgFile(WithBones_Texture* self, const char* imgFileName);
 
 WithBones_Texture* WithBones_Texture_alloc(void) {
-    WithBones_Texture* self = (WithBones_Texture*)calloc(1,sizeof(WithBones_Texture));
-    self->filename = R_String_alloc();
-    return self;
+    return calloc(1, sizeof(WithBones_Texture));
 }
 WithBones_Texture* WithBones_Texture_reset(WithBones_Texture* self) {
     if (self->textureID != 0)
@@ -63,13 +61,13 @@ WithBones_Texture* WithBones_Texture_reset(WithBones_Texture* self) {
     self->imageHeight = 0;
     self->size = WithBones_Size_Make(0.0f, 0.0f);
     self->data = NULL;
-    self->filename = R_String_reset(self->filename);
+    free(self->filename);
+    self->filename = NULL;
 
     return self;
 }
 WithBones_Texture* WithBones_Texture_free(WithBones_Texture* self) {
     WithBones_Texture_reset(self);
-    R_String_free(self->filename);
     free(self);
     return NULL;
 }
@@ -91,7 +89,7 @@ WithBones_Size WithBones_Texture_scale(WithBones_Texture* self) {
 
 void* WithBones_Texture_getData(WithBones_Texture* self) {
 	//NSLog(@"Requesting data from %@", fileName);
-	if (self->data == NULL && !R_String_isEmpty(self->filename)) {
+	if (self->data == NULL && self->filename && *self->filename) {
 		//NSLog(@"Reallocating data for %@", fileName);
         WithBones_Texture_loadImageData(self);
 	}
@@ -183,10 +181,10 @@ void WithBones_Texture_loadImageData(WithBones_Texture* self) {
     int channels;
     char realpath[1024];
     int height, width;
-    ftGetFilePath(R_String_getString(self->filename), realpath);
+    ftGetFilePath(self->filename, realpath);
     self->data = SOIL_load_image(realpath, &width, &height, &channels, SOIL_LOAD_RGBA);
 	if (self->data == nil) {
-        printf("Error loading texture: %s. Reason: %s\n", R_String_getString(self->filename), SOIL_last_result());
+        printf("Error loading texture: %s. Reason: %s\n", self->filename, SOIL_last_result());
         return;
     }
 
@@ -201,7 +199,7 @@ void WithBones_Texture_loadGLTextureData(WithBones_Texture* self, const char* te
     printf("Loading texture resource from disk: %s\n", textureFileName);
     float time1 = GetAbsoluteTime();
 
-    R_String_appendCString(self->filename, textureFileName);
+    if (!wb_setString(&self->filename, textureFileName)) return;
 
     WithBones_Texture_loadImageData(self);
 

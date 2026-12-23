@@ -22,13 +22,16 @@
 #ifndef WITHBONES_MESH_ONLY
 #include "OpenGLHelperFunctions.h"
 #endif
-#include "R_ObjectArray.h"
+#include "../internal/WithBones_JSON.h"
+#include "../internal/WithBones_Storage.h"
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 
+WB_DEFINE_ARRAY(RootLayers, WithBones_Sprite_Layer*)
+
 struct WithBones_Sprite {
-    R_ObjectArray* layers;
+    RootLayers layers;
     WithBones_Sprite_Mesh* mesh;
 #ifndef WITHBONES_MESH_ONLY
     WithBones_Texture* texture;
@@ -37,25 +40,30 @@ struct WithBones_Sprite {
     float time;
 };
 
-static void* allocLayer(void) {
-    return WithBones_Sprite_Layer_alloc();
+static WithBones_Sprite_Layer* appendRoot(RootLayers* layers) {
+    if (!RootLayers_reserveOne(layers)) return NULL;
+    WithBones_Sprite_Layer* layer = WithBones_Sprite_Layer_alloc();
+    if (layer) layers->items[layers->count++] = layer;
+    return layer;
 }
 
-static void* freeLayer(void* layer) {
-    return WithBones_Sprite_Layer_free(layer);
+static void freeRoots(RootLayers* layers) {
+    for (int i = 0; i < layers->count; ++i)
+        WithBones_Sprite_Layer_free(layers->items[i]);
+    free(layers->items);
+    *layers = (RootLayers){0};
 }
 
 WithBones_Sprite* WithBones_Sprite_alloc(void) {
     WithBones_Sprite* self = calloc(1, sizeof(*self));
     if (!self) return NULL;
-    self->layers = R_ObjectArray_alloc();
     self->mesh = WithBones_Sprite_Mesh_alloc();
     self->scale = 1.0f;
     return self;
 }
 
 WithBones_Sprite* WithBones_Sprite_reset(WithBones_Sprite* self) {
-    R_ObjectArray_removeManagedAll(self->layers, freeLayer);
+    freeRoots(&self->layers);
     WithBones_Sprite_Mesh_reset(self->mesh);
 #ifndef WITHBONES_MESH_ONLY
     if (self->texture) self->texture = WithBones_Texture_free(self->texture);
@@ -68,62 +76,94 @@ WithBones_Sprite* WithBones_Sprite_reset(WithBones_Sprite* self) {
 WithBones_Sprite* WithBones_Sprite_free(WithBones_Sprite* self) {
     if (!self) return NULL;
     WithBones_Sprite_reset(self);
-    R_ObjectArray_free(self->layers);
     WithBones_Sprite_Mesh_free(self->mesh);
     free(self);
     return NULL;
 }
 
-R_Dictionary* WithBones_Sprite_toWhit(WithBones_Sprite* self, R_Dictionary* whit) {
-    R_Dictionary_reset(whit);
-    R_Dictionary_setFloat(whit, "scale", self->scale);
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i) {
-        R_Dictionary* data = R_Dictionary_addToArray(whit, "layers");
-        if (!WithBones_Sprite_Layer_toWhit(R_ObjectArray_pointerAtIndex(self->layers, i), data))
-            return NULL;
-    }
-    return whit;
-}
-
-WithBones_Sprite* WithBones_Sprite_fromWhit(WithBones_Sprite* self, R_Dictionary* whit) {
-    if (!self || !whit) return NULL;
-    bool single = R_Dictionary_doesKeyExist(whit, "animation_controller");
-    int count = single ? 1 : R_Dictionary_getArraySize(whit, "layers");
-    if (!count && !R_Dictionary_doesKeyExist(whit, "scale")) return NULL;
+static WithBones_Sprite* readSprite(WithBones_Sprite* self, yyjson_val* object) {
+    yyjson_val* scale = yyjson_obj_get(object, "scale");
+    yyjson_val* list = yyjson_obj_get(object, "layers");
+    bool single = yyjson_obj_get(object, "animation_controller") != NULL;
+    if (!single && !scale && !yyjson_arr_size(list)) return NULL;
 
     // Parse into temporary roots so a failed reload preserves the current sprite.
-    R_ObjectArray* layers = R_ObjectArray_alloc();
-    for (int i = 0; i < count; ++i) {
-        R_Dictionary* data = single ? whit : R_Dictionary_getArrayIndex(whit, "layers", i);
-        WithBones_Sprite_Layer* layer = R_ObjectArray_addManagedPointer(layers, allocLayer);
-        if (!WithBones_Sprite_Layer_fromWhit(layer, data)) {
-            R_ObjectArray_removeManagedAll(layers, freeLayer);
-            R_ObjectArray_free(layers);
-            return NULL;
+    RootLayers layers = {0};
+    bool valid = true;
+    if (single) {
+        WithBones_Sprite_Layer* layer = appendRoot(&layers);
+        valid = layer && WithBones_Sprite_Layer_fromJSON(layer, object);
+    } else {
+        size_t i, count;
+        yyjson_val* data;
+        yyjson_arr_foreach(list, i, count, data) {
+            WithBones_Sprite_Layer* layer = appendRoot(&layers);
+            valid = layer && WithBones_Sprite_Layer_fromJSON(layer, data);
+            if (!valid) break;
         }
     }
+    if (!valid) {
+        freeRoots(&layers);
+        return NULL;
+    }
     WithBones_Sprite_reset(self);
-    R_ObjectArray_free(self->layers);
     self->layers = layers;
-    if (R_Dictionary_doesKeyExist(whit, "scale"))
-        self->scale = R_Dictionary_getFloat(whit, "scale");
+    if (scale) self->scale = wb_getFloat(object, "scale");
     return self;
 }
 
+// The parsed document lives in one block sized for the worst case.
 WithBones_Sprite* WithBones_Sprite_load(WithBones_Sprite* self, const char* text) {
-    if (!text) return NULL;
-    R_String* source = R_String_alloc();
-    R_Dictionary* data = R_Dictionary_alloc();
-    R_String_setString(source, text);
-    WithBones_Sprite* result = WithBones_Sprite_fromWhit(self, R_String_objectize(data, source));
-    R_Dictionary_free(data);
-    R_String_free(source);
+    if (!self || !text) return NULL;
+    size_t length = strlen(text);
+    size_t size = yyjson_read_max_memory_usage(length, 0);
+    void* memory = size ? malloc(size) : NULL;
+    if (!memory) return NULL;
+    yyjson_alc pool;
+    yyjson_alc_pool_init(&pool, memory, size);
+    // yyjson leaves the text alone unless asked to parse in place.
+    yyjson_doc* doc = yyjson_read_opts((char*)text, length, 0, &pool, NULL);
+    WithBones_Sprite* result = readSprite(self, yyjson_doc_get_root(doc));
+    free(memory);
     return result;
 }
 
+static bool writeSprite(WithBones_Sprite* self, yyjson_mut_doc* doc) {
+    yyjson_mut_val* object = yyjson_mut_obj(doc);
+    yyjson_mut_doc_set_root(doc, object);
+    if (!yyjson_mut_obj_add_float(doc, object, "scale", self->scale)) return false;
+    yyjson_mut_val* list = yyjson_mut_obj_add_arr(doc, object, "layers");
+    for (int i = 0; i < self->layers.count; ++i) {
+        yyjson_mut_val* layer = yyjson_mut_arr_add_obj(doc, list);
+        if (!layer || !WithBones_Sprite_Layer_toJSON(self->layers.items[i], doc, layer)) return false;
+    }
+    return list != NULL;
+}
+
+size_t WithBones_Sprite_save(WithBones_Sprite* self, char* buffer, size_t size) {
+    if (!self || !buffer || !size) return 0;
+    buffer[0] = 0;
+    // Every key and value takes over four bytes of output on average, so a
+    // document that outgrows this block would not fit the buffer either.
+    size_t values = size / 4 + 1;
+    const size_t overhead = 1024;
+    if (values > (SIZE_MAX - overhead) / sizeof(yyjson_mut_val)) return 0;
+    size_t bytes = values * sizeof(yyjson_mut_val) + overhead;
+    void* memory = malloc(bytes);
+    if (!memory) return 0;
+    yyjson_alc pool;
+    yyjson_alc_pool_init(&pool, memory, bytes);
+    yyjson_mut_doc* doc = yyjson_mut_doc_new(&pool);
+    yyjson_mut_doc_set_val_pool_size(doc, values);
+    size_t length = writeSprite(self, doc) ? yyjson_mut_write_buf(buffer, size, doc, 0, NULL) : 0;
+    if (!length) buffer[0] = 0;
+    free(memory);
+    return length;
+}
+
 WithBones_Sprite_Layer* WithBones_Sprite_getLayer(WithBones_Sprite* self, const char* name) {
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i) {
-        WithBones_Sprite_Layer* layer = R_ObjectArray_pointerAtIndex(self->layers, i);
+    for (int i = 0; i < self->layers.count; ++i) {
+        WithBones_Sprite_Layer* layer = self->layers.items[i];
         WithBones_Sprite_Layer* found = WithBones_Sprite_Layer_findLayerWithName(layer, name);
         if (found) return found;
     }
@@ -138,8 +178,9 @@ WithBones_Sprite_Layer* WithBones_Sprite_addLayer(WithBones_Sprite* self, const 
         if (!parent) return NULL;
         layer = WithBones_Sprite_Layer_newChild(parent);
     } else {
-        layer = R_ObjectArray_addManagedPointer(self->layers, allocLayer);
+        layer = appendRoot(&self->layers);
     }
+    if (!layer) return NULL;
     WithBones_Sprite_Layer_setName(layer, name);
     return layer;
 }
@@ -167,30 +208,30 @@ static float trackLength(WithBones_Sprite_Layer* layer, const char* name, const 
 
 float WithBones_Sprite_getAnimationLength(WithBones_Sprite* self, const char* name) {
     float length = 0;
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-        length = fmaxf(length, trackLength(R_ObjectArray_pointerAtIndex(self->layers, i), name, NULL));
+    for (int i = 0; i < self->layers.count; ++i)
+        length = fmaxf(length, trackLength(self->layers.items[i], name, NULL));
     return length;
 }
 
 void WithBones_Sprite_setAnimationLength(WithBones_Sprite* self, const char* name, float length) {
     if (!isfinite(length) || length <= 0) return;
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-        trackLength(R_ObjectArray_pointerAtIndex(self->layers, i), name, &length);
+    for (int i = 0; i < self->layers.count; ++i)
+        trackLength(self->layers.items[i], name, &length);
 }
 
 void WithBones_Sprite_addAnimationSelection(WithBones_Sprite* self, const char* name, float startOffset) {
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-        WithBones_Sprite_Layer_addAnimationSelection(R_ObjectArray_pointerAtIndex(self->layers, i), name, startOffset);
+    for (int i = 0; i < self->layers.count; ++i)
+        WithBones_Sprite_Layer_addAnimationSelection(self->layers.items[i], name, startOffset);
 }
 
 void WithBones_Sprite_removeAnimationSelection(WithBones_Sprite* self, const char* name) {
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-        WithBones_Sprite_Layer_removeAnimationSelection(R_ObjectArray_pointerAtIndex(self->layers, i), name);
+    for (int i = 0; i < self->layers.count; ++i)
+        WithBones_Sprite_Layer_removeAnimationSelection(self->layers.items[i], name);
 }
 
 void WithBones_Sprite_resetAnimationSelection(WithBones_Sprite* self, const char* name) {
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-        WithBones_Sprite_Layer_resetAnimationSelection(R_ObjectArray_pointerAtIndex(self->layers, i), name);
+    for (int i = 0; i < self->layers.count; ++i)
+        WithBones_Sprite_Layer_resetAnimationSelection(self->layers.items[i], name);
 }
 
 void WithBones_Sprite_setTime(WithBones_Sprite* self, float time) {
@@ -208,15 +249,15 @@ void WithBones_Sprite_setScale(WithBones_Sprite* self, float scale) {
 WithBones_Sprite_Mesh* WithBones_Sprite_renderToMesh(WithBones_Sprite* self) {
     WithBones_2DGL_Matrix transform = WithBones_2DGL_Matrix_Identity();
     transform.m11 = transform.m22 = self->scale;
-    for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-        WithBones_Sprite_Layer_internalSetTime(R_ObjectArray_pointerAtIndex(self->layers, i), self->time, transform);
+    for (int i = 0; i < self->layers.count; ++i)
+        WithBones_Sprite_Layer_internalSetTime(self->layers.items[i], self->time, transform);
 
     WithBones_Sprite_Mesh_beginCompiling(self->mesh);
     int order = INT_MIN;
     for (;;) {
         int next = order;
-        for (int i = 0; i < R_ObjectArray_length(self->layers); ++i)
-            WithBones_Sprite_Layer_renderPass(R_ObjectArray_pointerAtIndex(self->layers, i), self->mesh, transform, order, &next);
+        for (int i = 0; i < self->layers.count; ++i)
+            WithBones_Sprite_Layer_renderPass(self->layers.items[i], self->mesh, transform, order, &next);
         if (next == order) break;
         order = next;
     }

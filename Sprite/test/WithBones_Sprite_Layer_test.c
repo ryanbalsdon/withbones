@@ -1,10 +1,10 @@
 #include "unity.h"
+#include "JSON_test_helpers.h"
 #include "WithBones_Sprite_Layer.h"
 
 typedef WithBones_Sprite_Layer Layer;
 static Layer *root, *copy;
 static WithBones_Sprite_Mesh *mesh;
-static R_Dictionary *data;
 
 static void set_quad(Layer *layer, float low)
 {
@@ -25,7 +25,6 @@ void setUp(void)
 
 void tearDown(void)
 {
-    if (data) data = R_Dictionary_free(data);
     if (copy) copy = WithBones_Sprite_Layer_free(copy);
     root = WithBones_Sprite_Layer_free(root);
     mesh = WithBones_Sprite_Mesh_free(mesh);
@@ -148,10 +147,8 @@ static void test_linked_vertex_uses_immediate_parent_transform(void)
 static void test_round_trip_preserves_hierarchy_tracks_and_geometry(void)
 {
     add_animated_child();
-    data = R_Dictionary_alloc();
     copy = WithBones_Sprite_Layer_alloc();
-    TEST_ASSERT_EQUAL_PTR(data, WithBones_Sprite_Layer_toWhit(root, data));
-    TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_Layer_fromWhit(copy, data));
+    ROUND_TRIP(WithBones_Sprite_Layer, root, copy);
     TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_Layer_findLayerWithName(copy, "parent"));
     TEST_ASSERT_NOT_NULL(WithBones_Sprite_Layer_findLayerWithName(copy, "child"));
     WithBones_Sprite_Animation *clip = WithBones_Sprite_Layer_getAnimation(copy, "grow");

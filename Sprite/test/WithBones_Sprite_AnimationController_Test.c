@@ -1,26 +1,24 @@
 #include "unity.h"
+#include "JSON_test_helpers.h"
+#include <stdio.h>
 #include "WithBones_Sprite_AnimationController.h"
 
 typedef WithBones_Sprite_AnimationController Controller;
 typedef WithBones_Sprite_Animation Animation;
 typedef WithBones_Sprite_Animation_Frame Frame;
 static Controller *controller, *copy;
-static R_Dictionary *data;
 static const WithBones_Animation_Keyframe_Type translation = WithBones_Animation_Keyframe_Type_Translation;
 
 void setUp(void)
 {
     controller = WithBones_Sprite_AnimationController_alloc();
     copy = WithBones_Sprite_AnimationController_alloc();
-    data = R_Dictionary_alloc();
     TEST_ASSERT_NOT_NULL(controller);
     TEST_ASSERT_NOT_NULL(copy);
-    TEST_ASSERT_NOT_NULL(data);
 }
 
 void tearDown(void)
 {
-    data = R_Dictionary_free(data);
     copy = WithBones_Sprite_AnimationController_free(copy);
     controller = WithBones_Sprite_AnimationController_free(controller);
     TEST_ASSERT_NULL(controller);
@@ -130,8 +128,7 @@ static void test_round_trip_preserves_both_named_tracks(void)
     const char *names[] = {"walk", "run"};
     add_track(names[0], 1);
     add_track(names[1], 2);
-    TEST_ASSERT_EQUAL_PTR(data, WithBones_Sprite_AnimationController_toWhit(controller, data));
-    TEST_ASSERT_EQUAL_PTR(copy, WithBones_Sprite_AnimationController_fromWhit(copy, data));
+    ROUND_TRIP(WithBones_Sprite_AnimationController, controller, copy);
     TEST_ASSERT_NULL(WithBones_Sprite_AnimationController_getAnimation(copy, "missing"));
     for (int i = 0; i < 2; i++) {
         Animation *clip = WithBones_Sprite_AnimationController_getAnimation(copy, names[i]);
@@ -145,6 +142,26 @@ static void test_round_trip_preserves_both_named_tracks(void)
     }
 }
 
+static void test_growing_and_removing_selections_keeps_other_tracks_active(void)
+{
+    Animation *first = add_track("first", 1);
+    WithBones_Sprite_AnimationController_addSelection(controller, "first", 0);
+    char name[32];
+    for (int i = 2; i <= 10; i++) {
+        snprintf(name, sizeof(name), "track%d", i);
+        add_track(name, i);
+        WithBones_Sprite_AnimationController_addSelection(controller, name, 0);
+    }
+    TEST_ASSERT_EQUAL_PTR(first, WithBones_Sprite_AnimationController_getAnimation(controller, "first"));
+    assert_translation(0, 55);
+    WithBones_Sprite_AnimationController_removeSelection(controller, "track5");
+    TEST_ASSERT_EQUAL_INT(9, WithBones_Sprite_AnimationController_selectionCount(controller));
+    assert_translation(0, 50);
+    WithBones_Sprite_AnimationController_reset(controller);
+    TEST_ASSERT_EQUAL_INT(0, WithBones_Sprite_AnimationController_selectionCount(controller));
+    assert_translation(0, 0);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -154,5 +171,6 @@ int main(void)
     RUN_TEST(test_offsets_affect_only_the_selected_track);
     RUN_TEST(test_scale_colour_and_alpha_multiply);
     RUN_TEST(test_round_trip_preserves_both_named_tracks);
+    RUN_TEST(test_growing_and_removing_selections_keeps_other_tracks_active);
     return UNITY_END();
 }

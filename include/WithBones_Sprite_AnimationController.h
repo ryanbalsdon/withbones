@@ -48,8 +48,5 @@ int WithBones_Sprite_AnimationController_selectionCount(WithBones_Sprite_Animati
 
 void WithBones_Sprite_AnimationController_updateCurrentFrame(WithBones_Sprite_AnimationController* self, WithBones_Sprite_Animation_Frame currentFrame[WithBones_Animation_Keyframe_Type_Size], float currentTime);
 
-R_Dictionary* WithBones_Sprite_AnimationController_toWhit(WithBones_Sprite_AnimationController* self, R_Dictionary* whit);
-WithBones_Sprite_AnimationController* WithBones_Sprite_AnimationController_fromWhit(WithBones_Sprite_AnimationController* self, R_Dictionary* whit);
-
 
 #endif /* WithBones_Sprite_AnimationController_h */

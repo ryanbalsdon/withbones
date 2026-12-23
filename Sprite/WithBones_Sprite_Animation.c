@@ -23,16 +23,18 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "R_ObjectArray.h"
-#include "R_String.h"
+#include "../internal/WithBones_JSON.h"
+#include "../internal/WithBones_Storage.h"
 
+
+WB_DEFINE_ARRAY(Keyframes, WithBones_Sprite_Animation_Keyframe*)
 
 struct WithBones_Sprite_Animation {
     float length;
     bool doLoop;
 
-	R_ObjectArray* keyframes;
-	R_String* name;
+	Keyframes keyframes;
+	char* name;
 };
 
 void WithBones_Sprite_Animation_updateFrameToBlend(WithBones_Sprite_Animation* self, WithBones_Sprite_Animation_Frame* frame,
@@ -41,20 +43,26 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_nextOrCurrentKey
 WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_previousOrCurrentKeyframe(WithBones_Sprite_Animation* self, WithBones_Animation_Keyframe_Type keyframeType, float currentTime);
 
 
+static void freeKeyframes(WithBones_Sprite_Animation* self) {
+	for (int i = 0; i < self->keyframes.count; ++i)
+		WithBones_Sprite_Animation_Keyframe_free(self->keyframes.items[i]);
+	free(self->keyframes.items);
+	self->keyframes = (Keyframes){0};
+}
+
 WithBones_Sprite_Animation* WithBones_Sprite_Animation_alloc(void) {
-	WithBones_Sprite_Animation* self = (WithBones_Sprite_Animation*)calloc(1,sizeof(WithBones_Sprite_Animation));
-
+	WithBones_Sprite_Animation* self = calloc(1, sizeof(*self));
+	if (!self) return NULL;
+	if (!wb_setString(&self->name, "Unnamed Animation")) {
+		free(self);
+		return NULL;
+	}
 	self->length = 2.0f;
-	self->keyframes = R_ObjectArray_alloc();
-
-	self->name = R_String_alloc();
-	WithBones_Sprite_Animation_setName(self, "Unnamed Animation");
-
 	return self;
 }
+
 WithBones_Sprite_Animation* WithBones_Sprite_Animation_reset(WithBones_Sprite_Animation* self) {
-	R_ObjectArray_removeManagedAll(self->keyframes, (R_ObjectArray_Deallocator)WithBones_Sprite_Animation_Keyframe_free);
-	self->keyframes = R_ObjectArray_reset(self->keyframes);
+	freeKeyframes(self);
 	self->length = 2.0f;
 	self->doLoop = NO;
 
@@ -63,19 +71,18 @@ WithBones_Sprite_Animation* WithBones_Sprite_Animation_reset(WithBones_Sprite_An
 	return self;
 }
 WithBones_Sprite_Animation* WithBones_Sprite_Animation_free(WithBones_Sprite_Animation* self) {
-	R_ObjectArray_removeManagedAll(self->keyframes, (R_ObjectArray_Deallocator)WithBones_Sprite_Animation_Keyframe_free);
-	self->keyframes = R_ObjectArray_free(self->keyframes);
-	self->name = R_String_free(self->name);
+	freeKeyframes(self);
+	free(self->name);
     free(self);
 
     return NULL;
 }
 
 void WithBones_Sprite_Animation_setName(WithBones_Sprite_Animation* self, const char* name) {
-	R_String_setString(self->name, name);
+	wb_setString(&self->name, name);
 }
 const char* WithBones_Sprite_Animation_getName(WithBones_Sprite_Animation* self) {
-	return R_String_getString(self->name);
+	return self->name;
 }
 
 void WithBones_Sprite_Animation_setLooping(WithBones_Sprite_Animation* self, bool doLoop) {
@@ -89,7 +96,10 @@ bool WithBones_Sprite_Animation_getLooping(WithBones_Sprite_Animation* self) {
 
 WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_newKeyframe(WithBones_Sprite_Animation* self, WithBones_Animation_Keyframe_Type keyframeType, float keyframeTime) {
 
-	WithBones_Sprite_Animation_Keyframe* newKeyframe = R_ObjectArray_addManagedPointer(self->keyframes, (R_ObjectArray_Allocator)WithBones_Sprite_Animation_Keyframe_alloc);
+	if (!Keyframes_reserveOne(&self->keyframes)) return NULL;
+	WithBones_Sprite_Animation_Keyframe* newKeyframe = WithBones_Sprite_Animation_Keyframe_alloc();
+	if (!newKeyframe) return NULL;
+	self->keyframes.items[self->keyframes.count++] = newKeyframe;
 	newKeyframe->time = keyframeTime;
     newKeyframe->type = keyframeType;
 
@@ -98,7 +108,15 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_newKeyframe(With
 
 void WithBones_Sprite_Animation_deleteKeyframe(WithBones_Sprite_Animation* self, WithBones_Animation_Keyframe_Type keyframeType, float keyframeTime) {
 	WithBones_Sprite_Animation_Keyframe* keyframeToDelete = WithBones_Sprite_Animation_closestKeyframe(self, keyframeType, keyframeTime);
-	R_ObjectArray_removeManagedPointer(self->keyframes, (R_ObjectArray_Deallocator)WithBones_Sprite_Animation_Keyframe_free, keyframeToDelete);
+	if (!keyframeToDelete) return;
+	Keyframes* keys = &self->keyframes;
+	for (int i = 0; i < keys->count; ++i) {
+		if (keys->items[i] != keyframeToDelete) continue;
+		WithBones_Sprite_Animation_Keyframe_free(keyframeToDelete);
+		keys->count--;
+		memmove(&keys->items[i], &keys->items[i + 1], (keys->count - i) * sizeof(*keys->items));
+		return;
+	}
 }
 
 
@@ -106,10 +124,10 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_closestKeyframe(
 
 	float keyframeDistance = self->length;
 	WithBones_Sprite_Animation_Keyframe* NextKeyframe = nil;
-	if (R_ObjectArray_length(self->keyframes) == 0) return nil;
+	if (self->keyframes.count == 0) return nil;
 
-    for (int i=0; i<R_ObjectArray_length(self->keyframes); i++) {
-        WithBones_Sprite_Animation_Keyframe* keyframe = R_ObjectArray_pointerAtIndex(self->keyframes,i);
+    for (int i=0; i<self->keyframes.count; i++) {
+        WithBones_Sprite_Animation_Keyframe* keyframe = self->keyframes.items[i];
         if (keyframe->type != keyframeType)
             continue;
 
@@ -127,10 +145,10 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_nextOrCurrentKey
 
 	float NextKeyframeTime = self->length;
 	WithBones_Sprite_Animation_Keyframe* NextKeyframe = nil;
-    if (R_ObjectArray_length(self->keyframes) == 0) return nil;
+    if (self->keyframes.count == 0) return nil;
 
-    for (int i=0; i<R_ObjectArray_length(self->keyframes); i++) {
-        WithBones_Sprite_Animation_Keyframe* keyframe = R_ObjectArray_pointerAtIndex(self->keyframes,i);
+    for (int i=0; i<self->keyframes.count; i++) {
+        WithBones_Sprite_Animation_Keyframe* keyframe = self->keyframes.items[i];
         if (keyframe->type != keyframeType)
             continue;
 
@@ -148,11 +166,11 @@ WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_previousOrCurren
 
 	float NextKeyframeTime = 0.0f;
 	WithBones_Sprite_Animation_Keyframe* NextKeyframe = nil;
-    if (R_ObjectArray_length(self->keyframes) == 0) return nil;
+    if (self->keyframes.count == 0) return nil;
 
 
-    for (int i=0; i<R_ObjectArray_length(self->keyframes); i++) {
-        WithBones_Sprite_Animation_Keyframe* keyframe = R_ObjectArray_pointerAtIndex(self->keyframes,i);
+    for (int i=0; i<self->keyframes.count; i++) {
+        WithBones_Sprite_Animation_Keyframe* keyframe = self->keyframes.items[i];
         if (keyframe->type != keyframeType)
             continue;
 
@@ -257,33 +275,36 @@ float WithBones_Sprite_Animation_getLength(WithBones_Sprite_Animation* self) {
 
 
 int WithBones_Sprite_Animation_keyframeCount(WithBones_Sprite_Animation* self) {
-	return R_ObjectArray_length(self->keyframes);
+	return self->keyframes.count;
 }
 
-R_Dictionary* WithBones_Sprite_Animation_toWhit(WithBones_Sprite_Animation* self, R_Dictionary* whit) {
-	whit = R_Dictionary_reset(whit);
-	R_Dictionary_setString(whit, "name", WithBones_Sprite_Animation_getName(self));
-	R_Dictionary_setFloat(whit, "length", self->length);
-	R_Dictionary_setInt(whit, "doLoop", self->doLoop);
-	for (int i=0; i<R_ObjectArray_length(self->keyframes); i++) {
-		WithBones_Sprite_Animation_Keyframe* keyframe = R_ObjectArray_pointerAtIndex(self->keyframes, i);
-		R_Dictionary* keyframeWhit = R_Dictionary_addToArray(whit, "keyframes");
-		if (WithBones_Sprite_Animation_Keyframe_toWhit(keyframe, keyframeWhit) == NULL) return NULL;
+bool WithBones_Sprite_Animation_toJSON(WithBones_Sprite_Animation* self, yyjson_mut_doc* doc, yyjson_mut_val* object) {
+	if (!yyjson_mut_obj_add_str(doc, object, "name", self->name) ||
+		!yyjson_mut_obj_add_float(doc, object, "length", self->length) ||
+		!yyjson_mut_obj_add_int(doc, object, "doLoop", self->doLoop)) return false;
+
+	yyjson_mut_val* keyframes = yyjson_mut_obj_add_arr(doc, object, "keyframes");
+	for (int i=0; i<self->keyframes.count; i++) {
+		yyjson_mut_val* keyframe = yyjson_mut_arr_add_obj(doc, keyframes);
+		if (!keyframe || !WithBones_Sprite_Animation_Keyframe_toJSON(self->keyframes.items[i], doc, keyframe)) return false;
 	}
-	return whit;
+	return keyframes != NULL;
 }
-WithBones_Sprite_Animation* WithBones_Sprite_Animation_fromWhit(WithBones_Sprite_Animation* self, R_Dictionary* whit) {
-	if (!whit || !R_Dictionary_getString(whit, "name")) return NULL;
-	WithBones_Sprite_Animation_reset(self);
-	WithBones_Sprite_Animation_setName(self, R_Dictionary_getString(whit, "name"));
-	self->length = R_Dictionary_getFloat(whit, "length");
-	self->doLoop = R_Dictionary_getInt(whit, "doLoop");
 
-	for (int i=0; i<R_Dictionary_getArraySize(whit, "keyframes"); i++) {
+WithBones_Sprite_Animation* WithBones_Sprite_Animation_fromJSON(WithBones_Sprite_Animation* self, yyjson_val* object) {
+	const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
+	if (!name) return NULL;
+	WithBones_Sprite_Animation_reset(self);
+	WithBones_Sprite_Animation_setName(self, name);
+	self->length = wb_getFloat(object, "length");
+	self->doLoop = wb_getInt(object, "doLoop");
+
+	size_t i, count;
+	yyjson_val* data;
+	yyjson_arr_foreach(yyjson_obj_get(object, "keyframes"), i, count, data) {
 		WithBones_Sprite_Animation_Keyframe* keyframe = WithBones_Sprite_Animation_newKeyframe(self, 0, 0.0f);
-		if (WithBones_Sprite_Animation_Keyframe_fromWhit(keyframe, R_Dictionary_getArrayIndex(whit, "keyframes", i)) == NULL) return NULL;
+		if (!keyframe || !WithBones_Sprite_Animation_Keyframe_fromJSON(keyframe, data)) return NULL;
 	}
 
 	return self;
-
 }

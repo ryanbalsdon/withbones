@@ -25,8 +25,8 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
-#include "R_ObjectArray.h"
-#include "R_String.h"
+#include "../internal/WithBones_JSON.h"
+#include "../internal/WithBones_Storage.h"
 #include "WithBones_Sprite_AnimationController.h"
 #include <stdbool.h>
 
@@ -38,12 +38,14 @@ WithBones_2DGL_Matrix WithBones_Sprite_Layer_getTransformMatrix(WithBones_Sprite
 WithBones_2DGL_Vertex WithBones_Sprite_Layer_GetCenterVertex(WithBones_2DGL_Vertex* vertices);
 
 
+WB_DEFINE_ARRAY(ChildLayers, WithBones_Sprite_Layer*)
+
 struct WithBones_Sprite_Layer {
-    R_ObjectArray* children;
+    ChildLayers children;
 	WithBones_Sprite_AnimationController* animationController;
 	WithBones_Sprite_Animation_Frame currentFrame[WithBones_Animation_Keyframe_Type_Size];
 
-	R_String* name;
+	char* name;
 	int renderOrder;
     bool hidden;
 
@@ -60,22 +62,33 @@ struct WithBones_Sprite_Layer {
 	float colourBuffer[12][4];
 };
 
+static void freeChildLayers(WithBones_Sprite_Layer* self) {
+	for (int i = 0; i < self->children.count; ++i)
+		WithBones_Sprite_Layer_free(self->children.items[i]);
+	free(self->children.items);
+	self->children = (ChildLayers){0};
+}
+
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_alloc(void) {
-	WithBones_Sprite_Layer* self = (WithBones_Sprite_Layer*)calloc(1,sizeof(WithBones_Sprite_Layer));
-	self->children = R_ObjectArray_alloc();
+	WithBones_Sprite_Layer* self = calloc(1, sizeof(*self));
+	if (!self) return NULL;
+	if (!wb_setString(&self->name, "Unnamed Layer")) {
+		free(self);
+		return NULL;
+	}
 	self->animationController = WithBones_Sprite_AnimationController_alloc();
+	if (!self->animationController) {
+		free(self->name);
+		free(self);
+		return NULL;
+	}
 	self->currentMatrix = WithBones_2DGL_Matrix_Identity();
-	self->name = R_String_alloc();
-	WithBones_Sprite_Layer_setName(self, "Unnamed Layer");
-
 	WithBones_Sprite_Layer_resetInternalBuffers(self);
-
-
 	return self;
 }
+
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_reset(WithBones_Sprite_Layer* self) {
-	R_ObjectArray_removeManagedAll(self->children, (R_ObjectArray_Deallocator)WithBones_Sprite_Layer_free);
-	R_ObjectArray_reset(self->children);
+	freeChildLayers(self);
 	WithBones_Sprite_AnimationController_reset(self->animationController);
 	WithBones_Sprite_Layer_setName(self, "Unnamed Layer");
 
@@ -94,10 +107,9 @@ WithBones_Sprite_Layer* WithBones_Sprite_Layer_reset(WithBones_Sprite_Layer* sel
 	return self;
 }
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_free(WithBones_Sprite_Layer* self) {
-	R_ObjectArray_removeManagedAll(self->children, (R_ObjectArray_Deallocator)WithBones_Sprite_Layer_free);
-	self->children = R_ObjectArray_free(self->children);
+	freeChildLayers(self);
 	self->animationController = WithBones_Sprite_AnimationController_free(self->animationController);
-	self->name = R_String_free(self->name);
+	free(self->name);
 
 	free(self);
 	return NULL;
@@ -105,7 +117,7 @@ WithBones_Sprite_Layer* WithBones_Sprite_Layer_free(WithBones_Sprite_Layer* self
 
 
 void WithBones_Sprite_Layer_setName(WithBones_Sprite_Layer* self, const char* name) {
-	R_String_setString(self->name, name);
+	wb_setString(&self->name, name);
 }
 
 void WithBones_Sprite_Layer_setVertex(WithBones_Sprite_Layer* self, int vertexIndex, float x, float y, WithBones_Sprite_Layer_FollowMode followMode) {
@@ -242,15 +254,17 @@ bool WithBones_Sprite_Layer_testFollowMode(WithBones_Sprite_Layer* self, WithBon
 
 }
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_newChild(WithBones_Sprite_Layer* self) {
-	WithBones_Sprite_Layer* newChild = (WithBones_Sprite_Layer*)R_ObjectArray_addManagedPointer(self->children, (R_ObjectArray_Allocator)WithBones_Sprite_Layer_alloc);
+	if (!ChildLayers_reserveOne(&self->children)) return NULL;
+	WithBones_Sprite_Layer* newChild = WithBones_Sprite_Layer_alloc();
+	if (newChild) self->children.items[self->children.count++] = newChild;
 	return newChild;
 }
 
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_findLayerWithName(WithBones_Sprite_Layer* self, const char* searchName) {
 	if (searchName == NULL) return NULL;
-	if (strcmp(searchName, R_String_getString(self->name)) == 0) return self;
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		WithBones_Sprite_Layer* returnedLayer = WithBones_Sprite_Layer_findLayerWithName(R_ObjectArray_pointerAtIndex(self->children, i), searchName);
+	if (strcmp(searchName, self->name) == 0) return self;
+	for (int i=0; i<self->children.count; i++) {
+		WithBones_Sprite_Layer* returnedLayer = WithBones_Sprite_Layer_findLayerWithName(self->children.items[i], searchName);
 		if (returnedLayer != NULL) return returnedLayer;
 	}
 	return NULL;
@@ -265,20 +279,20 @@ WithBones_Sprite_Animation* WithBones_Sprite_Layer_getAnimation(WithBones_Sprite
 
 void WithBones_Sprite_Layer_addAnimationSelection(WithBones_Sprite_Layer* self, const char* animationName, float startTime) {
 	WithBones_Sprite_AnimationController_addSelection(self->animationController, animationName, startTime);
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		WithBones_Sprite_Layer_addAnimationSelection(R_ObjectArray_pointerAtIndex(self->children, i), animationName, startTime);
+	for (int i=0; i<self->children.count; i++) {
+		WithBones_Sprite_Layer_addAnimationSelection(self->children.items[i], animationName, startTime);
 	}
 }
 void WithBones_Sprite_Layer_removeAnimationSelection(WithBones_Sprite_Layer* self, const char* animationName) {
 	WithBones_Sprite_AnimationController_removeSelection(self->animationController, animationName);
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		WithBones_Sprite_Layer_removeAnimationSelection(R_ObjectArray_pointerAtIndex(self->children, i), animationName);
+	for (int i=0; i<self->children.count; i++) {
+		WithBones_Sprite_Layer_removeAnimationSelection(self->children.items[i], animationName);
 	}
 }
 void WithBones_Sprite_Layer_resetAnimationSelection(WithBones_Sprite_Layer* self, const char* animationName) {
 	WithBones_Sprite_AnimationController_resetSelection(self->animationController, animationName);
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		WithBones_Sprite_Layer_resetAnimationSelection(R_ObjectArray_pointerAtIndex(self->children, i), animationName);
+	for (int i=0; i<self->children.count; i++) {
+		WithBones_Sprite_Layer_resetAnimationSelection(self->children.items[i], animationName);
 	}
 }
 
@@ -301,12 +315,13 @@ void WithBones_Sprite_Layer_internalSetTime(WithBones_Sprite_Layer* self, float 
 		WithBones_2DGL_Vertex_ZMake (self->currentFrame[WithBones_Animation_Keyframe_Type_Rotation].z)
 	);
 
-	for (int i=0; i<R_ObjectArray_length(self->children); i++)
-		WithBones_Sprite_Layer_internalSetTime(R_ObjectArray_pointerAtIndex(self->children, i), absoluteTime, self->currentMatrix);
+	for (int i=0; i<self->children.count; i++)
+		WithBones_Sprite_Layer_internalSetTime(self->children.items[i], absoluteTime, self->currentMatrix);
 }
 
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_childAt(WithBones_Sprite_Layer* self, int index) {
-    return R_ObjectArray_pointerAtIndex(self->children, index);
+    if (index < 0 || index >= self->children.count) return NULL;
+    return self->children.items[index];
 }
 
 WithBones_Sprite_Mesh* WithBones_Sprite_Layer_renderToMesh(WithBones_Sprite_Layer* self, WithBones_Sprite_Mesh* mesh) {
@@ -330,7 +345,7 @@ void WithBones_Sprite_Layer_renderPass(WithBones_Sprite_Layer* self, WithBones_S
         else if (self->renderOrder > order && (*next == order || self->renderOrder < *next))
             *next = self->renderOrder;
     }
-    for (int i = 0; i < R_ObjectArray_length(self->children); ++i)
+    for (int i = 0; i < self->children.count; ++i)
         WithBones_Sprite_Layer_renderPass(WithBones_Sprite_Layer_childAt(self, i), mesh, self->currentMatrix, order, next);
 }
 
@@ -346,26 +361,26 @@ void WithBones_Sprite_Layer_internalRenderToMesh(WithBones_Sprite_Layer* self, W
 		matricii[WithBones_Sprite_Layer_FollowMode_FollowParent] = currentMatrix;
 		WithBones_2DGL_Matrix_blendMatrix(&(self->currentMatrix), &currentMatrix, 0.5f, &(matricii[WithBones_Sprite_Layer_FollowMode_FollowParent]));
 
-		if (R_ObjectArray_length(self->children) > 0) {
-			WithBones_Sprite_Layer* child = R_ObjectArray_pointerAtIndex(self->children, 0);
+		if (self->children.count > 0) {
+			WithBones_Sprite_Layer* child = self->children.items[0];
 			WithBones_2DGL_Matrix childMatrix = WithBones_Sprite_Layer_getTransformMatrix(child);
 			matricii[WithBones_Sprite_Layer_FollowMode_LinkChild0] = childMatrix;
 			WithBones_2DGL_Matrix_blendMatrix(&(self->currentMatrix), &childMatrix, 0.5f, &(matricii[WithBones_Sprite_Layer_FollowMode_FollowChild0]));
 		}
-		if (R_ObjectArray_length(self->children) > 1) {
-			WithBones_Sprite_Layer* child = R_ObjectArray_pointerAtIndex(self->children, 1);
+		if (self->children.count > 1) {
+			WithBones_Sprite_Layer* child = self->children.items[1];
 			WithBones_2DGL_Matrix childMatrix = WithBones_Sprite_Layer_getTransformMatrix(child);
 			matricii[WithBones_Sprite_Layer_FollowMode_LinkChild1] = childMatrix;
 			WithBones_2DGL_Matrix_blendMatrix(&(self->currentMatrix), &childMatrix, 0.5f, &(matricii[WithBones_Sprite_Layer_FollowMode_FollowChild1]));
 		}
-		if (R_ObjectArray_length(self->children) > 2) {
-			WithBones_Sprite_Layer* child = R_ObjectArray_pointerAtIndex(self->children, 2);
+		if (self->children.count > 2) {
+			WithBones_Sprite_Layer* child = self->children.items[2];
 			WithBones_2DGL_Matrix childMatrix = WithBones_Sprite_Layer_getTransformMatrix(child);
 			matricii[WithBones_Sprite_Layer_FollowMode_LinkChild2] = childMatrix;
 			WithBones_2DGL_Matrix_blendMatrix(&(self->currentMatrix), &childMatrix, 0.5f, &(matricii[WithBones_Sprite_Layer_FollowMode_FollowChild2]));
 		}
-		if (R_ObjectArray_length(self->children) > 3) {
-			WithBones_Sprite_Layer* child = R_ObjectArray_pointerAtIndex(self->children, 3);
+		if (self->children.count > 3) {
+			WithBones_Sprite_Layer* child = self->children.items[3];
 			WithBones_2DGL_Matrix childMatrix = WithBones_Sprite_Layer_getTransformMatrix(child);
 			matricii[WithBones_Sprite_Layer_FollowMode_LinkChild3] = childMatrix;
 			WithBones_2DGL_Matrix_blendMatrix(&(self->currentMatrix), &childMatrix, 0.5f, &(matricii[WithBones_Sprite_Layer_FollowMode_FollowChild3]));
@@ -469,55 +484,56 @@ WithBones_2DGL_Vertex WithBones_Sprite_Layer_GetCenterVertex(WithBones_2DGL_Vert
 }
 
 
-R_Dictionary* WithBones_Sprite_Layer_toWhit(WithBones_Sprite_Layer* self, R_Dictionary* whit) {
-	whit = R_Dictionary_reset(whit);
-	R_Dictionary_setString(whit, "name", R_String_getString(self->name));
-	R_Dictionary_setInt(whit, "render_order", self->renderOrder);
-    if (self->hidden) R_Dictionary_setInt(whit, "hidden", 1);
-	R_Dictionary* animationControllerWhit = R_Dictionary_setObject(whit, "animation_controller");
-	if (WithBones_Sprite_AnimationController_toWhit(self->animationController, animationControllerWhit) == NULL) return NULL;
+bool WithBones_Sprite_Layer_toJSON(WithBones_Sprite_Layer* self, yyjson_mut_doc* doc, yyjson_mut_val* object) {
+	if (!yyjson_mut_obj_add_str(doc, object, "name", self->name) ||
+		!yyjson_mut_obj_add_int(doc, object, "render_order", self->renderOrder)) return false;
+	if (self->hidden && !yyjson_mut_obj_add_int(doc, object, "hidden", 1)) return false;
+	yyjson_mut_val* controller = yyjson_mut_obj_add_obj(doc, object, "animation_controller");
+	if (!controller || !WithBones_Sprite_AnimationController_toJSON(self->animationController, doc, controller)) return false;
 
+	yyjson_mut_val* vertices = yyjson_mut_obj_add_arr(doc, object, "vertices");
 	for (int i=0; i<4; i++) {
-		R_Dictionary* vertexWhit = R_Dictionary_addToArray(whit, "vertices");
-		R_Dictionary_setFloat(vertexWhit, "x", self->vertices[i].x);
-		R_Dictionary_setFloat(vertexWhit, "y", self->vertices[i].y);
-		R_Dictionary_setInt(vertexWhit, "follow_mode", self->followMode[i]);
+		yyjson_mut_val* vertex = yyjson_mut_arr_add_obj(doc, vertices);
+		if (!vertex ||
+			!yyjson_mut_obj_add_float(doc, vertex, "x", self->vertices[i].x) ||
+			!yyjson_mut_obj_add_float(doc, vertex, "y", self->vertices[i].y) ||
+			!yyjson_mut_obj_add_int(doc, vertex, "follow_mode", self->followMode[i])) return false;
 	}
 
-	for (int i=0; i<R_ObjectArray_length(self->children); i++) {
-		WithBones_Sprite_Layer* child = R_ObjectArray_pointerAtIndex(self->children, i);
-		R_Dictionary* childWhit = R_Dictionary_addToArray(whit, "children");
-		if (WithBones_Sprite_Layer_toWhit(child, childWhit) == NULL) return NULL;
+	yyjson_mut_val* children = yyjson_mut_obj_add_arr(doc, object, "children");
+	for (int i=0; i<self->children.count; i++) {
+		yyjson_mut_val* child = yyjson_mut_arr_add_obj(doc, children);
+		if (!child || !WithBones_Sprite_Layer_toJSON(self->children.items[i], doc, child)) return false;
 	}
 
-	return whit;
+	return children != NULL;
 }
 
-WithBones_Sprite_Layer* WithBones_Sprite_Layer_fromWhit(WithBones_Sprite_Layer* self, R_Dictionary* whit) {
-	if (!whit || !R_Dictionary_getString(whit, "name") ||
-        !R_Dictionary_getObject(whit, "animation_controller")) return NULL;
-    WithBones_Sprite_Layer_reset(self);
-    self->hidden = R_Dictionary_getInt(whit, "hidden") != 0;
-    WithBones_Sprite_Layer_setName(self, R_Dictionary_getString(whit, "name"));
-	self->renderOrder = R_Dictionary_getInt(whit, "render_order");
-	R_Dictionary* animationControllerWhit = R_Dictionary_getObject(whit, "animation_controller");
-	if (WithBones_Sprite_AnimationController_fromWhit(self->animationController, animationControllerWhit) == NULL) return NULL;
+WithBones_Sprite_Layer* WithBones_Sprite_Layer_fromJSON(WithBones_Sprite_Layer* self, yyjson_val* object) {
+	const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
+	yyjson_val* controller = yyjson_obj_get(object, "animation_controller");
+	if (!name || !yyjson_is_obj(controller)) return NULL;
+	WithBones_Sprite_Layer_reset(self);
+	self->hidden = wb_getInt(object, "hidden") != 0;
+	WithBones_Sprite_Layer_setName(self, name);
+	self->renderOrder = wb_getInt(object, "render_order");
+	if (!WithBones_Sprite_AnimationController_fromJSON(self->animationController, controller)) return NULL;
 
-	for (int i=0; (i<4 && i<R_Dictionary_getArraySize(whit, "vertices")); i++) {
-		R_Dictionary* vertexWhit = R_Dictionary_getArrayIndex(whit, "vertices", i);
-		self->vertices[i].x = R_Dictionary_getFloat(vertexWhit, "x");
-		self->vertices[i].y = R_Dictionary_getFloat(vertexWhit, "y");
-		int mode = R_Dictionary_getInt(vertexWhit, "follow_mode");
-        if (mode < 0 || mode >= WithBones_Sprite_Layer_FollowMode_Count) return NULL;
-        self->followMode[i] = mode;
+	size_t i, count;
+	yyjson_val* data;
+	yyjson_arr_foreach(yyjson_obj_get(object, "vertices"), i, count, data) {
+		if (i >= 4) break;
+		self->vertices[i].x = wb_getFloat(data, "x");
+		self->vertices[i].y = wb_getFloat(data, "y");
+		int mode = wb_getInt(data, "follow_mode");
+		if (mode < 0 || mode >= WithBones_Sprite_Layer_FollowMode_Count) return NULL;
+		self->followMode[i] = mode;
 	}
 
-	for (int i=0; i<R_Dictionary_getArraySize(whit, "children"); i++) {
-		R_Dictionary* childWhit = R_Dictionary_getArrayIndex(whit, "children", i);
+	yyjson_arr_foreach(yyjson_obj_get(object, "children"), i, count, data) {
 		WithBones_Sprite_Layer* child = WithBones_Sprite_Layer_newChild(self);
-		if (WithBones_Sprite_Layer_fromWhit(child, childWhit) == NULL) return NULL;
+		if (!child || !WithBones_Sprite_Layer_fromJSON(child, data)) return NULL;
 	}
-
 
 	WithBones_Sprite_Layer_resetInternalBuffers(self);
 	return self;

@@ -30,7 +30,6 @@
 #include "ObjCTypes.h"
 #include "WithBones_Sprite_Animation_Frame.h"
 #include "WithBones_Sprite_Animation_Keyframe.h"
-#include "R_Dictionary.h"
 
 
 
@@ -56,9 +55,6 @@ float WithBones_Sprite_Animation_getLength(WithBones_Sprite_Animation* self);
 
 void WithBones_Sprite_Animation_setName(WithBones_Sprite_Animation* self, const char* name);
 const char* WithBones_Sprite_Animation_getName(WithBones_Sprite_Animation* self);
-
-R_Dictionary* WithBones_Sprite_Animation_toWhit(WithBones_Sprite_Animation* self, R_Dictionary* whit);
-WithBones_Sprite_Animation* WithBones_Sprite_Animation_fromWhit(WithBones_Sprite_Animation* self, R_Dictionary* whit);
 
 
 #endif /* WithBones_Sprite_Animation_h */

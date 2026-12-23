@@ -69,9 +69,6 @@ void WithBones_Sprite_Layer_addAnimationSelection(WithBones_Sprite_Layer* self, 
 void WithBones_Sprite_Layer_removeAnimationSelection(WithBones_Sprite_Layer* self, const char* animationName);
 void WithBones_Sprite_Layer_resetAnimationSelection(WithBones_Sprite_Layer* self, const char* animationName);
 
-R_Dictionary* WithBones_Sprite_Layer_toWhit(WithBones_Sprite_Layer* self, R_Dictionary* whit);
-WithBones_Sprite_Layer* WithBones_Sprite_Layer_fromWhit(WithBones_Sprite_Layer* self, R_Dictionary* whit);
-
 
 
 #endif /* WithBones_Sprite_Layer_h */

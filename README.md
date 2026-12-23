@@ -9,7 +9,7 @@ API as native clients.
 
 ## Sample a pose
 
-Given the text of [dino.sand](viewer/assets/dino.sand), the following code
+Given the text of [dino.json](viewer/assets/dino.json), the following code
 builds a mesh without a graphics context.
 
 ```c
@@ -35,9 +35,20 @@ The sprite evaluates its tracks when drawing or generating a mesh. It owns
 the returned mesh and its position and UV buffers. Copy the buffers before
 generating another pose if you need to keep them.
 
+## Load and save
+
+Sprites are stored as JSON. `WithBones_Sprite_load` parses text from memory and
+leaves the sprite unchanged if the text is invalid. `WithBones_Sprite_save`
+writes into a buffer you supply and returns the length, or 0 on failure. See
+[WithBones_Sprite.h](include/WithBones_Sprite.h) for how much room to allow.
+
+Each call makes one temporary allocation for the JSON document. For loading it
+is about 13 times the length of the text. The loaded sprite allocates its own
+layers, animations and keyframes.
+
 ## Build and test
 
-On Linux, install Clang, GNU Make, `patch` and desktop OpenGL development headers
+On Linux, install Clang, GNU Make and desktop OpenGL development headers
 (including GLX). From the repository root, run
 
 ```sh
@@ -46,22 +57,18 @@ make
 make test
 ```
 
-The static archive `build/libwithbones.a` includes the pinned libr sources.
-The build patches a temporary copy of `R_String.c` to free the dictionary
-parser’s scratch strings. The submodule stays unchanged.
-Use `-Iinclude -Ilibr/include` when compiling and link the archive followed
-by `-lGL -lm` on Linux. Run `make clean` to remove build outputs.
+The static archive `build/libwithbones.a` includes yyjson, which is pinned as a
+submodule. Use `-Iinclude` when compiling and link the archive followed by
+`-lGL -lm` on Linux. Run `make clean` to remove build outputs.
 
 Each C file in `Sprite/test` and `Tools/test` builds as a separate Unity
-suite. FFF simulates failed dictionary writes in the keyframe failure
-suite. The other suites use the real dictionary, including the test that
-loads the viewer’s dinosaur and samples its walk animation.
+suite. They use the real JSON library and include tests that load, save and
+animate the viewer’s dinosaur.
 
 Run a subset by matching a case-sensitive part of the suite filename.
 
 ```sh
-make test TEST=Keyframe  # Real dictionary and simulated failures
-make test TEST=FFF       # Simulated failures only
+make test TEST=Keyframe  # Keyframe tests
 make test TEST=Layer     # Layer tests
 ```
 
@@ -71,7 +78,25 @@ OpenGL compatibility context with vertex and texture coordinate arrays
 enabled. They are outside the automated test suite.
 The original game's versioned sprite file loader is outside this extraction.
 
+## Run the viewer
+
+```sh
+make serve
+```
+
+This builds the viewer, prints its address and serves it until you press Ctrl-C.
+With Tailscale running, it listens only on this machine's Tailscale address, so
+any device in the tailnet can open it (using `http://`, not `https://`).
+Otherwise it listens on `127.0.0.1`. Override either setting if needed:
+
+```sh
+make serve PORT=8766
+make serve BIND=127.0.0.1  # this machine only
+```
+
+Building needs Emscripten. See the [viewer README](viewer/README.md).
+
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL, libr, Unity and FFF retain their own notices.
+files. SOIL, yyjson, Unity and FFF retain their own notices.

@@ -21,6 +21,7 @@
 #define WithBones_Sprite_h
 
 #include "WithBones_Sprite_Layer.h"
+#include <stddef.h>
 
 // The sprite owns its layers, animations, mesh and optional texture.
 // Pointers returned by the accessors are borrowed until reset, reload or free.
@@ -30,12 +31,16 @@ WithBones_Sprite* WithBones_Sprite_alloc(void);
 WithBones_Sprite* WithBones_Sprite_reset(WithBones_Sprite* self);
 WithBones_Sprite* WithBones_Sprite_free(WithBones_Sprite* self);
 
-// Writes a sprite dictionary containing a layers array. Loading also accepts
-// a single layer dictionary. Texture and playback selections are transient.
-R_Dictionary* WithBones_Sprite_toWhit(WithBones_Sprite* self, R_Dictionary* whit);
-WithBones_Sprite* WithBones_Sprite_fromWhit(WithBones_Sprite* self, R_Dictionary* whit);
-// Pass serialized dictionary text, not a file path. A failed load returns NULL.
+// Pass JSON text, not a file path. The root is a sprite object with a layers
+// array or a single layer object. A failed load returns NULL and leaves the
+// sprite unchanged.
 WithBones_Sprite* WithBones_Sprite_load(WithBones_Sprite* self, const char* text);
+// Writes null-terminated JSON and returns its length without the terminator.
+// Writing needs temporary room after the text. Allow an extra 1 KB, plus six
+// times the longest name and 32 bytes per level of nested layers.
+// Returns 0 if the buffer is too small, a number is not finite or a name is
+// not UTF-8. Texture, time and animation selections are not saved.
+size_t WithBones_Sprite_save(WithBones_Sprite* self, char* buffer, size_t size);
 
 // Pass NULL for parentLayerName to create a top-level layer.
 WithBones_Sprite_Layer* WithBones_Sprite_addLayer(WithBones_Sprite* self, const char* name, const char* parentLayerName);

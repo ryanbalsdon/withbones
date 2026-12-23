@@ -21,12 +21,7 @@
 
 
 #include <float.h>
-#if TARGET_OS_MAC
 #include <stdbool.h>
-#endif
-#ifndef bool
-#define bool int
-#endif
 
 #ifdef _MSC_VER
 #undef _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES

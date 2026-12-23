@@ -20,7 +20,6 @@
 #ifndef WithBones_Sprite_Animation_Keyframe_h
 #define WithBones_Sprite_Animation_Keyframe_h
 
-#include "R_Dictionary.h"
 
 /*
  WithBones_Sprite_Animation_Keyframe
@@ -58,9 +57,6 @@ typedef struct {
 WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_alloc(void);
 WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_reset(WithBones_Sprite_Animation_Keyframe* self);
 WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_free(WithBones_Sprite_Animation_Keyframe* self);
-
-R_Dictionary* WithBones_Sprite_Animation_Keyframe_toWhit(WithBones_Sprite_Animation_Keyframe* self, R_Dictionary* whit);
-WithBones_Sprite_Animation_Keyframe* WithBones_Sprite_Animation_Keyframe_fromWhit(WithBones_Sprite_Animation_Keyframe* self, R_Dictionary* whit);
 
 
 #endif /* WithBones_Sprite_Animation_Keyframe_h */
