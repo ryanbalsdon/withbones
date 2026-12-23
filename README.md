@@ -4,12 +4,13 @@ A 2D animation library. Now with bones!
 
 WithBones grew out of the animation system in Super Cavemen. Start with
 [WithBones_Sprite.h](include/WithBones_Sprite.h) for loading, animating and
-drawing a sprite. The [Canvas 2D viewer](viewer/README.md) uses the same
-API as native clients.
+drawing a sprite. The [OpenGL viewer](gl-viewer/viewer.c) shows how a
+native program uses it, and the [web viewer](web-viewer/README.md) draws the
+same sprite on a Canvas 2D.
 
 ## Sample a pose
 
-Given the text of [dino.json](viewer/assets/dino.json), the following code
+Given the text of [dino.json](web-viewer/assets/dino.json), the following code
 builds a mesh without a graphics context.
 
 ```c
@@ -78,13 +79,25 @@ OpenGL compatibility context with vertex and texture coordinate arrays
 enabled. They are outside the automated test suite.
 The original game's versioned sprite file loader is outside this extraction.
 
-## Run the viewer
+## Run the native viewer
+
+```sh
+make gl-viewer
+```
+
+This opens the red dinosaur in a window, drawn with the library's own OpenGL
+code. It needs GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac).
+Press 1, 2 or 3 to walk, jump or run,
+Space to play or pause, Left and Right to step a frame, and Esc to quit. Drag
+the timeline to scrub.
+
+## Run the web viewer
 
 ```sh
 make serve
 ```
 
-This builds the viewer, prints its address and serves it until you press Ctrl-C.
+This builds the web viewer, prints its address and serves it until you press Ctrl-C.
 With Tailscale running, it listens only on this machine's Tailscale address, so
 any device in the tailnet can open it (using `http://`, not `https://`).
 Otherwise it listens on `127.0.0.1`. Override either setting if needed:
@@ -94,7 +107,7 @@ make serve PORT=8766
 make serve BIND=127.0.0.1  # this machine only
 ```
 
-Building needs Emscripten. See the [viewer README](viewer/README.md).
+Building needs Emscripten. See the [web viewer README](web-viewer/README.md).
 
 ## License
 

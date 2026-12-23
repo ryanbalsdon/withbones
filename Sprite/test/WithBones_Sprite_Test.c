@@ -157,7 +157,7 @@ static void test_reset_removes_layers_and_geometry(void)
 
 static void load_dino(void)
 {
-    FILE *input = fopen("viewer/assets/dino.json", "rb");
+    FILE *input = fopen("web-viewer/assets/dino.json", "rb");
     TEST_ASSERT_NOT_NULL(input);
     size_t bytes = fread(text, 1, sizeof(text) - 1, input);
     text[bytes] = 0;

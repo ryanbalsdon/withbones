@@ -8,7 +8,7 @@ and run loop. Dragging the timeline pauses playback.
 
 From the WithBones repository root, initialize the submodules and build with GNU Make,
 Python 3 and Emscripten (tested with 7.0.5). The Makefile uses the local
-`viewer/.emsdk` if available, otherwise it looks for `emcc` on PATH.
+`web-viewer/.emsdk` if available, otherwise it looks for `emcc` on PATH.
 
 ```sh
 git submodule update --init
@@ -18,8 +18,8 @@ make serve
 Open the address it prints. With Tailscale running, that works from any device
 in the tailnet. Otherwise the viewer is only available on this machine. Use
 `make serve PORT=8766` for another port, or `make serve BIND=127.0.0.1` to stay
-local. To build without serving, run `make -C viewer`. That also produces
-`viewer/red-dino.html` for offline viewing. Both outputs are ignored by Git.
+local. To build without serving, run `make -C web-viewer`. That also produces
+`web-viewer/red-dino.html` for offline viewing. Both outputs are ignored by Git.
 
 ## Dinosaur fixture
 
