@@ -25,7 +25,7 @@
 #include "FileTools.h"
 #include "OpenGLHelperFunctions.h"
 #include "SOIL.h"
-#include "../internal/WithBones_Storage.h"
+#include "WithBones_Storage.h"
 
 struct WithBones_Texture{
     float imageScalarX;

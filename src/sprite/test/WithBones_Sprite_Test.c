@@ -1,5 +1,5 @@
 #include "unity.h"
-#include "../../internal/WithBones_JSON.h"
+#include "WithBones_JSON.h"
 #include "WithBones_Sprite.h"
 #include <math.h>
 #include <stdio.h>

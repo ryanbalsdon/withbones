@@ -21,7 +21,7 @@
 #ifndef WITHBONES_MESH_ONLY
 #include "OpenGLHelperFunctions.h"
 #endif
-#include "../internal/WithBones_Storage.h"
+#include "WithBones_Storage.h"
 #include <math.h>
 
 // Reading order: cannons are added, launch turns them into particles,

@@ -9,6 +9,14 @@ drawing a sprite. The demo shows how a program uses it. It runs in a
 [web page](viewer/viewer-web/README.md) with WebGL. Both show the same screen, built
 by [viewer/viewer-shared/interface.c](viewer/viewer-shared/interface.c).
 
+## Find your way around
+
+- `include` has the public headers, which are all a program needs.
+- `src` is the library, with a folder for each part and its tests. Its private
+  headers are in `src/include`.
+- `viewer` is the demo. It only uses the public headers.
+- `vendor` has other people's code, as submodules.
+
 ## Sample a pose
 
 Given the text of [dino.json](viewer/viewer-shared/assets/dino.json), the following code

@@ -7,10 +7,10 @@ else
 LDLIBS += -lGL -lm
 endif
 
-sources := $(wildcard Sprite/*.c Font/*.c Particles/*.c Collision/*.c Tools/*.c Texture/*.c Texture/SOIL/*.c)
+sources := $(wildcard src/*/*.c src/texture/soil/*.c)
 objects := $(sources:%.c=build/%.o)
 shared := $(patsubst %.c,build/%.o,$(wildcard viewer/viewer-shared/*.c))
-tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Font/test/*.c Particles/test/*.c Collision/test/*.c Tools/test/*.c viewer/viewer-shared/test/*.c))
+tests := $(patsubst %.c,build/%,$(wildcard src/*/test/*.c viewer/viewer-shared/test/*.c))
 
 unity := build/vendor/unity/src/unity.o
 selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir $(t))),$(t))),$(tests))
@@ -29,6 +29,8 @@ build/%.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
+# Only the library and its own tests can see the private headers.
+$(objects) $(filter build/src/%,$(tests:%=%.o)): CPPFLAGS += -Isrc/include
 $(tests:%=%.o): CPPFLAGS += -Ivendor/unity/src -Ivendor/fff
 
 $(tests): build/%: build/%.o $(unity) build/libwithbones.a

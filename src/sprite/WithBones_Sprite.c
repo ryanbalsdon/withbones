@@ -22,8 +22,8 @@
 #ifndef WITHBONES_MESH_ONLY
 #include "OpenGLHelperFunctions.h"
 #endif
-#include "../internal/WithBones_JSON.h"
-#include "../internal/WithBones_Storage.h"
+#include "WithBones_JSON.h"
+#include "WithBones_Storage.h"
 #include <limits.h>
 #include <math.h>
 #include <stdlib.h>

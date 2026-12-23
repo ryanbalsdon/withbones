@@ -22,8 +22,8 @@
 #include <stdio.h>
 #include "ObjCTypes.h"
 #include "WithBones_Sprite_AnimationController.h"
-#include "../internal/WithBones_JSON.h"
-#include "../internal/WithBones_Storage.h"
+#include "WithBones_JSON.h"
+#include "WithBones_Storage.h"
 
 typedef struct {
     int index;

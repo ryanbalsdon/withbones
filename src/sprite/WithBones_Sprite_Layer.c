@@ -25,8 +25,8 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
-#include "../internal/WithBones_JSON.h"
-#include "../internal/WithBones_Storage.h"
+#include "WithBones_JSON.h"
+#include "WithBones_Storage.h"
 #include "WithBones_Sprite_AnimationController.h"
 #include <stdbool.h>
 

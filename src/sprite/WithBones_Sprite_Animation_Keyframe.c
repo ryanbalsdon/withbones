@@ -18,7 +18,7 @@
  */
 
 #include "WithBones_Sprite_Animation_Keyframe.h"
-#include "../internal/WithBones_JSON.h"
+#include "WithBones_JSON.h"
 #include "ObjCTypes.h"
 #include <stdlib.h>
 

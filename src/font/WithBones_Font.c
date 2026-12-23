@@ -51,7 +51,7 @@ static void* take(Arena* arena, size_t size) {
 #define STB_TRUETYPE_IMPLEMENTATION
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
-#include "../vendor/stb/stb_truetype.h"
+#include "../../vendor/stb/stb_truetype.h"
 #pragma GCC diagnostic pop
 
 // ---- Letters ----

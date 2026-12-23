@@ -23,8 +23,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "../internal/WithBones_JSON.h"
-#include "../internal/WithBones_Storage.h"
+#include "WithBones_JSON.h"
+#include "WithBones_Storage.h"
 
 
 WB_DEFINE_ARRAY(Keyframes, WithBones_Sprite_Animation_Keyframe*)

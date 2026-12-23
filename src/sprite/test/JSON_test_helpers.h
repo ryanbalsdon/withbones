@@ -2,7 +2,7 @@
 #define JSON_test_helpers_h
 
 #include "unity.h"
-#include "../../internal/WithBones_JSON.h"
+#include "WithBones_JSON.h"
 #include <stdlib.h>
 
 // Write an object to text and parse it back for a complete round trip.
