@@ -9,8 +9,8 @@ endif
 
 sources := $(wildcard src/*/*.c src/texture/soil/*.c)
 objects := $(sources:%.c=build/%.o)
-shared := $(patsubst %.c,build/%.o,$(wildcard viewer/viewer-shared/*.c))
-tests := $(patsubst %.c,build/%,$(wildcard src/*/test/*.c viewer/viewer-shared/test/*.c))
+shared := $(patsubst %.c,build/%.o,$(wildcard viewer/shared/*.c))
+tests := $(patsubst %.c,build/%,$(wildcard src/*/test/*.c viewer/shared/test/*.c))
 
 unity := build/vendor/unity/src/unity.o
 selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir $(t))),$(t))),$(tests))
@@ -36,23 +36,23 @@ $(tests:%=%.o): CPPFLAGS += -Ivendor/unity/src -Ivendor/fff
 $(tests): build/%: build/%.o $(unity) build/libwithbones.a
 	$(CC) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(LDLIBS) -o $@
 
-build/viewer/viewer-shared/test/interface_Test: $(shared)
+build/viewer/shared/test/interface_test: $(shared)
 
 test: $(selected)
 	@test -n "$(strip $(selected))" || { echo "No matching test suites" >&2; exit 1; }
 	@status=0; for t in $^; do ./$$t || status=1; done; exit $$status
 
 serve:
-	$(MAKE) -C viewer/viewer-web serve BIND=$(BIND) PORT=$(PORT)
+	$(MAKE) -C viewer/web serve BIND=$(BIND) PORT=$(PORT)
 
-viewer-gl: build/viewer/viewer-gl/viewer
-	./$< viewer/viewer-shared/assets
+viewer-gl: build/viewer/gl/viewer
+	./$< viewer/shared/assets
 
-build/viewer/viewer-gl/viewer.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
-build/viewer/viewer-gl/viewer: build/viewer/viewer-gl/viewer.o $(shared) build/libwithbones.a
+build/viewer/gl/viewer.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
+build/viewer/gl/viewer: build/viewer/gl/viewer.o $(shared) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
 clean:
 	rm -rf build
 
--include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/viewer-gl/viewer.d $(shared:.o=.d)
+-include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/gl/viewer.d $(shared:.o=.d)

@@ -3,11 +3,11 @@
 A 2D animation library. Now with bones!
 
 WithBones grew out of the animation system in Super Cavemen. Start with
-[WithBones_Sprite.h](include/WithBones_Sprite.h) for loading, animating and
+[sprite.h](include/withbones/sprite.h) for loading, animating and
 drawing a sprite. The demo shows how a program uses it. It runs in a
-[native window](viewer/viewer-gl/viewer.c) with OpenGL and in a
-[web page](viewer/viewer-web/README.md) with WebGL. Both show the same screen, built
-by [viewer/viewer-shared/interface.c](viewer/viewer-shared/interface.c).
+[native window](viewer/gl/viewer.c) with OpenGL and in a
+[web page](viewer/web/README.md) with WebGL. Both show the same screen, built
+by [viewer/shared/interface.c](viewer/shared/interface.c).
 
 ## Find your way around
 
@@ -19,24 +19,24 @@ by [viewer/viewer-shared/interface.c](viewer/viewer-shared/interface.c).
 
 ## Sample a pose
 
-Given the text of [dino.json](viewer/viewer-shared/assets/dino.json), the following code
+Given the text of [dino.json](viewer/shared/assets/dino.json), the following code
 builds a mesh without a graphics context.
 
 ```c
-#include "WithBones_Sprite.h"
+#include <withbones/sprite.h>
 
 int vertex_count(const char* text) {
-    WithBones_Sprite* sprite = WithBones_Sprite_alloc();
-    if (!WithBones_Sprite_load(sprite, text)) {
-        WithBones_Sprite_free(sprite);
+    wb_sprite_t* sprite = wb_sprite_alloc();
+    if (!wb_sprite_load(sprite, text)) {
+        wb_sprite_free(sprite);
         return 0;
     }
-    WithBones_Sprite_resetAnimationSelection(sprite, "Base Layout");
-    WithBones_Sprite_addAnimationSelection(sprite, "walk", 0);
-    WithBones_Sprite_setTime(sprite, 0.5f);
-    WithBones_Sprite_Mesh* mesh = WithBones_Sprite_renderToMesh(sprite);
-    int count = WithBones_Sprite_Mesh_vertexCount(mesh);
-    WithBones_Sprite_free(sprite);
+    wb_sprite_reset_animation_selection(sprite, "Base Layout");
+    wb_sprite_add_animation_selection(sprite, "walk", 0);
+    wb_sprite_set_time(sprite, 0.5f);
+    wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
+    int count = wb_mesh_vertex_count(mesh);
+    wb_sprite_free(sprite);
     return count;
 }
 ```
@@ -47,48 +47,48 @@ generating another pose if you need to keep them.
 
 ## Blow it apart
 
-[WithBones_ParticleBlaster.h](include/WithBones_ParticleBlaster.h) stamps a
+[blaster.h](include/withbones/blaster.h) stamps a
 sprite's current pose or an image into coloured particles.
 
 ```c
-WithBones_ParticleBlaster* debris = WithBones_ParticleBlaster_alloc(5000);
-WithBones_ParticleBlaster_settings(debris)->gravity.y = -900;
+wb_blaster_t* debris = wb_blaster_alloc(5000);
+wb_blaster_settings(debris)->gravity.y = -900;
 
-WithBones_ParticleBlaster_Burst burst = {.resolution = 80, .speed = 350, .centre = {0.5f, 0.2f}};
-WithBones_ParticleBlaster_addSprite(debris, sprite, lowerLeft, burst);
-WithBones_ParticleBlaster_launch(debris);
+wb_burst_t burst = {.resolution = 80, .speed = 350, .centre = {0.5f, 0.2f}};
+wb_blaster_add_sprite(debris, sprite, lower_left, burst);
+wb_blaster_launch(debris);
 
 // Every frame
-WithBones_ParticleBlaster_advanceTime(debris, seconds);
-WithBones_ParticleBlaster_render(debris, texture);
+wb_blaster_advance_time(debris, seconds);
+wb_blaster_render(debris, texture);
 ```
 
-[WithBones_Collision.h](include/WithBones_Collision.h) uses the same stamps to
+[collision.h](include/withbones/collision.h) uses the same stamps to
 find where sprites, textures and particles touch, and to bounce particles off
 them. Both viewers use them for the explosions and rain in
-[viewer/viewer-shared/scene.c](viewer/viewer-shared/scene.c).
+[viewer/shared/scene.c](viewer/shared/scene.c).
 
 ## Write with it
 
-[WithBones_Font.h](include/WithBones_Font.h) draws a TrueType font into one
+[font.h](include/withbones/font.h) draws a TrueType font into one
 image, then turns text into a mesh that wears it. It never allocates: the font
 lives in memory you supply. Text is cheap enough to rebuild every frame.
 
 ```c
 static unsigned char memory[1 << 20];
-WithBones_Font* font = WithBones_Font_bake(memory, sizeof(memory), ttf, 48, NULL);
-WithBones_Texture_loadImage(texture, WithBones_Font_getImage(font));
+wb_font_t* font = wb_font_bake(memory, sizeof(memory), ttf, 48, NULL);
+wb_texture_load_image(texture, wb_font_get_image(font));
 
 // Every frame
 const float white[4] = {1, 1, 1, 1};
-WithBones_Sprite_Mesh_beginCompiling(mesh);
-WithBones_Font_addText(font, mesh, "Hello", 48, baseline, white, NULL);
-WithBones_Sprite_Mesh_endCompiling(mesh);
-WithBones_Sprite_Mesh_renderWithTexID(mesh, WithBones_Texture_getID(texture));
+wb_mesh_begin_compiling(mesh);
+wb_font_add_text(font, mesh, "Hello", 48, baseline, white, NULL);
+wb_mesh_end_compiling(mesh);
+wb_mesh_render_with_tex_id(mesh, wb_texture_get_id(texture));
 ```
 
-Pass the mesh and the font's image to `WithBones_ParticleBlaster_addMesh` to blow
-the text up, or to `WithBones_Collision_bounceOffMesh` to bounce things off it.
+Pass the mesh and the font's image to `wb_blaster_add_mesh` to blow
+the text up, or to `wb_collision_bounce_off_mesh` to bounce things off it.
 To hang text from a bone, pass the layer's matrix in place of the last `NULL`.
 
 Use the TTF files from [Google Fonts](https://fonts.google.com), not the WOFF2
@@ -97,10 +97,10 @@ ones it sends to browsers. For a variable font, use the files in the download's
 
 ## Load and save
 
-Sprites are stored as JSON. `WithBones_Sprite_load` parses text from memory and
-leaves the sprite unchanged if the text is invalid. `WithBones_Sprite_save`
+Sprites are stored as JSON. `wb_sprite_load` parses text from memory and
+leaves the sprite unchanged if the text is invalid. `wb_sprite_save`
 writes into a buffer you supply and returns the length, or 0 on failure. See
-[WithBones_Sprite.h](include/WithBones_Sprite.h) for how much room to allow.
+[sprite.h](include/withbones/sprite.h) for how much room to allow.
 
 Each call makes one temporary allocation for the JSON document. For loading it
 is about 13 times the length of the text. The loaded sprite allocates its own
@@ -127,8 +127,8 @@ animate the viewer’s dinosaur.
 Run a subset by matching a case-sensitive part of the suite filename.
 
 ```sh
-make test TEST=Keyframe  # Keyframe tests
-make test TEST=Layer     # Layer tests
+make test TEST=keyframe  # Keyframe tests
+make test TEST=layer     # Layer tests
 ```
 
 The tests exercise the sprite API, animation, layers, mesh data, software
@@ -166,10 +166,10 @@ make serve PORT=8766
 make serve BIND=127.0.0.1  # this machine only
 ```
 
-Building needs Emscripten. See the [web viewer README](viewer/viewer-web/README.md).
+Building needs Emscripten. See the [web viewer README](viewer/web/README.md).
 
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
 files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The viewers'
-clock uses Titan One under the [SIL Open Font License](viewer/viewer-shared/assets/TitanOne-OFL.txt).
+clock uses Titan One under the [SIL Open Font License](viewer/shared/assets/TitanOne-OFL.txt).
