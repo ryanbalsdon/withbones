@@ -184,14 +184,19 @@ int WithBones_Collision_bounceOffParticles(
 
 // ---- Stamps of meshes, sprites and textures ----
 
-enum { STAMP_RESOLUTION = 20 };
-static const WithBones_ParticleBlaster_Burst still = {.resolution = STAMP_RESOLUTION};
+enum { STAMP_RESOLUTION = 20, FINEST_STAMP = 100 };
+
+static int stampResolution(WithBones_Collision_Bounce bounce) {
+    if (bounce.resolution <= 0) return STAMP_RESOLUTION;
+    return bounce.resolution < FINEST_STAMP ? bounce.resolution : FINEST_STAMP;
+}
 
 // Stamps may be NULL if memory runs out. The caller frees them.
-static WithBones_ParticleBlaster* stampMesh(WithBones_Sprite_Mesh* mesh, WithBones_Image image) {
-    WithBones_ParticleBlaster* stamp = WithBones_ParticleBlaster_alloc(STAMP_RESOLUTION * STAMP_RESOLUTION);
+static WithBones_ParticleBlaster* stampMesh(WithBones_Sprite_Mesh* mesh, WithBones_Image image, int resolution) {
+    WithBones_ParticleBlaster* stamp = WithBones_ParticleBlaster_alloc(resolution * resolution);
     if (!stamp) return NULL;
-    WithBones_ParticleBlaster_addMesh(stamp, mesh, image, WithBones_Point_Make(0, 0), still);
+    WithBones_ParticleBlaster_addMesh(stamp, mesh, image, WithBones_Point_Make(0, 0),
+                                      (WithBones_ParticleBlaster_Burst){.resolution = resolution});
     WithBones_ParticleBlaster_launch(stamp);
     return stamp;
 }
@@ -210,7 +215,7 @@ int WithBones_Collision_bounceOffMesh(
     WithBones_ParticleBlaster* particles, const WithBones_2DGL_Matrix* placement,
     WithBones_Sprite_Mesh* obstacle, WithBones_Image image, const WithBones_2DGL_Matrix* obstaclePlacement,
     WithBones_Collision_Bounce bounce) {
-    return bounceAndFree(particles, placement, stampMesh(obstacle, image), obstaclePlacement, bounce);
+    return bounceAndFree(particles, placement, stampMesh(obstacle, image, stampResolution(bounce)), obstaclePlacement, bounce);
 }
 
 #ifndef WITHBONES_MESH_ONLY
@@ -238,14 +243,16 @@ static Bounds boundsOfTexture(WithBones_Texture* texture, const WithBones_2DGL_M
     return boundsOfRect(rectOfTexture(texture), placement);
 }
 
-static WithBones_ParticleBlaster* stampSprite(WithBones_Sprite* sprite) {
-    return stampMesh(WithBones_Sprite_renderToMesh(sprite), WithBones_Texture_getImage(WithBones_Sprite_getTexture(sprite)));
+static WithBones_ParticleBlaster* stampSprite(WithBones_Sprite* sprite, int resolution) {
+    WithBones_Image image = WithBones_Texture_getImage(WithBones_Sprite_getTexture(sprite));
+    return stampMesh(WithBones_Sprite_renderToMesh(sprite), image, resolution);
 }
 
-static WithBones_ParticleBlaster* stampTexture(WithBones_Texture* texture) {
-    WithBones_ParticleBlaster* stamp = WithBones_ParticleBlaster_alloc(STAMP_RESOLUTION * STAMP_RESOLUTION);
+static WithBones_ParticleBlaster* stampTexture(WithBones_Texture* texture, int resolution) {
+    WithBones_ParticleBlaster* stamp = WithBones_ParticleBlaster_alloc(resolution * resolution);
     if (!stamp) return NULL;
-    WithBones_ParticleBlaster_addTexture(stamp, texture, rectOfTexture(texture), still);
+    WithBones_ParticleBlaster_addTexture(stamp, texture, rectOfTexture(texture),
+                                         (WithBones_ParticleBlaster_Burst){.resolution = resolution});
     WithBones_ParticleBlaster_launch(stamp);
     return stamp;
 }
@@ -263,34 +270,34 @@ bool WithBones_Collision_betweenSprites(WithBones_Collision* collision,
     WithBones_Sprite* a, const WithBones_2DGL_Matrix* placementA,
     WithBones_Sprite* b, const WithBones_2DGL_Matrix* placementB) {
     if (!boundsTouch(boundsOfSprite(a, placementA), boundsOfSprite(b, placementB))) return false;
-    return collideAndFree(collision, stampSprite(a), placementA, stampSprite(b), placementB);
+    return collideAndFree(collision, stampSprite(a, STAMP_RESOLUTION), placementA, stampSprite(b, STAMP_RESOLUTION), placementB);
 }
 
 bool WithBones_Collision_betweenTextures(WithBones_Collision* collision,
     WithBones_Texture* a, const WithBones_2DGL_Matrix* placementA,
     WithBones_Texture* b, const WithBones_2DGL_Matrix* placementB) {
     if (!boundsTouch(boundsOfTexture(a, placementA), boundsOfTexture(b, placementB))) return false;
-    return collideAndFree(collision, stampTexture(a), placementA, stampTexture(b), placementB);
+    return collideAndFree(collision, stampTexture(a, STAMP_RESOLUTION), placementA, stampTexture(b, STAMP_RESOLUTION), placementB);
 }
 
 bool WithBones_Collision_betweenTextureAndSprite(WithBones_Collision* collision,
     WithBones_Texture* a, const WithBones_2DGL_Matrix* placementA,
     WithBones_Sprite* b, const WithBones_2DGL_Matrix* placementB) {
     if (!boundsTouch(boundsOfTexture(a, placementA), boundsOfSprite(b, placementB))) return false;
-    return collideAndFree(collision, stampTexture(a), placementA, stampSprite(b), placementB);
+    return collideAndFree(collision, stampTexture(a, STAMP_RESOLUTION), placementA, stampSprite(b, STAMP_RESOLUTION), placementB);
 }
 
 int WithBones_Collision_bounceOffSprite(
     WithBones_ParticleBlaster* particles, const WithBones_2DGL_Matrix* placement,
     WithBones_Sprite* obstacle, const WithBones_2DGL_Matrix* obstaclePlacement,
     WithBones_Collision_Bounce bounce) {
-    return bounceAndFree(particles, placement, stampSprite(obstacle), obstaclePlacement, bounce);
+    return bounceAndFree(particles, placement, stampSprite(obstacle, stampResolution(bounce)), obstaclePlacement, bounce);
 }
 
 int WithBones_Collision_bounceOffTexture(
     WithBones_ParticleBlaster* particles, const WithBones_2DGL_Matrix* placement,
     WithBones_Texture* obstacle, const WithBones_2DGL_Matrix* obstaclePlacement,
     WithBones_Collision_Bounce bounce) {
-    return bounceAndFree(particles, placement, stampTexture(obstacle), obstaclePlacement, bounce);
+    return bounceAndFree(particles, placement, stampTexture(obstacle, stampResolution(bounce)), obstaclePlacement, bounce);
 }
 #endif

@@ -7,9 +7,9 @@ else
 LDLIBS += -lGL -lm
 endif
 
-sources := $(wildcard Sprite/*.c Particles/*.c Collision/*.c Tools/*.c Texture/*.c Texture/SOIL/*.c)
+sources := $(wildcard Sprite/*.c Font/*.c Particles/*.c Collision/*.c Tools/*.c Texture/*.c Texture/SOIL/*.c)
 objects := $(sources:%.c=build/%.o)
-tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Particles/test/*.c Collision/test/*.c Tools/test/*.c))
+tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Font/test/*.c Particles/test/*.c Collision/test/*.c Tools/test/*.c))
 
 unity := build/vendor/unity/src/unity.o
 selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir $(t))),$(t))),$(tests))

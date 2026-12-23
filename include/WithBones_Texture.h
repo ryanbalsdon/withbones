@@ -52,6 +52,9 @@ WithBones_Texture* WithBones_Texture_free(WithBones_Texture* self);
 void WithBones_Texture_load(WithBones_Texture* self, const char* textureFileName);
 void WithBones_Texture_loadData(WithBones_Texture* self, const char* textureFileName, int keepData);
 
+// Copies the pixels, for images made in memory such as a WithBones_Font's.
+void WithBones_Texture_loadImage(WithBones_Texture* self, WithBones_Image image);
+
 //Returns the data array. If the data array is null, it's first re-loaded.
 unsigned int WithBones_Texture_getID(const WithBones_Texture* self);
 void* WithBones_Texture_getData(WithBones_Texture* self);

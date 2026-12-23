@@ -56,8 +56,35 @@ WithBones_ParticleBlaster_render(debris, texture);
 
 [WithBones_Collision.h](include/WithBones_Collision.h) uses the same stamps to
 find where sprites, textures and particles touch, and to bounce particles off
-them. Both viewers use them for the explosion and rain in
+them. Both viewers use them for the explosions and rain in
 [viewer/viewer-shared/scene.c](viewer/viewer-shared/scene.c).
+
+## Write with it
+
+[WithBones_Font.h](include/WithBones_Font.h) draws a TrueType font into one
+image, then turns text into a mesh that wears it. It never allocates: the font
+lives in memory you supply. Text is cheap enough to rebuild every frame.
+
+```c
+static unsigned char memory[1 << 20];
+WithBones_Font* font = WithBones_Font_bake(memory, sizeof(memory), ttf, 48, NULL);
+WithBones_Texture_loadImage(texture, WithBones_Font_getImage(font));
+
+// Every frame
+const float white[4] = {1, 1, 1, 1};
+WithBones_Sprite_Mesh_beginCompiling(mesh);
+WithBones_Font_addText(font, mesh, "Hello", 48, baseline, white, NULL);
+WithBones_Sprite_Mesh_endCompiling(mesh);
+WithBones_Sprite_Mesh_renderWithTexID(mesh, WithBones_Texture_getID(texture));
+```
+
+Pass the mesh and the font's image to `WithBones_ParticleBlaster_addMesh` to blow
+the text up, or to `WithBones_Collision_bounceOffMesh` to bounce things off it.
+To hang text from a bone, pass the layer's matrix in place of the last `NULL`.
+
+Use the TTF files from [Google Fonts](https://fonts.google.com), not the WOFF2
+ones it sends to browsers. For a variable font, use the files in the download's
+`static` folder, because only the default style of the variable file is shown.
 
 ## Load and save
 
@@ -81,8 +108,8 @@ make
 make test
 ```
 
-The static archive `build/libwithbones.a` includes yyjson, which is pinned as a
-submodule. Use `-Iinclude` when compiling and link the archive followed by
+The static archive `build/libwithbones.a` includes yyjson and stb_truetype, which are pinned as
+submodules. Use `-Iinclude` when compiling and link the archive followed by
 `-lGL -lm` on Linux. Run `make clean` to remove build outputs.
 
 Each C file in a `test` folder builds as a separate Unity suite. They use the real JSON library and include tests that load, save and
@@ -96,7 +123,7 @@ make test TEST=Layer     # Layer tests
 ```
 
 The tests exercise the sprite API, animation, layers, mesh data, software
-rendering, particles, collision and matrix math. Native texture loading and on-screen drawing need a current desktop
+rendering, fonts, particles, collision and matrix math. Native texture loading and on-screen drawing need a current desktop
 OpenGL compatibility context with vertex and texture coordinate arrays
 enabled. They are outside the automated test suite.
 The original game's versioned sprite file loader is outside this extraction.
@@ -107,9 +134,9 @@ The original game's versioned sprite file loader is outside this extraction.
 make viewer-gl
 ```
 
-This opens the red dinosaur in a window, drawn with the library's own OpenGL
+This opens the red dinosaur and a clock in a window, drawn with the library's own OpenGL
 code. It needs GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac).
-Press 1, 2 or 3 to walk, jump or run,
+Press 1, 2 or 3 to walk, jump or run, 4 for the clock in the rain,
 Space to play or pause, Left and Right to step a frame, and Esc to quit. Drag
 the timeline to scrub. Press X to blow the dinosaur up and R to make it rain.
 
@@ -134,4 +161,5 @@ Building needs Emscripten. See the [web viewer README](viewer/viewer-web/README.
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL, yyjson, Unity and FFF retain their own notices.
+files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The viewers'
+clock uses Titan One under the [SIL Open Font License](viewer/viewer-shared/assets/TitanOne-OFL.txt).

@@ -60,6 +60,9 @@ void WithBones_Sprite_Layer_setVertex(WithBones_Sprite_Layer* self, int vertexIn
 
 void WithBones_Sprite_Layer_setTime(WithBones_Sprite_Layer* self, float absoluteTime);
 void WithBones_Sprite_Layer_advanceTime(WithBones_Sprite_Layer* self, float relativeTime);
+// Where the layer's bone is at the current time, before the sprite's scale. Use it
+// to attach other things to the bone. Borrowed until the layer is freed.
+const WithBones_2DGL_Matrix* WithBones_Sprite_Layer_getMatrix(const WithBones_Sprite_Layer* self);
 WithBones_Sprite_Mesh* WithBones_Sprite_Layer_renderToMesh(WithBones_Sprite_Layer* self, WithBones_Sprite_Mesh* mesh);
 
 WithBones_Sprite_Animation* WithBones_Sprite_Layer_newAnimation(WithBones_Sprite_Layer* self, const char* animationName);

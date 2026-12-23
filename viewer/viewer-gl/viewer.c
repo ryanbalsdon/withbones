@@ -1,4 +1,4 @@
-// The red dinosaur in a native window, drawn by WithBones itself with OpenGL.
+// The red dinosaur and a clock in a native window, drawn by WithBones itself with OpenGL.
 //
 // Reading order: the callbacks at the top handle input, drawFrame draws the
 // scene and main sets up the window. The scene itself is in viewer-shared/scene.c,
@@ -14,9 +14,14 @@
 enum { WIDTH = SCENE_WIDTH, HEIGHT = SCENE_HEIGHT };
 static const float TIMELINE_LEFT = 60, TIMELINE_RIGHT = WIDTH - 60, TIMELINE_Y = 40;
 
-static WithBones_Texture* dot;
+static WithBones_Texture *skin, *letters, *dot;
 static float clipTime, duration;
 static bool playing = true, dragging;
+
+static void setTime(float time) {
+    // A clock never ends, so it has no duration.
+    clipTime = fmaxf(duration > 0 ? fminf(time, duration) : time, 0);
+}
 
 static void startClip(int index) {
     duration = selectClip(index);
@@ -53,24 +58,25 @@ static void onKey(GLFWwindow* window, int key, int scancode, int action, int mod
         case GLFW_KEY_1: startClip(0); break;
         case GLFW_KEY_2: startClip(1); break;
         case GLFW_KEY_3: startClip(2); break;
+        case GLFW_KEY_4: startClip(3); break;
         case GLFW_KEY_X: explode(clipTime); break;
         case GLFW_KEY_R: toggleRain(); break;
         case GLFW_KEY_SPACE: playing = !playing; break;
-        case GLFW_KEY_LEFT:  playing = false; clipTime = fmaxf(clipTime - step, 0); break;
-        case GLFW_KEY_RIGHT: playing = false; clipTime = fminf(clipTime + step, duration); break;
+        case GLFW_KEY_LEFT:  playing = false; setTime(clipTime - step); break;
+        case GLFW_KEY_RIGHT: playing = false; setTime(clipTime + step); break;
         case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, true); break;
     }
 }
 
 static void onMouseButton(GLFWwindow* window, int button, int action, int mods) {
     if (button != GLFW_MOUSE_BUTTON_LEFT) return;
-    dragging = action == GLFW_PRESS && fabsf(cursorInScene(window).y - TIMELINE_Y) < 25;
+    dragging = action == GLFW_PRESS && duration > 0 && fabsf(cursorInScene(window).y - TIMELINE_Y) < 25;
 }
 
 static void dragTimeline(GLFWwindow* window) {
     float along = (cursorInScene(window).x - TIMELINE_LEFT) / (TIMELINE_RIGHT - TIMELINE_LEFT);
     playing = false;
-    clipTime = fminf(fmaxf(along, 0), 1) * duration;
+    setTime(along * duration);
 }
 
 // ---- Drawing ----
@@ -104,10 +110,11 @@ static void drawBackground(void) {
     const Colour shadow = {0, 0, 0, 0.267f};
     // Just large enough for the ellipse to reach the corners of the scene.
     drawEllipse(WIDTH / 2, HEIGHT / 2, WIDTH * 0.71f, HEIGHT * 0.71f, middle, corner);
-    drawEllipse(WIDTH / 2, SCENE_GROUND, clipScale() * 0.36f, 18, shadow, shadow);
+    drawEllipse(WIDTH / 2, SCENE_GROUND, shadowRadius(), 18, shadow, shadow);
 }
 
 static void drawTimeline(void) {
+    if (duration <= 0) return;
     const Colour grey = {0.42f, 0.48f, 0.49f, 1}, red = {1, 0.51f, 0.43f, 1};
     float now = TIMELINE_LEFT + (TIMELINE_RIGHT - TIMELINE_LEFT) * clipTime / duration;
     drawBar(TIMELINE_LEFT, TIMELINE_RIGHT, TIMELINE_Y, grey);
@@ -115,12 +122,20 @@ static void drawTimeline(void) {
     drawEllipse(now, TIMELINE_Y, 10, 10, red, red);
 }
 
+static void drawSubject(void) {
+    WithBones_Texture* texture = isClock() ? letters : skin;
+    glPushMatrix();
+    glTranslatef(subjectLowerLeft().x, subjectLowerLeft().y, 0);
+    WithBones_Sprite_Mesh_renderWithTexID(subjectAt(clipTime), WithBones_Texture_getID(texture));
+    glPopMatrix();
+}
+
 static void drawSprites(void) {
     // The library supplies the arrays and texture, but leaves these to us.
     glEnable(GL_TEXTURE_2D);
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-    if (!isExploding()) WithBones_Sprite_renderAtPoint(dinoAt(clipTime), dinoLowerLeft());
+    if (!isExploding()) drawSubject();
     WithBones_ParticleBlaster_render(sceneDebris(), dot);
     WithBones_ParticleBlaster_render(sceneRain(), dot);
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
@@ -167,33 +182,49 @@ static char* readFile(const char* path) {
     return text;
 }
 
+static WithBones_Texture* loadTexture(const char* assets, const char* name) {
+    char path[1024];
+    snprintf(path, sizeof(path), "%s/%s", assets, name);
+    WithBones_Texture* texture = WithBones_Texture_alloc();
+    WithBones_Texture_load(texture, path);
+    return texture;
+}
+
+// The font reads its file for as long as it is used.
+static char* ttf;
+
 // Needs a current OpenGL context for the textures.
 static bool loadAssets(const char* assets) {
     char path[1024];
     snprintf(path, sizeof(path), "%s/dino.json", assets);
     char* json = readFile(path);
-    snprintf(path, sizeof(path), "%s/dino_red.png", assets);
-    bool loaded = json && loadScene(json) && WithBones_Sprite_loadTexture(dinoAt(0), path);
+    snprintf(path, sizeof(path), "%s/TitanOne-Regular.ttf", assets);
+    ttf = readFile(path);
+    bool loaded = json && ttf && loadScene(json, ttf);
     free(json);
     if (!loaded) return false;
-    setSkin(WithBones_Texture_getImage(WithBones_Sprite_getTexture(dinoAt(0))));
 
-    snprintf(path, sizeof(path), "%s/particle.png", assets);
-    dot = WithBones_Texture_alloc();
-    WithBones_Texture_load(dot, path);
-    return WithBones_Texture_getID(dot) != 0;
+    skin = loadTexture(assets, "dino_red.png");
+    dot = loadTexture(assets, "particle.png");
+    letters = WithBones_Texture_alloc();
+    WithBones_Texture_loadImage(letters, letterImage());
+    setSkin(WithBones_Texture_getImage(skin));
+    return WithBones_Texture_getID(skin) && WithBones_Texture_getID(dot) && WithBones_Texture_getID(letters);
 }
 
 static void showStatus(GLFWwindow* window) {
     char title[128];
-    snprintf(title, sizeof(title), "WithBones: %s %.2f / %.2f s%s",
-             clipName(), clipTime, duration, playing ? "" : " (paused)");
+    const char* paused = playing ? "" : " (paused)";
+    if (duration > 0)
+        snprintf(title, sizeof(title), "WithBones: %s %.2f / %.2f s%s", clipName(), clipTime, duration, paused);
+    else
+        snprintf(title, sizeof(title), "WithBones: %s%s", clipName(), paused);
     glfwSetWindowTitle(window, title);
 }
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        fprintf(stderr, "Usage: %s <folder with dino.json, dino_red.png and particle.png>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <viewer-shared/assets folder>\n", argv[0]);
         return 1;
     }
     if (!glfwInit()) {
@@ -214,12 +245,12 @@ int main(int argc, char** argv) {
     if (loaded) {
         glfwSetKeyCallback(window, onKey);
         glfwSetMouseButtonCallback(window, onMouseButton);
-        printf("1 walk, 2 jump, 3 run, Space play or pause, Left and Right step, Esc quit.\n"
+        printf("1 walk, 2 jump, 3 run, 4 clock, Space play or pause, Left and Right step, Esc quit.\n"
                "X explode, R start or stop the rain.\n"
                "Drag the timeline to scrub.\n");
         startClip(0);
     } else {
-        fprintf(stderr, "Cannot load the dinosaur from %s\n", argv[1]);
+        fprintf(stderr, "Cannot load the scene from %s\n", argv[1]);
     }
 
     double last = glfwGetTime();
@@ -230,7 +261,7 @@ int main(int argc, char** argv) {
         // Skip ahead no further than this if the window was dragged or hidden.
         float delta = fminf((float)(now - last), 0.1f);
         last = now;
-        if (playing) clipTime = fmodf(clipTime + delta, duration);
+        if (playing) clipTime = duration > 0 ? fmodf(clipTime + delta, duration) : clipTime + delta;
         advanceEffects(clipTime, delta);
 
         int width, height;
@@ -240,8 +271,10 @@ int main(int argc, char** argv) {
         glfwSwapBuffers(window);
     }
 
-    if (dot) WithBones_Texture_free(dot);
+    WithBones_Texture* textures[] = {skin, letters, dot};
+    for (int i = 0; i < 3; ++i) if (textures[i]) WithBones_Texture_free(textures[i]);
     freeScene();
+    free(ttf);
     glfwTerminate();
     return loaded ? 0 : 1;
 }

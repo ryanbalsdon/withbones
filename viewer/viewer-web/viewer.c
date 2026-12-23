@@ -8,7 +8,9 @@
 #define EXPORT EMSCRIPTEN_KEEPALIVE
 static WithBones_Sprite_Mesh* mesh;
 
-EXPORT int load_dino(const char* text) { return loadScene(text); }
+EXPORT int load_scene(const char* json, const void* ttf) { return loadScene(json, ttf); }
+// Room for the font file, which stays in use while the page is open.
+EXPORT void* new_buffer(int size) { return malloc(size); }
 
 // Returns room for the texture's RGBA bytes.
 EXPORT unsigned char* new_skin(int width, int height) {
@@ -19,26 +21,33 @@ EXPORT unsigned char* new_skin(int width, int height) {
     return pixels;
 }
 
-// The page numbers its clips from 1. Returns the length, or 0 if there is none.
+// The page numbers its clips from 1. Returns the length, or 0 if it never ends.
 EXPORT float select_clip(int number) {
     return number >= 1 && number <= CLIP_COUNT ? selectClip(number - 1) : 0;
 }
 
-EXPORT float clip_scale(void) { return clipScale(); }
-EXPORT float dino_left(void) { return dinoLowerLeft().x; }
-EXPORT float dino_bottom(void) { return dinoLowerLeft().y; }
+EXPORT int is_clock(void) { return isClock(); }
+EXPORT float shadow_radius(void) { return shadowRadius(); }
+EXPORT float subject_left(void) { return subjectLowerLeft().x; }
+EXPORT float subject_bottom(void) { return subjectLowerLeft().y; }
 
-// Returns how many vertices to draw: none while the dinosaur is in pieces.
+EXPORT const unsigned char* letter_pixels(void) { return letterImage().pixels; }
+EXPORT int letter_width(void) { return letterImage().width; }
+EXPORT int letter_height(void) { return letterImage().height; }
+EXPORT const float* letter_colour(void) { return letterColour(); }
+
+// Returns how many vertices to draw: none while the subject is in pieces.
 EXPORT int sample(float t) {
-    mesh = WithBones_Sprite_renderToMesh(dinoAt(t));
+    mesh = subjectAt(t);
     return isExploding() ? 0 : WithBones_Sprite_Mesh_vertexCount(mesh);
 }
 
 EXPORT const float* positions(void) { return WithBones_Sprite_Mesh_getVertexBuffer(mesh); }
 EXPORT const float* uvs(void) { return WithBones_Sprite_Mesh_getTexCoordBuffer(mesh); }
 
-EXPORT void explode_dino(float t) { explode(t); }
+EXPORT void explode_subject(float t) { explode(t); }
 EXPORT void toggle_rain(void) { toggleRain(); }
+EXPORT int is_raining(void) { return isRaining(); }
 EXPORT void advance(float t, float delta) { advanceEffects(t, delta); }
 
 // Effect 0 is the debris and 1 is the rain. Offsets are in bytes.

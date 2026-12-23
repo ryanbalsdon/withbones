@@ -217,6 +217,36 @@ void WithBones_Texture_loadGLTextureData(WithBones_Texture* self, const char* te
 	printf("Resource Name: %d\n", self->textureID);
 }
 
+void WithBones_Texture_loadImage(WithBones_Texture* self, WithBones_Image image) {
+    WithBones_Texture_reset(self);
+    if (!image.pixels || image.width <= 0 || image.height <= 0) return;
+    size_t bytes = (size_t)image.width * image.height * 4;
+    unsigned char* pixels = malloc(bytes);
+    if (!pixels) return;
+    // OpenGL wants colours multiplied by alpha, but getImage returns them separate.
+    for (size_t i = 0; i < bytes; ++i)
+        pixels[i] = i % 4 == 3 ? image.pixels[i] : (image.pixels[i] * image.pixels[i | 3] + 127) / 255;
+
+    int bound = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    glGenTextures(1, &self->textureID);
+    glBindTexture(GL_TEXTURE_2D, self->textureID);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image.width, image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glBindTexture(GL_TEXTURE_2D, bound);
+
+    memcpy(pixels, image.pixels, bytes);
+    self->data = pixels;
+    self->imageWidth = image.width;
+    self->imageHeight = image.height;
+    self->size = WithBones_Size_Make((float)image.width, (float)image.height);
+    self->imageScalarX = 1.0f;
+    self->imageScalarY = 1.0f;
+}
+
 void WithBones_Texture_render(WithBones_Texture* self) {
     //printf("WithBones_Texture_render\n");
     WithBones_Texture_renderAtPoint(self, WithBones_Point_Make(0.0f, 0.0f));

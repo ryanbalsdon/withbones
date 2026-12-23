@@ -3,7 +3,8 @@
 Open `red-dino.html` locally or copy it to another computer. It contains the
 red texture, JSON rig, WithBones WebAssembly and viewer code. Walk, jump
 and run loop. Dragging the timeline pauses playback. Explode (or X) blows the
-dinosaur into particles and Rain (or R) bounces drops off it.
+dinosaur into particles and Rain (or R) bounces drops off it. Clock shows the time
+since you chose it, in the rain. It never ends, so it has no timeline.
 
 ## Build and serve
 

@@ -319,6 +319,10 @@ void WithBones_Sprite_Layer_internalSetTime(WithBones_Sprite_Layer* self, float 
 		WithBones_Sprite_Layer_internalSetTime(self->children.items[i], absoluteTime, self->currentMatrix);
 }
 
+const WithBones_2DGL_Matrix* WithBones_Sprite_Layer_getMatrix(const WithBones_Sprite_Layer* self) {
+	return &self->currentMatrix;
+}
+
 WithBones_Sprite_Layer* WithBones_Sprite_Layer_childAt(WithBones_Sprite_Layer* self, int index) {
     if (index < 0 || index >= self->children.count) return NULL;
     return self->children.items[index];

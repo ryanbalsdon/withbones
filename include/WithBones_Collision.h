@@ -66,6 +66,9 @@ typedef struct {
     WithBones_Point obstacleVelocity;
     bool onlyUp;                    // only turn falling particles back up, for a splash
     bool endImmortality;            // let rain start to age once it lands
+    // How many pieces the obstacle's longer side is cut into, up to 100. 0 means 20,
+    // which suits compact shapes. A line of text needs more, or its strokes are missed.
+    int resolution;
 } WithBones_Collision_Bounce;
 
 // These turn back particles that are moving into the obstacle. The obstacle is
