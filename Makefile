@@ -9,7 +9,8 @@ endif
 
 sources := $(wildcard Sprite/*.c Font/*.c Particles/*.c Collision/*.c Tools/*.c Texture/*.c Texture/SOIL/*.c)
 objects := $(sources:%.c=build/%.o)
-tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Font/test/*.c Particles/test/*.c Collision/test/*.c Tools/test/*.c))
+shared := $(patsubst %.c,build/%.o,$(wildcard viewer/viewer-shared/*.c))
+tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Font/test/*.c Particles/test/*.c Collision/test/*.c Tools/test/*.c viewer/viewer-shared/test/*.c))
 
 unity := build/vendor/unity/src/unity.o
 selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir $(t))),$(t))),$(tests))
@@ -31,7 +32,9 @@ build/%.o: %.c
 $(tests:%=%.o): CPPFLAGS += -Ivendor/unity/src -Ivendor/fff
 
 $(tests): build/%: build/%.o $(unity) build/libwithbones.a
-	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
+	$(CC) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(LDLIBS) -o $@
+
+build/viewer/viewer-shared/test/interface_Test: $(shared)
 
 test: $(selected)
 	@test -n "$(strip $(selected))" || { echo "No matching test suites" >&2; exit 1; }
@@ -44,10 +47,10 @@ viewer-gl: build/viewer/viewer-gl/viewer
 	./$< viewer/viewer-shared/assets
 
 build/viewer/viewer-gl/viewer.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
-build/viewer/viewer-gl/viewer: build/viewer/viewer-gl/viewer.o build/viewer/viewer-shared/scene.o build/libwithbones.a
+build/viewer/viewer-gl/viewer: build/viewer/viewer-gl/viewer.o $(shared) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
 clean:
 	rm -rf build
 
--include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/viewer-gl/viewer.d build/viewer/viewer-shared/scene.d
+-include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/viewer-gl/viewer.d $(shared:.o=.d)

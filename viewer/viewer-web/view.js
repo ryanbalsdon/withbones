@@ -1,61 +1,95 @@
+// Everything on screen comes from viewer-shared/interface.c, which the native viewer
+// uses too. This file loads the assets, passes on input and draws with WebGL.
 'use strict';
-const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
-const device = document.querySelector('#device');
-const {width: W, height: H} = canvas;
-const DEBRIS=0, RAIN=1;
+const canvas = document.querySelector('canvas');
+const IMAGE_NONE=0, IMAGE_SKIN=1, IMAGE_DOT=2;
 
-// Map each texture triangle onto the animated mesh with a 2D affine transform.
-function drawMesh(image, p, uv) {
-  for (let i=0;i<p.length;i+=6) {
-    const [x,y,X,Y,r,s]=p.subarray(i,i+6);
-    const [u,v,U,V,a,b]=uv.subarray(i,i+6);
-    const det=(U-u)*(b-v)-(V-v)*(a-u);
-    if (Math.abs(det)<1e-9) continue;
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(X,Y); ctx.lineTo(r,s);
-    ctx.closePath(); ctx.clip();
-    ctx.transform(((X-x)*(b-v)-(r-x)*(V-v))/det, ((Y-y)*(b-v)-(s-y)*(V-v))/det,
-                  ((r-x)*(U-u)-(X-x)*(a-u))/det, ((s-y)*(U-u)-(Y-y)*(a-u))/det,x,y);
-    ctx.drawImage(image,-u,-v,1,1);
-    ctx.restore();
+const vertexShader = `#version 300 es
+in vec2 position, coordinate;
+in vec4 colour;
+uniform vec4 view;    // left, bottom, width and height
+uniform vec2 offset;
+out vec2 at;
+out vec4 tint;
+void main() {
+  at = coordinate;
+  tint = colour;
+  gl_Position = vec4((position + offset - view.xy) / view.zw * 2.0 - 1.0, 0, 1);
+}`;
+const fragmentShader = `#version 300 es
+precision mediump float;
+in vec2 at;
+in vec4 tint;
+uniform sampler2D image;
+out vec4 pixel;
+void main() { pixel = texture(image, at) * tint; }`;
+
+function startDrawing(wb) {
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
+  if (!gl) throw Error('This page needs WebGL 2');
+  const program=gl.createProgram();
+  for (const [type,source] of [[gl.VERTEX_SHADER,vertexShader],[gl.FRAGMENT_SHADER,fragmentShader]]) {
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source); gl.compileShader(shader); gl.attachShader(program,shader);
   }
-}
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error('Cannot build the shaders');
+  gl.useProgram(program);
+  const view=gl.getUniformLocation(program,'view'), offset=gl.getUniformLocation(program,'offset');
 
-// Text is upright rectangles of two triangles each. Copying them whole avoids the
-// faint seam that clipping to triangles leaves on the diagonal.
-function drawLetters(image, p, uv) {
-  const {width, height} = image;
-  for (let i=0;i<p.length;i+=12) {
-    // The first corner is the lower left and the last is the upper right.
-    const [left,bottom]=p.subarray(i,i+2), [right,top]=p.subarray(i+10,i+12);
-    const [u,v]=uv.subarray(i,i+2), [U,V]=uv.subarray(i+10,i+12);
-    ctx.drawImage(image,u*width,V*height,(U-u)*width,(v-V)*height,left,top,right-left,bottom-top);
+  // Positions have an unused z, so the shader skips every third number.
+  const arrays=[['position',3,wb._positions],['coordinate',2,wb._coordinates],['colour',4,wb._colours]].map(([name,size,read])=>{
+    const buffer=gl.createBuffer(), place=gl.getAttribLocation(program,name);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.enableVertexAttribArray(place);
+    gl.vertexAttribPointer(place,Math.min(size,name==='position'?2:4),gl.FLOAT,false,size*4,0);
+    return {buffer,size,read};
+  });
+
+  // Mesh colours are already multiplied by alpha, so textures have to be too.
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  const textures=Array.from({length:wb._image_count()},()=>gl.createTexture());
+  const versions=textures.map(()=>0);
+
+  function load(image, ...pixels) {
+    gl.bindTexture(gl.TEXTURE_2D,textures[image]);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,...pixels);
+    for (const [name,value] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
+                                [gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_2D,name,value);
   }
-}
-
-// The library draws the letters in white, so colour them here.
-function copyLetters(wb) {
-  const width=wb._letter_width(), height=wb._letter_height(), first=wb._letter_pixels();
-  const copy=Object.assign(document.createElement('canvas'),{width,height}), ink=copy.getContext('2d');
-  ink.putImageData(new ImageData(new Uint8ClampedArray(wb.HEAPU8.subarray(first,first+width*height*4)),width,height),0,0);
-  const [r,g,b]=wb.HEAPF32.subarray(wb._letter_colour()/4,wb._letter_colour()/4+3);
-  ink.globalCompositeOperation='source-in';
-  ink.fillStyle=`rgb(${r*255} ${g*255} ${b*255})`;
-  ink.fillRect(0,0,width,height);
-  return copy;
-}
-
-// Particles are WithBones_Particle structs, read straight from its memory.
-function drawParticles(wb, effect) {
-  const count=wb._particle_count(effect), stride=wb._particle_stride()/4, first=wb._particles(effect)/4;
-  const position=wb._particle_position()/4, colour=wb._particle_colour()/4, size=wb._particle_size()/4;
-  for (let i=0;i<count;i++) {
-    const p=wb.HEAPF32.subarray(first+i*stride,first+(i+1)*stride);
-    const [r,g,b,a]=p.subarray(colour,colour+4);
-    ctx.fillStyle=`rgb(${r*255} ${g*255} ${b*255} / ${a})`;
-    ctx.beginPath(); ctx.arc(p[position],H-p[position+1],Math.max(p[size],0)/2,0,Math.PI*2);
-    ctx.fill();
+  function loadPixels(image, width, height, pixels) { load(image,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels); }
+  function updateTextImages() {
+    textures.forEach((_,image)=>{
+      const version=wb._image_version(image);
+      if (version===versions[image]) return;
+      versions[image]=version;
+      const width=wb._image_width(image), height=wb._image_height(image), first=wb._image_pixels(image);
+      loadPixels(image,width,height,wb.HEAPU8.subarray(first,first+width*height*4));
+    });
   }
+
+  function draw(count) {
+    updateTextImages();
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform4f(view,wb._view_left(),wb._view_bottom(),wb._view_width(),wb._view_height());
+    for (let i=0;i<count;i++) {
+      const corners=wb._corner_count(i);
+      if (!corners) continue;
+      for (const {buffer,size,read} of arrays) {
+        const first=read(i)/4;
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,wb.HEAPF32.subarray(first,first+corners*size),gl.STREAM_DRAW);
+      }
+      gl.uniform2f(offset,wb._offset_x(i),wb._offset_y(i));
+      gl.bindTexture(gl.TEXTURE_2D,textures[wb._picture_image(i)]);
+      gl.drawArrays(gl.TRIANGLES,0,corners);
+    }
+  }
+  return {draw,loadPixels,loadPicture:(image,picture)=>load(image,gl.RGBA,gl.UNSIGNED_BYTE,picture)};
 }
 
 // The effects need the image's pixels, which only the browser has decoded.
@@ -63,88 +97,77 @@ function copySkin(wb, image) {
   const {naturalWidth: width, naturalHeight: height} = image;
   const copy=Object.assign(document.createElement('canvas'),{width,height}).getContext('2d');
   copy.drawImage(image,0,0);
-  wb.HEAPU8.set(copy.getImageData(0,0,width,height).data,wb._new_skin(width,height));
+  const pixels=wb._new_buffer(width*height*4);
+  wb.HEAPU8.set(copy.getImageData(0,0,width,height).data,pixels);
+  wb._set_skin(pixels,width,height);
+}
+
+function listen(wb) {
+  // Pointer events cover both the mouse and fingers. Only follow the first finger.
+  function on(name, react) {
+    canvas.addEventListener(name,event=>{
+      if (!event.isPrimary) return;
+      react(event);
+      canvas.style.cursor=wb._is_pointer_on_control()?'pointer':'';
+    });
+  }
+  on('pointermove',e=>wb._move_pointer(e.offsetX,e.offsetY));
+  on('pointerdown',e=>{
+    if (e.button!==0) return;
+    canvas.setPointerCapture(e.pointerId);
+    wb._press_pointer(e.offsetX,e.offsetY);
+  });
+  on('pointerup',e=>{
+    if (e.button!==0) return;
+    wb._release_pointer(e.offsetX,e.offsetY);
+    // A lifted finger is no longer over anything.
+    if (e.pointerType!=='mouse') wb._forget_pointer();
+  });
+  on('pointercancel',()=>wb._forget_pointer());
+  on('pointerleave',()=>wb._forget_pointer());
+
+  const keys={ArrowLeft:'<',ArrowRight:'>'};
+  addEventListener('keydown',event=>{
+    if (event.ctrlKey || event.metaKey || event.altKey || (event.repeat && !keys[event.key])) return;
+    const key=keys[event.key] || event.key.toUpperCase();
+    if (key.length!==1) return;
+    wb._press_key(key.charCodeAt(0));
+    if (key===' ' || keys[event.key]) event.preventDefault();
+  });
+}
+
+async function loadImage(source) {
+  const image=new Image();
+  image.src=source;
+  await image.decode();
+  return image;
 }
 
 async function start() {
-  const image=new Image();
-  image.src='dino_red.png';
-  const [wb,text,font]=await Promise.all([WithBones(),fetch('dino.json').then(r=>r.text()),
-    fetch('TitanOne-Regular.ttf').then(r=>r.arrayBuffer()),image.decode()]);
+  const [wb,rig,font,skin,dot]=await Promise.all([WithBones(),fetch('dino.json').then(r=>r.text()),
+    fetch('TitanOne-Regular.ttf').then(r=>r.arrayBuffer()),loadImage('dino_red.png'),loadImage('particle.png')]);
   const ttf=wb._new_buffer(font.byteLength);
   wb.HEAPU8.set(new Uint8Array(font),ttf);
-  if (!wb.ccall('load_scene','number',['string','number'],[text,ttf])) throw Error('Cannot load the scene');
-  const letters=copyLetters(wb);
-  copySkin(wb,image);
-  device.textContent='Canvas 2D';
-  const slider=document.querySelector('input'), time=document.querySelector('output');
-  const play=document.querySelector('#play'), clips=document.querySelectorAll('[data-id]');
-  const rain=document.querySelector('#rain');
-  let t=0, clip=1, playing=true, last=performance.now();
-  let duration;
-  const showRain=()=>rain.setAttribute('aria-pressed',!!wb._is_raining());
-  function selectClip() {
-    duration=wb._select_clip(clip);
-    if (!(duration>0) && !wb._is_clock()) throw Error('Missing animation or invalid duration');
-    // The clock never ends, so it has no timeline.
-    slider.style.visibility=duration>0?'visible':'hidden';
-    if (duration>0) slider.max=duration;
-    showRain();
-  }
-  selectClip();
-  function draw() {
-    const n=wb._sample(t), offset=wb._positions()/4, uv=wb._uvs()/4;
-    const vertices=wb.HEAPF32.subarray(offset,offset+3*n);
-    const points=new Float32Array(n*2);
-    const left=wb._subject_left(), bottom=wb._subject_bottom();
-    for (let i=0;i<n;i++) {
-      points[i*2]=left+vertices[i*3];
-      points[i*2+1]=H-(bottom+vertices[i*3+1]);
-    }
-    ctx.clearRect(0,0,W,H);
-    ctx.beginPath(); ctx.ellipse(W/2,H*.84,wb._shadow_radius(),18,0,0,Math.PI*2);
-    ctx.fillStyle='#0004'; ctx.fill();
-    const coordinates=wb.HEAPF32.subarray(uv,uv+2*n);
-    if (wb._is_clock()) drawLetters(letters,points,coordinates);
-    else drawMesh(image,points,coordinates);
-    drawParticles(wb,DEBRIS); drawParticles(wb,RAIN);
-    slider.value=t;
-    time.value=duration>0 ? t.toFixed(2)+' / '+duration.toFixed(2)+' s' : '';
-  }
-  function setPlayback(enabled) {
-    playing=enabled;
-    play.textContent=enabled?'Pause':'Play';
-    last=performance.now();
-  }
-  play.onclick=()=>setPlayback(!playing);
-  slider.oninput=()=>{setPlayback(false); t=+slider.value; draw();};
-  for (const button of clips) button.onclick=()=>{
-    clip=+button.dataset.id;
-    selectClip();
-    for (const b of clips) b.setAttribute('aria-pressed',b===button);
-    t=0; setPlayback(true); draw();
-  };
-  const explode=()=>wb._explode_subject(t);
-  function toggleRain() {
-    wb._toggle_rain();
-    showRain();
-  }
-  document.querySelector('#explode').onclick=explode;
-  rain.onclick=toggleRain;
-  addEventListener('keydown',event=>{
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key==='x') explode();
-    if (event.key==='r') toggleRain();
-  });
+  if (!wb.ccall('start','number',['string','number'],[rig,ttf])) throw Error('Cannot load the demo');
+  copySkin(wb,skin);
+
+  const screen=startDrawing(wb);
+  screen.loadPixels(IMAGE_NONE,1,1,new Uint8Array([255,255,255,255]));
+  screen.loadPicture(IMAGE_SKIN,skin);
+  screen.loadPicture(IMAGE_DOT,dot);
+  listen(wb);
+
+  let last=performance.now();
   function tick(now) {
-    // Skip ahead no further than this if the tab was hidden.
-    const delta=Math.min(Math.max(0,now-last)/1000,.1);
-    if (playing) t=duration>0 ? (t+delta)%duration : t+delta;
-    wb._advance(t,delta);
-    draw();
+    // The page is measured in points and the canvas in pixels.
+    const width=canvas.clientWidth, height=canvas.clientHeight, pixels=devicePixelRatio;
+    if (canvas.width!==Math.round(width*pixels)) canvas.width=Math.round(width*pixels);
+    if (canvas.height!==Math.round(height*pixels)) canvas.height=Math.round(height*pixels);
+    wb._resize(width,height,pixels);
+    screen.draw(wb._next_frame((now-last)/1000));
     last=now;
     requestAnimationFrame(tick);
   }
-  draw(); requestAnimationFrame(tick);
+  requestAnimationFrame(tick);
 }
-start().catch(error=>{device.textContent=error.message; console.error(error);});
+start().catch(error=>{document.querySelector('p').textContent=error.message; console.error(error);});

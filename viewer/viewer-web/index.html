@@ -3,32 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>WithBones · Red dino</title>
+<title>WithBones</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#111516;color:#f7f3ea;font:15px system-ui,sans-serif;display:grid;min-height:100svh;place-items:center}
-main{width:min(680px,93vw);margin:25px auto}
-header,footer,nav{display:flex;align-items:center;gap:10px}
-header,footer{justify-content:space-between}
-header{margin-bottom:16px}
-strong{font-size:22px;letter-spacing:-1px}
-strong b{color:#ff7561}
-small,output{color:#aab7b7;font:12px monospace}
-canvas{display:block;width:100%;border-radius:14px;background:radial-gradient(ellipse at center,#303b3f,#1c2428);border:1px solid #374043}
-nav{margin:16px 0;flex-wrap:wrap}
-button{background:#273033;color:inherit;font:600 14px system-ui;border:1px solid #374043;border-radius:9px;padding:10px 16px;cursor:pointer}
-button:hover{background:#404c50}
-button[aria-pressed=true]{background:#ff826d;border-color:transparent;color:#251711}
-#play{margin-left:auto;min-width:78px}
-input{accent-color:#ff826d;flex:1;min-width:0}
-@media(max-width:440px){button{padding:9px}nav{gap:5px}}
+body{margin:0;background:#111516;color:#f7f3ea;font:15px system-ui,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+p{position:absolute;margin:16px;pointer-events:none}
 </style>
-<main>
-<header><strong>With<b>Bones</b></strong><small id="device">Loading…</small></header>
-<canvas width="1200" height="810" aria-label="Red dinosaur or clock animation"></canvas>
-<nav><button data-id="1" aria-pressed="true">Walk</button><button data-id="2">Jump</button><button data-id="3">Run</button><button data-id="4">Clock</button><button id="explode">Explode</button><button id="rain" aria-pressed="false">Rain</button><button id="play">Pause</button></nav>
-<footer><input aria-label="Animation time" type="range" min="0" max="2" step="0.001" value="0"><output></output></footer>
-</main>
+<p role="alert"></p>
+<canvas role="img" aria-label="WithBones demo. Keys: 1 walk, 2 jump, 3 run, 4 clock, X explode, R rain, Space play or pause, Left and Right step."></canvas>
 <script src="engine.js"></script>
 <script src="view.js"></script>
 </html>

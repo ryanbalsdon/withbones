@@ -6,11 +6,12 @@ from json import dumps
 dist = Path('dist')
 engine = (dist/'engine.js').read_text()
 rig = dumps((dist/'dino.json').read_text())
-image = b64encode((dist/'dino_red.png').read_bytes()).decode()
 font = b64encode((dist/'TitanOne-Regular.ttf').read_bytes()).decode()
 page = (dist/'index.html').read_text()
 view = (dist/'view.js').read_text()
-view = view.replace("'dino_red.png'", "'data:image/png;base64," + image + "'")
+for name in ['dino_red.png', 'particle.png']:
+    image = b64encode((dist/name).read_bytes()).decode()
+    view = view.replace(f"'{name}'", f"'data:image/png;base64,{image}'")
 view = view.replace("fetch('dino.json').then(r=>r.text())", rig)
 view = view.replace("'TitanOne-Regular.ttf'", "'data:font/ttf;base64," + font + "'")
 for name, code in [('engine', engine), ('view', view)]:

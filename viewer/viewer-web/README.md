@@ -1,10 +1,11 @@
-# Red dinosaur preview
+# Web viewer
 
 Open `red-dino.html` locally or copy it to another computer. It contains the
-red texture, JSON rig, WithBones WebAssembly and viewer code. Walk, jump
+images, font, JSON rig, WithBones WebAssembly and viewer code. Walk, jump
 and run loop. Dragging the timeline pauses playback. Explode (or X) blows the
 dinosaur into particles and Rain (or R) bounces drops off it. Clock shows the time
 since you chose it, in the rain. It never ends, so it has no timeline.
+It works with a mouse, a finger or the same keys as the native viewer.
 
 ## Build and serve
 
@@ -40,11 +41,11 @@ in layer names and copied decimal values without rounding them through %g.
 
 ## Scope
 
-WithBones evaluates the pose and emits triangles. Canvas 2D maps the red
-texture directly onto each triangle, and draws particles as circles.
+`viewer-shared/interface.c` builds everything on screen as a short list of meshes,
+including the title, buttons and timeline, and handles clicks and taps. The native
+viewer uses it too. `view.js` passes on input and draws the list with WebGL 2.
 
-The layout, clips and effects are in `viewer-shared/scene.c`, shared with the native
-viewer. The browser decodes the texture, so `view.js` copies its pixels into
+The browser decodes the dinosaur's texture, so `view.js` copies its pixels into
 WebAssembly for the effects to sample.
 
 The atlas root has `"hidden": 1` so it supplies transforms without drawing

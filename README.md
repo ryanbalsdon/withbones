@@ -4,9 +4,10 @@ A 2D animation library. Now with bones!
 
 WithBones grew out of the animation system in Super Cavemen. Start with
 [WithBones_Sprite.h](include/WithBones_Sprite.h) for loading, animating and
-drawing a sprite. The [OpenGL viewer](viewer/viewer-gl/viewer.c) shows how a
-native program uses it, and the [web viewer](viewer/viewer-web/README.md) draws the
-same sprite on a Canvas 2D.
+drawing a sprite. The demo shows how a program uses it. It runs in a
+[native window](viewer/viewer-gl/viewer.c) with OpenGL and in a
+[web page](viewer/viewer-web/README.md) with WebGL. Both show the same screen, built
+by [viewer/viewer-shared/interface.c](viewer/viewer-shared/interface.c).
 
 ## Sample a pose
 
@@ -123,7 +124,7 @@ make test TEST=Layer     # Layer tests
 ```
 
 The tests exercise the sprite API, animation, layers, mesh data, software
-rendering, fonts, particles, collision and matrix math. Native texture loading and on-screen drawing need a current desktop
+rendering, fonts, particles, collision, matrix math and the demo's buttons. Native texture loading and on-screen drawing need a current desktop
 OpenGL compatibility context with vertex and texture coordinate arrays
 enabled. They are outside the automated test suite.
 The original game's versioned sprite file loader is outside this extraction.
@@ -134,11 +135,12 @@ The original game's versioned sprite file loader is outside this extraction.
 make viewer-gl
 ```
 
-This opens the red dinosaur and a clock in a window, drawn with the library's own OpenGL
-code. It needs GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac).
-Press 1, 2 or 3 to walk, jump or run, 4 for the clock in the rain,
-Space to play or pause, Left and Right to step a frame, and Esc to quit. Drag
-the timeline to scrub. Press X to blow the dinosaur up and R to make it rain.
+This opens the demo in a window, drawn with the library's own OpenGL code. It
+needs GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac).
+
+Click the buttons and drag the timeline, or use the keys. Press 1, 2 or 3 to walk,
+jump or run, 4 for the clock in the rain, X to explode and R for rain. Space plays or
+pauses, Left and Right step a frame, and Esc quits.
 
 ## Run the web viewer
 

@@ -1,60 +1,45 @@
-// The scene in viewer-shared/scene.c, exported for view.js to draw.
+// viewer-shared/interface.c, exported for view.js to draw.
 
+#include "../viewer-shared/interface.h"
 #include <emscripten.h>
-#include <stddef.h>
 #include <stdlib.h>
-#include "../viewer-shared/scene.h"
 
 #define EXPORT EMSCRIPTEN_KEEPALIVE
-static WithBones_Sprite_Mesh* mesh;
 
-EXPORT int load_scene(const char* json, const void* ttf) { return loadScene(json, ttf); }
-// Room for the font file, which stays in use while the page is open.
 EXPORT void* new_buffer(int size) { return malloc(size); }
-
-// Returns room for the texture's RGBA bytes.
-EXPORT unsigned char* new_skin(int width, int height) {
-    static unsigned char* pixels;
-    free(pixels);
-    pixels = malloc((size_t)width * height * 4);
+EXPORT int start(const char* json, const void* ttf) { return startInterface(json, ttf, "WebGL"); }
+EXPORT void set_skin(const unsigned char* pixels, int width, int height) {
     setSkin((WithBones_Image){pixels, width, height});
-    return pixels;
 }
 
-// The page numbers its clips from 1. Returns the length, or 0 if it never ends.
-EXPORT float select_clip(int number) {
-    return number >= 1 && number <= CLIP_COUNT ? selectClip(number - 1) : 0;
+EXPORT void resize(float width, float height, float pixelsPerPoint) { resizeInterface(width, height, pixelsPerPoint); }
+EXPORT void move_pointer(float x, float y) { movePointer(x, y); }
+EXPORT void press_pointer(float x, float y) { pressPointer(x, y); }
+EXPORT void release_pointer(float x, float y) { releasePointer(x, y); }
+EXPORT void forget_pointer(void) { forgetPointer(); }
+EXPORT int is_pointer_on_control(void) { return isPointerOnControl(); }
+EXPORT void press_key(int key) { pressKey((char)key); }
+
+EXPORT float view_left(void) { return visibleRect().origin.x; }
+EXPORT float view_bottom(void) { return visibleRect().origin.y; }
+EXPORT float view_width(void) { return visibleRect().size.width; }
+EXPORT float view_height(void) { return visibleRect().size.height; }
+
+static Picture pictures[MAX_PICTURES];
+EXPORT int next_frame(float delta) {
+    advanceInterface(delta);
+    return buildPictures(pictures);
 }
+EXPORT int corner_count(int i) { return WithBones_Sprite_Mesh_vertexCount(pictures[i].mesh); }
+EXPORT const float* positions(int i) { return WithBones_Sprite_Mesh_getVertexBuffer(pictures[i].mesh); }
+EXPORT const float* coordinates(int i) { return WithBones_Sprite_Mesh_getTexCoordBuffer(pictures[i].mesh); }
+EXPORT const float* colours(int i) { return WithBones_Sprite_Mesh_getColourBuffer(pictures[i].mesh); }
+EXPORT float offset_x(int i) { return pictures[i].offset.x; }
+EXPORT float offset_y(int i) { return pictures[i].offset.y; }
+EXPORT int picture_image(int i) { return pictures[i].image; }
 
-EXPORT int is_clock(void) { return isClock(); }
-EXPORT float shadow_radius(void) { return shadowRadius(); }
-EXPORT float subject_left(void) { return subjectLowerLeft().x; }
-EXPORT float subject_bottom(void) { return subjectLowerLeft().y; }
-
-EXPORT const unsigned char* letter_pixels(void) { return letterImage().pixels; }
-EXPORT int letter_width(void) { return letterImage().width; }
-EXPORT int letter_height(void) { return letterImage().height; }
-EXPORT const float* letter_colour(void) { return letterColour(); }
-
-// Returns how many vertices to draw: none while the subject is in pieces.
-EXPORT int sample(float t) {
-    mesh = subjectAt(t);
-    return isExploding() ? 0 : WithBones_Sprite_Mesh_vertexCount(mesh);
-}
-
-EXPORT const float* positions(void) { return WithBones_Sprite_Mesh_getVertexBuffer(mesh); }
-EXPORT const float* uvs(void) { return WithBones_Sprite_Mesh_getTexCoordBuffer(mesh); }
-
-EXPORT void explode_subject(float t) { explode(t); }
-EXPORT void toggle_rain(void) { toggleRain(); }
-EXPORT int is_raining(void) { return isRaining(); }
-EXPORT void advance(float t, float delta) { advanceEffects(t, delta); }
-
-// Effect 0 is the debris and 1 is the rain. Offsets are in bytes.
-static WithBones_ParticleBlaster* effect(int index) { return index ? sceneRain() : sceneDebris(); }
-EXPORT int particle_count(int index) { return WithBones_ParticleBlaster_particleCount(effect(index)); }
-EXPORT const WithBones_Particle* particles(int index) { return WithBones_ParticleBlaster_particles(effect(index)); }
-EXPORT int particle_stride(void) { return sizeof(WithBones_Particle); }
-EXPORT int particle_position(void) { return offsetof(WithBones_Particle, position); }
-EXPORT int particle_colour(void) { return offsetof(WithBones_Particle, colour); }
-EXPORT int particle_size(void) { return offsetof(WithBones_Particle, size); }
+EXPORT int image_count(void) { return IMAGE_COUNT; }
+EXPORT int image_version(int image) { return imageVersion(image); }
+EXPORT const unsigned char* image_pixels(int image) { return imagePixels(image).pixels; }
+EXPORT int image_width(int image) { return imagePixels(image).width; }
+EXPORT int image_height(int image) { return imagePixels(image).height; }

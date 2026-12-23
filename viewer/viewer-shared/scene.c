@@ -1,4 +1,5 @@
 #include "scene.h"
+#include "text.h"
 #include "WithBones_Collision.h"
 #include <stdio.h>
 
@@ -7,10 +8,7 @@ static const struct { const char* name; float scale; } clips[CLIP_COUNT] = {
 };
 enum { CLOCK = CLIP_COUNT - 1 };
 
-static const float textHeight = 250;
 static const float cream[4] = {1, 0.9f, 0.72f, 1};
-static unsigned char fontMemory[3 << 20];
-static WithBones_Font* font;
 static WithBones_Sprite_Mesh* text;
 
 static WithBones_Sprite* dino;
@@ -35,14 +33,13 @@ static WithBones_ParticleBlaster* newEffect(int capacity, float life, float size
     return effect;
 }
 
-bool loadScene(const char* json, const void* ttf) {
+bool loadScene(const char* json) {
     freeScene();
-    font = WithBones_Font_bake(fontMemory, sizeof(fontMemory), ttf, textHeight, "0123456789:.");
     text = WithBones_Sprite_Mesh_alloc();
     dino = WithBones_Sprite_alloc();
     debris = newEffect(5000, 3, 3.5f, 0.7f);
     rain = newEffect(1000, 0.6f, 1.6f, 0.35f);
-    if (!font || !text || !debris || !rain || !WithBones_Sprite_load(dino, json)) return false;
+    if (!text || !debris || !rain || !WithBones_Sprite_load(dino, json)) return false;
     WithBones_ParticleBlaster_addRain(rain, WithBones_Point_Make(0, SCENE_HEIGHT),
                                       WithBones_Point_Make(SCENE_WIDTH, SCENE_HEIGHT), 1000);
     selectClip(0);
@@ -50,7 +47,6 @@ bool loadScene(const char* json, const void* ttf) {
 }
 
 void freeScene(void) {
-    font = NULL;
     if (text) text = WithBones_Sprite_Mesh_free(text);
     if (dino) dino = WithBones_Sprite_free(dino);
     debris = WithBones_ParticleBlaster_free(debris);
@@ -75,7 +71,6 @@ float selectClip(int index) {
     return WithBones_Sprite_getAnimationLength(dino, clips[clip].name);
 }
 
-const char* clipName(void) { return clips[clip].name; }
 bool isClock(void) { return clip == CLOCK; }
 
 // Minutes, seconds and hundredths, rebuilt from nothing every frame.
@@ -85,7 +80,7 @@ static WithBones_Sprite_Mesh* clockAt(float time) {
     snprintf(digits, sizeof(digits), "%d:%02d.%02d", hundredths / 6000, hundredths / 100 % 60, hundredths % 100);
 
     // Letters differ in width, so centre each in a slot to keep the text still.
-    const float wide = WithBones_Font_textWidth(font, "0", textHeight), narrow = wide * 0.45f;
+    const float wide = textWidth(TEXT_CLOCK, "0"), narrow = wide * 0.45f;
     float width = 0;
     for (const char* c = digits; *c; ++c) width += *c >= '0' && *c <= '9' ? wide : narrow;
 
@@ -94,8 +89,8 @@ static WithBones_Sprite_Mesh* clockAt(float time) {
     for (const char* c = digits; *c; ++c) {
         const char letter[] = {*c, 0};
         float slot = *c >= '0' && *c <= '9' ? wide : narrow;
-        float margin = (slot - WithBones_Font_textWidth(font, letter, textHeight)) / 2;
-        WithBones_Font_addText(font, text, letter, textHeight, WithBones_Point_Make(pen.x + margin, pen.y), cream, NULL);
+        float margin = (slot - textWidth(TEXT_CLOCK, letter)) / 2;
+        addText(TEXT_CLOCK, text, letter, WithBones_Point_Make(pen.x + margin, pen.y), cream);
         pen.x += slot;
     }
     WithBones_Sprite_Mesh_endCompiling(text);
@@ -116,10 +111,8 @@ WithBones_Point subjectLowerLeft(void) {
     return WithBones_Point_Make(SCENE_WIDTH / 2 - 0.5f * scale, SCENE_GROUND - 0.14f * scale);
 }
 
-WithBones_Image subjectImage(void) { return isClock() ? letterImage() : skin; }
+WithBones_Image subjectImage(void) { return isClock() ? textImage(TEXT_CLOCK) : skin; }
 float shadowRadius(void) { return isClock() ? 0 : clips[clip].scale * 0.36f; }
-WithBones_Image letterImage(void) { return WithBones_Font_getImage(font); }
-const float* letterColour(void) { return cream; }
 
 // Debris left over from the other scene does not hide this one.
 bool isExploding(void) {

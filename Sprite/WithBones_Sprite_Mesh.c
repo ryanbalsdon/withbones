@@ -77,6 +77,10 @@ const float* WithBones_Sprite_Mesh_getTexCoordBuffer(const WithBones_Sprite_Mesh
     return self->texArray;
 }
 
+const float* WithBones_Sprite_Mesh_getColourBuffer(const WithBones_Sprite_Mesh* self) {
+    return self->colourArray;
+}
+
 const float* WithBones_Sprite_Mesh_getVertexBuffer(const WithBones_Sprite_Mesh* self) {
 	return self->vertexArray;
 }

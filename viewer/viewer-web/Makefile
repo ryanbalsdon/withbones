@@ -2,17 +2,17 @@ WB := ../..
 SHARED := ../viewer-shared
 ART := $(SHARED)/assets
 EMCC ?= $(or $(wildcard .emsdk/upstream/emscripten/emcc),emcc)
-SRC := viewer.c $(SHARED)/scene.c $(wildcard $(WB)/Sprite/*.c $(WB)/Font/*.c $(WB)/Particles/*.c $(WB)/Collision/*.c) $(WB)/Tools/WithBones_2DGL.c
+SRC := viewer.c $(wildcard $(SHARED)/*.c) $(wildcard $(WB)/Sprite/*.c $(WB)/Font/*.c $(WB)/Particles/*.c $(WB)/Collision/*.c) $(WB)/Tools/WithBones_2DGL.c
 .PHONY: all serve
 all: red-dino.html
 
-red-dino.html: bundle.py dist/engine.js dist/dino.json dist/dino_red.png dist/TitanOne-Regular.ttf dist/index.html dist/view.js
+red-dino.html: bundle.py dist/engine.js dist/dino.json dist/dino_red.png dist/particle.png dist/TitanOne-Regular.ttf dist/index.html dist/view.js
 	python3 bundle.py
 
 dist/engine.js: Makefile $(SRC) $(wildcard $(WB)/internal/*.h $(WB)/Sprite/*.h $(WB)/include/*.h $(SHARED)/*.h $(WB)/vendor/yyjson/src/* $(WB)/vendor/stb/stb_truetype.h)
 	mkdir -p dist
 	$(EMCC) -O2 -DWITHBONES_MESH_ONLY -D__linux__ -I$(WB)/include $(SRC) \
-	  -sSINGLE_FILE -sMODULARIZE -sEXPORT_NAME=WithBones -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAPU8,ccall -sSTACK_SIZE=262144 -sENVIRONMENT=web \
+	  -sSINGLE_FILE -sMODULARIZE -sEXPORT_NAME=WithBones -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAPU8,ccall -sSTACK_SIZE=262144 -sINITIAL_MEMORY=33554432 -sENVIRONMENT=web \
 	  --no-entry -o dist/engine.js
 
 dist/%: $(ART)/%
