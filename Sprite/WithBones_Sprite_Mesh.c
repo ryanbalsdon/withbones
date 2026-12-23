@@ -20,6 +20,7 @@
 #include "WithBones_Sprite_Mesh.h"
 #include "OpenGLHelperFunctions.h"
 #include "ObjCTypes.h"
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -210,205 +211,120 @@ void WithBones_Sprite_Mesh_renderWireframe(WithBones_Sprite_Mesh* self) {
 }
 #endif
 
-/* DIVINF is a very specific hack to the renderToData linear math!
- *  If the divisor is 0, we would expect the return to be INF (about 1E38 in floats), not
- * 1E30. This is a hack so that we can find a valid mx+b form for a vertical line, within
- * the range of numbers that floats give us. For p1 and p2 (limits of a scanline that the
- * triangle is within) to be found correctly when the triangle has a vertical line, b must
- * be the data's width-resolution times greater than m. m must also be "approching" infinitely
- * greater than the data's height-resolution to give the appearance of a straight vertical line.
- * The expected data resolution is around 100x100 so 1E30 fits both criteria.
- */
-#define DIVINF(a,b)  ((b) == 0.0f ? 1E30f : ((a)/(b)))
-// TODO: Interpolate vertex colours in the software renderer and modulate the texture when present.
-// TODO: Use a consistent edge rule so adjacent triangles never blend a shared edge twice.
-void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data, WithBones_Size size, WithBones_Texture* texture) {
-	//CFAbsoluteTime time = CFAbsoluteTimeGetCurrent();
+// ---- Software rendering ----
+//
+// Draws into a grid of RGBA floats, one column after another from the bottom
+// up. Colours are premultiplied by alpha and blend like the OpenGL path.
 
+typedef struct {
+	float x, y, u, v;
+	const float* colour;
+} Corner;
 
-	for (int i=0; i<size.width; i++)
-		for (int j=0; j<size.height; j++) {
-			int dataIndex = (i*(int)size.height + j)*4;
-			data[dataIndex+0] = 0.0f;
-			data[dataIndex+1] = 0.0f;
-			data[dataIndex+2] = 0.0f;
-			data[dataIndex+3] = 0.0f;
-		}
-
-
-	float scale = size.height;
-	unsigned char* texData = NULL;
-	if (texture != NULL) texData = (unsigned char*)WithBones_Texture_getData(texture);
-
-	for (int elem=0; elem<self->currentArrayIndex; elem+=3) {
-		int vertIndex = 3*elem;
-		int vTexIndex = 2*elem;
-		float x1 = (scale*self->vertexArray[vertIndex]);
-		float y1 = (scale*self->vertexArray[vertIndex+1]);
-		float x2 = (scale*self->vertexArray[vertIndex+3]);
-		float y2 = (scale*self->vertexArray[vertIndex+4]);
-		float x3 = (scale*self->vertexArray[vertIndex+6]);
-		float y3 = (scale*self->vertexArray[vertIndex+7]);
-		float u1 = self->texArray[vTexIndex];
-		float v1 = self->texArray[vTexIndex+1];
-		float u2 = self->texArray[vTexIndex+2];
-		float v2 = self->texArray[vTexIndex+3];
-		float u3 = self->texArray[vTexIndex+4];
-		float v3 = self->texArray[vTexIndex+5];
-
-
-		//    v1
-		// v2
-		//      v3
-		//
-		//
-		// y=mx+b
-		// x=(y-b)/m
-		// b=y-mx
-
-		if (y2>y1) {float t=y1; y1=y2; y2=t; t=x1; x1=x2; x2=t; t=u1; u1=u2; u2=t; t=v1; v1=v2; v2=t;}
-		if (y3>y1) {float t=y1; y1=y3; y3=t; t=x1; x1=x3; x3=t; t=u1; u1=u3; u3=t; t=v1; v1=v3; v3=t;}
-		if (y3>y2) {float t=y2; y2=y3; y3=t; t=x2; x2=x3; x3=t; t=u3; u3=u2; u2=t; t=v3; v3=v2; v2=t;}
-
-
-		float m12 = DIVINF(y1-y2,x1-x2);
-		float m13 = DIVINF(y1-y3,x1-x3);
-		float m23 = DIVINF(y3-y2,x3-x2);
-		float b12 = y1-m12*x1;
-		float b13 = y1-m13*x1;
-		float b23 = y2-m23*x2;
-
-		float mu12 = DIVINF(y1-y2,u1-u2);
-		float mv12 = DIVINF(y1-y2,v1-v2);
-		float mu13 = DIVINF(y1-y3,u1-u3);
-		float mv13 = DIVINF(y1-y3,v1-v3);
-		float mu23 = DIVINF(y3-y2,u3-u2);
-		float mv23 = DIVINF(y3-y2,v3-v2);
-		float bu12 = y1-mu12*u1;
-		float bv12 = y1-mv12*v1;
-		float bu13 = y1-mu13*u1;
-		float bv13 = y1-mv13*v1;
-		float bu23 = y2-mu23*u2;
-		float bv23 = y2-mv23*v2;
-
-		float line;
-		// A flat top starts on the lower pair of edges. A horizontal
-		// triangle has no area and no usable edge slope.
-		if (y1 == y3) continue;
-		for (line=y1; y1>y2 && line>=y2; line--) {
-			int p1 = (int)((line-b12)/m12);
-			int p2 = (int)((line-b13)/m13);
-			float pu1 = (line-bu12)/mu12;
-			float pv1 = (line-bv12)/mv12;
-			float pu2 = (line-bu13)/mu13;
-			float pv2 = (line-bv13)/mv13;
-			int start, end;
-			float u,v,uDelta,vDelta;
-			float span = p1 == p2 ? 1 : abs(p2-p1);
-			if (p2>p1) {start=p1; end=p2; u=pu1; v=pv1; uDelta=(pu2-pu1)/span; vDelta=(pv2-pv1)/span;}
-			else {start=p2; end=p1; u=pu2; v=pv2; uDelta=(pu1-pu2)/span; vDelta=(pv1-pv2)/span;}
-			if (line>=size.height || line<0)
-				continue;
-			if (end >= size.width) end = (int)size.width-1;
-			if (start < 0) { u -= start*uDelta; v -= start*vDelta; start = 0; }
-			for (int point = start; point<=end; point++) {
-				int index = ((int)line+(int)size.height*(int)point)*4;
-				if (texture != NULL) {
-					WithBones_Size texSize = WithBones_Texture_size(texture);
-					int texUindex = u > 0 ? (int)(u*texSize.width) : 0;
-					int texVindex = v > 0 ? (int)(v*texSize.height) : 0;
-					texUindex = texUindex>=texSize.width?texSize.width-1:texUindex;
-					texVindex = texVindex>=texSize.height?texSize.height-1:texVindex;
-					int imageIndex = 4*(texVindex*(int)texSize.width + texUindex);
-
-					float alpha = (float)texData[imageIndex+3]/255.0f;
-					data[index+0] += alpha*(float)texData[imageIndex]/255.0f;
-					data[index+1] += alpha*(float)texData[imageIndex+1]/255.0f;
-					data[index+2] += alpha*(float)texData[imageIndex+2]/255.0f;
-					data[index+3] += alpha;
-				}
-				else {
-					data[index+0] = 1.0f;
-					data[index+1] = 1.0f;
-					data[index+2] = 1.0f;
-					data[index+3] = 1.0f;
-				}
-				u+=uDelta;
-				v+=vDelta;
-			}
-		}
-		for (; line>=y3; line--) {
-			int p1 = (int)((line-b23)/m23);
-			int p2 = (int)((line-b13)/m13);
-			float pu1 = (line-bu23)/mu23;
-			float pv1 = (line-bv23)/mv23;
-			float pu2 = (line-bu13)/mu13;
-			float pv2 = (line-bv13)/mv13;
-			int start, end;
-			float u,v,uDelta,vDelta;
-			float span = p1 == p2 ? 1 : abs(p2-p1);
-			if (p2>p1) {start=p1; end=p2; u=pu1; v=pv1; uDelta=(pu2-pu1)/span; vDelta=(pv2-pv1)/span;}
-			else {start=p2; end=p1; u=pu2; v=pv2; uDelta=(pu1-pu2)/span; vDelta=(pv1-pv2)/span;}
-			if (line>=size.height || line<0)
-				continue;
-			if (end >= size.width) end = (int)size.width-1;
-			if (start < 0) { u -= start*uDelta; v -= start*vDelta; start = 0; }
-			for (int point = start; point<=end; point++) {
-				int index = ((int)line+(int)size.height*(int)point)*4;
-				if (texture != NULL) {
-					WithBones_Size texSize = WithBones_Texture_size(texture);
-					int texUindex = u > 0 ? (int)(u*texSize.width) : 0;
-					int texVindex = v > 0 ? (int)(v*texSize.height) : 0;
-					texUindex = texUindex>=texSize.width?texSize.width-1:texUindex;
-					texVindex = texVindex>=texSize.height?texSize.height-1:texVindex;
-					int imageIndex = 4*(texVindex*(int)texSize.width + texUindex);
-
-					float alpha = (float)texData[imageIndex+3]/255.0f;
-					data[index+0] += alpha*(float)texData[imageIndex]/255.0f;
-					data[index+1] += alpha*(float)texData[imageIndex+1]/255.0f;
-					data[index+2] += alpha*(float)texData[imageIndex+2]/255.0f;
-					data[index+3] += alpha;
-				}
-				else {
-					data[index+0] = 1.0f;
-					data[index+1] = 1.0f;
-					data[index+2] = 1.0f;
-					data[index+3] = 1.0f;
-				}
-				u+=uDelta;
-				v+=vDelta;
-			}
-		}
-    }
+// Positive when (x, y) lies to the left of the line from a to b. Always
+// measured from the lower end, so two triangles sharing an edge agree exactly.
+static float sideOf(const Corner* a, const Corner* b, float x, float y) {
+	if (b->y < a->y || (b->y == a->y && b->x < a->x)) return -sideOf(b, a, x, y);
+	return (b->x - a->x) * (y - a->y) - (b->y - a->y) * (x - a->x);
 }
 
-void WithBones_Sprite_Mesh_addTextureWithRect(WithBones_Sprite_Mesh* self, WithBones_Texture* texture, WithBones_Rect rect) {
-	WithBones_Size texScale = WithBones_Texture_scale(texture);
-    GLfloat coordinates[] = {
-		0.0f,               texScale.height,
-		texScale.width,	texScale.height,
-		0.0f,               0.0f,
-		0.0f,               0.0f,
-		texScale.width,	texScale.height,
-		texScale.width,	0.0f };
+// A point exactly on an edge belongs only to the triangle below or to the
+// right of it, so neighbours never both draw it.
+static bool isInside(const Corner* a, const Corner* b, float side) {
+	bool ownsEdge = b->y < a->y || (b->y == a->y && b->x < a->x);
+	return side > 0 || (side == 0 && ownsEdge);
+}
 
-	GLfloat vertices[] = {
-		rect.origin.x,							rect.origin.y,							0.0,
-		rect.origin.x + rect.size.width,	rect.origin.y,							0.0,
-		rect.origin.x,							rect.origin.y + rect.size.height,	0.0,
-		rect.origin.x,							rect.origin.y + rect.size.height,	0.0,
-		rect.origin.x + rect.size.width,	rect.origin.y,							0.0,
-		rect.origin.x + rect.size.width,	rect.origin.y + rect.size.height,	0.0 };
+static int clampedIndex(float position, int count) {
+	return (int)fminf(fmaxf(position * count, 0), count - 1);
+}
 
-	GLfloat currentColour[4];
-	glGetFloatv(GL_CURRENT_COLOR, currentColour);
-	GLfloat colours[] = {
-		currentColour[0], currentColour[1], currentColour[2], currentColour[3],
-		currentColour[0], currentColour[1], currentColour[2], currentColour[3],
-		currentColour[0], currentColour[1], currentColour[2], currentColour[3],
-		currentColour[0], currentColour[1], currentColour[2], currentColour[3],
-		currentColour[0], currentColour[1], currentColour[2], currentColour[3],
-		currentColour[0], currentColour[1], currentColour[2], currentColour[3] };
+static void sampleImage(WithBones_Image image, float u, float v, float rgba[4]) {
+	int column = clampedIndex(u, image.width), row = clampedIndex(v, image.height);
+	const unsigned char* pixel = image.pixels + 4 * (row * image.width + column);
+	rgba[3] = pixel[3] / 255.0f;
+	for (int i=0; i<3; i++) rgba[i] = pixel[i] / 255.0f * rgba[3];
+}
 
-    WithBones_Sprite_Mesh_addVertices(self, vertices, coordinates, colours, 6);
+static void drawTriangle(Corner a, Corner b, Corner c, float* data, int columns, int rows, WithBones_Image image) {
+	float area = sideOf(&a, &b, c.x, c.y);
+	if (area == 0) return;
+	if (area < 0) {
+		Corner swap = b; b = c; c = swap;
+		area = -area;
+	}
+	int left   = (int)fmaxf(floorf(fminf(a.x, fminf(b.x, c.x))), 0);
+	int bottom = (int)fmaxf(floorf(fminf(a.y, fminf(b.y, c.y))), 0);
+	int right  = (int)fminf(ceilf(fmaxf(a.x, fmaxf(b.x, c.x))), columns);
+	int top    = (int)fminf(ceilf(fmaxf(a.y, fmaxf(b.y, c.y))), rows);
+
+	for (int column=left; column<right; column++) {
+		for (int row=bottom; row<top; row++) {
+			float x = column + 0.5f, y = row + 0.5f;
+			float sideAB = sideOf(&a, &b, x, y), sideBC = sideOf(&b, &c, x, y), sideCA = sideOf(&c, &a, x, y);
+			if (!isInside(&a, &b, sideAB) || !isInside(&b, &c, sideBC) || !isInside(&c, &a, sideCA)) continue;
+
+			// How close the point is to each corner.
+			float nearA = sideBC / area, nearB = sideCA / area, nearC = sideAB / area;
+			float source[4] = {1, 1, 1, 1};
+			if (image.pixels)
+				sampleImage(image, nearA*a.u + nearB*b.u + nearC*c.u, nearA*a.v + nearB*b.v + nearC*c.v, source);
+			for (int i=0; i<4; i++)
+				source[i] *= nearA*a.colour[i] + nearB*b.colour[i] + nearC*c.colour[i];
+
+			float* target = data + 4 * (column * rows + row);
+			float showThrough = 1 - source[3];
+			for (int i=0; i<4; i++) target[i] = source[i] + target[i] * showThrough;
+		}
+	}
+}
+
+void WithBones_Sprite_Mesh_renderRectToData(WithBones_Sprite_Mesh* self, WithBones_Rect rect, float* data, WithBones_Size size, WithBones_Image image) {
+	int columns = (int)size.width, rows = (int)size.height;
+	for (int i=0; i<columns*rows*4; i++) data[i] = 0;
+	if (rect.size.width <= 0 || rect.size.height <= 0) return;
+
+	for (int first=0; first+2<self->currentArrayIndex; first+=3) {
+		Corner corners[3];
+		for (int i=0; i<3; i++) {
+			const float* position = self->vertexArray + 3 * (first + i);
+			const float* tex = self->texArray + 2 * (first + i);
+			corners[i] = (Corner){
+				(position[0] - rect.origin.x) * columns / rect.size.width,
+				(position[1] - rect.origin.y) * rows / rect.size.height,
+				tex[0], tex[1], self->colourArray + 4 * (first + i)
+			};
+		}
+		drawTriangle(corners[0], corners[1], corners[2], data, columns, rows, image);
+	}
+}
+
+void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data, WithBones_Size size, WithBones_Texture* texture) {
+	WithBones_Rect visible = WithBones_Rect_Make(0, 0, size.width / size.height, 1);
+	WithBones_Sprite_Mesh_renderRectToData(self, visible, data, size, WithBones_Texture_getImage(texture));
+}
+
+WithBones_Rect WithBones_Sprite_Mesh_bounds(const WithBones_Sprite_Mesh* self) {
+	if (self->currentArrayIndex == 0) return WithBones_Rect_Make(0, 0, 0, 0);
+	float left = INFINITY, right = -INFINITY, bottom = INFINITY, top = -INFINITY;
+	for (int i=0; i<self->currentArrayIndex; i++) {
+		const float* position = self->vertexArray + 3*i;
+		left   = fminf(left,   position[0]);
+		right  = fmaxf(right,  position[0]);
+		bottom = fminf(bottom, position[1]);
+		top    = fmaxf(top,    position[1]);
+	}
+	return WithBones_Rect_Make(left, bottom, right - left, top - bottom);
+}
+
+void WithBones_Sprite_Mesh_addRect(WithBones_Sprite_Mesh* self, WithBones_Rect rect, const float colour[4]) {
+	float left = rect.origin.x, right = left + rect.size.width;
+	float bottom = rect.origin.y, top = bottom + rect.size.height;
+	// Images are stored from the top down, so v is 1 at the bottom.
+	float vertices[] = {left,bottom,0, right,bottom,0, left,top,0,  left,top,0, right,bottom,0, right,top,0};
+	float coordinates[] = {0,1, 1,1, 0,0,  0,0, 1,1, 1,0};
+	float colours[6][4];
+	for (int i=0; i<6; i++)
+		for (int j=0; j<4; j++) colours[i][j] = colour[j];
+	WithBones_Sprite_Mesh_addVertices(self, vertices, coordinates, colours[0], 6);
 }

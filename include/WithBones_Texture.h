@@ -34,6 +34,13 @@
 
 typedef struct WithBones_Texture WithBones_Texture;
 
+// Borrowed RGBA bytes from the top row down, with separate alpha. This needs
+// neither OpenGL nor a texture. NULL pixels mean plain white.
+typedef struct {
+    const unsigned char* pixels;
+    int width, height;
+} WithBones_Image;
+
 WithBones_Texture* WithBones_Texture_alloc(void);
 WithBones_Texture* WithBones_Texture_reset(WithBones_Texture* self);
 WithBones_Texture* WithBones_Texture_free(WithBones_Texture* self);
@@ -48,6 +55,7 @@ void WithBones_Texture_loadData(WithBones_Texture* self, const char* textureFile
 //Returns the data array. If the data array is null, it's first re-loaded.
 unsigned int WithBones_Texture_getID(const WithBones_Texture* self);
 void* WithBones_Texture_getData(WithBones_Texture* self);
+WithBones_Image WithBones_Texture_getImage(WithBones_Texture* self);
 
 WithBones_Size WithBones_Texture_size(WithBones_Texture* self);
 WithBones_Size WithBones_Texture_scale(WithBones_Texture* self);

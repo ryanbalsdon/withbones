@@ -279,8 +279,13 @@ bool WithBones_Sprite_loadTexture(WithBones_Sprite* self, const char* textureNam
     return true;
 }
 
+WithBones_Texture* WithBones_Sprite_getTexture(WithBones_Sprite* self) {
+    return self->texture;
+}
+
 void WithBones_Sprite_renderToData(WithBones_Sprite* self, float* data, WithBones_Size size) {
-    WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_renderToMesh(self), data, size, self->texture);
+    WithBones_Rect visible = WithBones_Rect_Make(0, 0, self->scale * size.width / size.height, self->scale);
+    WithBones_Sprite_Mesh_renderRectToData(WithBones_Sprite_renderToMesh(self), visible, data, size, WithBones_Texture_getImage(self->texture));
 }
 
 void WithBones_Sprite_renderAtPoint(WithBones_Sprite* self, WithBones_Point lowerLeft) {

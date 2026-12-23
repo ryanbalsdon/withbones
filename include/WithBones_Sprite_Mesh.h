@@ -45,16 +45,26 @@ const float* WithBones_Sprite_Mesh_getTexCoordBuffer(const WithBones_Sprite_Mesh
 void WithBones_Sprite_Mesh_beginCompiling(WithBones_Sprite_Mesh* self);
 void WithBones_Sprite_Mesh_endCompiling(WithBones_Sprite_Mesh* self);
 
+// Colours have separate alpha here. The mesh stores them premultiplied.
 void WithBones_Sprite_Mesh_addVertices(WithBones_Sprite_Mesh* self, float* vertices, float* tex, float* colours, int count);
+// Adds two triangles that show the whole texture.
+void WithBones_Sprite_Mesh_addRect(WithBones_Sprite_Mesh* self, WithBones_Rect rect, const float colour[4]);
+
+// The smallest rectangle around every vertex.
+WithBones_Rect WithBones_Sprite_Mesh_bounds(const WithBones_Sprite_Mesh* self);
 
 void WithBones_Sprite_Mesh_renderWireframe(WithBones_Sprite_Mesh* self);
 void WithBones_Sprite_Mesh_renderWithTexID(WithBones_Sprite_Mesh* self, int textureID);
+
+// Draws into width * height RGBA floats without OpenGL. Colours are
+// premultiplied by alpha. The pixel at (x, y) starts at data[4 * (x * height + y)],
+// with y pointing up. renderToData shows one unit from bottom to top.
 void WithBones_Sprite_Mesh_renderToData(WithBones_Sprite_Mesh* self, float* data, WithBones_Size size, WithBones_Texture* texture);
+void WithBones_Sprite_Mesh_renderRectToData(WithBones_Sprite_Mesh* self, WithBones_Rect rect, float* data, WithBones_Size size, WithBones_Image image);
 
 void WithBones_Sprite_Mesh_changeCapacityTo(WithBones_Sprite_Mesh* self, int newCapacity);
 void WithBones_Sprite_Mesh_increaseCapacityTo(WithBones_Sprite_Mesh* self, int newCapacity);
 
-void WithBones_Sprite_Mesh_renderMeshWithRect(WithBones_Sprite_Mesh* self, WithBones_Texture* texture, WithBones_Rect rect);
 
 
 #endif /* WITHBONES_SpriteMesh_h */

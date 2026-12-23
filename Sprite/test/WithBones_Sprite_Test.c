@@ -56,6 +56,15 @@ static void test_quad_renders_opaque_pixel(void)
     TEST_ASSERT_EQUAL_FLOAT(1, pixels[3]);
 }
 
+static void test_software_rendering_ignores_scale(void)
+{
+    add_quad("body", NULL);
+    WithBones_Sprite_setScale(sprite, 0.01f);
+    float pixels[4 * 4 * 4];
+    WithBones_Sprite_renderToData(sprite, pixels, WithBones_Size_Make(4, 4));
+    TEST_ASSERT_EACH_EQUAL_FLOAT(1, pixels, 4 * 4 * 4);
+}
+
 static void test_layers_require_existing_parent_and_unique_name(void)
 {
     add_quad("body", NULL);
@@ -157,7 +166,7 @@ static void test_reset_removes_layers_and_geometry(void)
 
 static void load_dino(void)
 {
-    FILE *input = fopen("web-viewer/assets/dino.json", "rb");
+    FILE *input = fopen("viewer/viewer-shared/assets/dino.json", "rb");
     TEST_ASSERT_NOT_NULL(input);
     size_t bytes = fread(text, 1, sizeof(text) - 1, input);
     text[bytes] = 0;
@@ -262,6 +271,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_quad_renders_opaque_pixel);
+    RUN_TEST(test_software_rendering_ignores_scale);
     RUN_TEST(test_layers_require_existing_parent_and_unique_name);
     RUN_TEST(test_animation_requires_existing_layer_and_unique_track);
     RUN_TEST(test_duration_includes_and_updates_descendant_tracks);

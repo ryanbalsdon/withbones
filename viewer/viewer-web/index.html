@@ -15,7 +15,7 @@ strong{font-size:22px;letter-spacing:-1px}
 strong b{color:#ff7561}
 small,output{color:#aab7b7;font:12px monospace}
 canvas{display:block;width:100%;border-radius:14px;background:radial-gradient(ellipse at center,#303b3f,#1c2428);border:1px solid #374043}
-nav{margin:16px 0}
+nav{margin:16px 0;flex-wrap:wrap}
 button{background:#273033;color:inherit;font:600 14px system-ui;border:1px solid #374043;border-radius:9px;padding:10px 16px;cursor:pointer}
 button:hover{background:#404c50}
 button[aria-pressed=true]{background:#ff826d;border-color:transparent;color:#251711}
@@ -26,7 +26,7 @@ input{accent-color:#ff826d;flex:1;min-width:0}
 <main>
 <header><strong>With<b>Bones</b></strong><small id="device">Loading…</small></header>
 <canvas width="1200" height="810" aria-label="Red dinosaur animation"></canvas>
-<nav><button data-id="1" aria-pressed="true">Walk</button><button data-id="2">Jump</button><button data-id="3">Run</button><button id="play">Pause</button></nav>
+<nav><button data-id="1" aria-pressed="true">Walk</button><button data-id="2">Jump</button><button data-id="3">Run</button><button id="explode">Explode</button><button id="rain" aria-pressed="false">Rain</button><button id="play">Pause</button></nav>
 <footer><input aria-label="Animation time" type="range" min="0" max="2" step="0.001" value="0"><output></output></footer>
 </main>
 <script src="engine.js"></script>

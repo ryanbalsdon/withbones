@@ -2,13 +2,14 @@
 
 Open `red-dino.html` locally or copy it to another computer. It contains the
 red texture, JSON rig, WithBones WebAssembly and viewer code. Walk, jump
-and run loop. Dragging the timeline pauses playback.
+and run loop. Dragging the timeline pauses playback. Explode (or X) blows the
+dinosaur into particles and Rain (or R) bounces drops off it.
 
 ## Build and serve
 
 From the WithBones repository root, initialize the submodules and build with GNU Make,
 Python 3 and Emscripten (tested with 7.0.5). The Makefile uses the local
-`web-viewer/.emsdk` if available, otherwise it looks for `emcc` on PATH.
+`viewer/viewer-web/.emsdk` if available, otherwise it looks for `emcc` on PATH.
 
 ```sh
 git submodule update --init
@@ -18,14 +19,14 @@ make serve
 Open the address it prints. With Tailscale running, that works from any device
 in the tailnet. Otherwise the viewer is only available on this machine. Use
 `make serve PORT=8766` for another port, or `make serve BIND=127.0.0.1` to stay
-local. To build without serving, run `make -C web-viewer`. That also produces
-`web-viewer/red-dino.html` for offline viewing. Both outputs are ignored by Git.
+local. To build without serving, run `make -C viewer/viewer-web`. That also produces
+`viewer/viewer-web/red-dino.html` for offline viewing. Both outputs are ignored by Git.
 
 ## Dinosaur fixture
 
-`assets/dino.json` is a WithBones layer in JSON. Pass the text to
+`../viewer-shared/assets/dino.json` is a WithBones layer in JSON. Pass the text to
 `WithBones_Sprite_load`. The original positional version 3 file is
-kept in `fixtures/dino-v3.sand` for comparison. Only the JSON file and
+kept in `../viewer-shared/fixtures/dino-v3.sand` for comparison. Only the JSON file and
 red texture are used by the viewer. Both source assets came from Super
 Cavemen (`IslandOfBones/Art/sprites`).
 
@@ -39,7 +40,11 @@ in layer names and copied decimal values without rounding them through %g.
 ## Scope
 
 WithBones evaluates the pose and emits triangles. Canvas 2D maps the red
-texture directly onto each triangle.
+texture directly onto each triangle, and draws particles as circles.
+
+The layout, clips and effects are in `viewer-shared/scene.c`, shared with the native
+viewer. The browser decodes the texture, so `view.js` copies its pixels into
+WebAssembly for the effects to sample.
 
 The atlas root has `"hidden": 1` so it supplies transforms without drawing
 the whole texture. The sprite API orders the visible layers and generates

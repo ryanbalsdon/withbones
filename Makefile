@@ -7,9 +7,9 @@ else
 LDLIBS += -lGL -lm
 endif
 
-sources := $(wildcard Sprite/*.c Tools/*.c Texture/*.c Texture/SOIL/*.c)
+sources := $(wildcard Sprite/*.c Particles/*.c Collision/*.c Tools/*.c Texture/*.c Texture/SOIL/*.c)
 objects := $(sources:%.c=build/%.o)
-tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Tools/test/*.c))
+tests := $(patsubst %.c,build/%,$(wildcard Sprite/test/*.c Particles/test/*.c Collision/test/*.c Tools/test/*.c))
 
 unity := build/vendor/unity/src/unity.o
 selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir $(t))),$(t))),$(tests))
@@ -18,7 +18,7 @@ selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir
 BIND ?= $(or $(shell tailscale ip -4 2>/dev/null | head -n 1),127.0.0.1)
 PORT ?= 8765
 
-.PHONY: all test serve gl-viewer clean
+.PHONY: all test serve viewer-gl clean
 all: build/libwithbones.a
 
 build/libwithbones.a: $(objects)
@@ -38,16 +38,16 @@ test: $(selected)
 	@status=0; for t in $^; do ./$$t || status=1; done; exit $$status
 
 serve:
-	$(MAKE) -C web-viewer serve BIND=$(BIND) PORT=$(PORT)
+	$(MAKE) -C viewer/viewer-web serve BIND=$(BIND) PORT=$(PORT)
 
-gl-viewer: build/gl-viewer/viewer
-	./$< web-viewer/assets
+viewer-gl: build/viewer/viewer-gl/viewer
+	./$< viewer/viewer-shared/assets
 
-build/gl-viewer/viewer.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
-build/gl-viewer/viewer: build/gl-viewer/viewer.o build/libwithbones.a
+build/viewer/viewer-gl/viewer.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
+build/viewer/viewer-gl/viewer: build/viewer/viewer-gl/viewer.o build/viewer/viewer-shared/scene.o build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
 clean:
 	rm -rf build
 
--include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/gl-viewer/viewer.d
+-include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/viewer-gl/viewer.d build/viewer/viewer-shared/scene.d

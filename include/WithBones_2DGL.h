@@ -46,7 +46,7 @@ WithBones_2DGL_Vertex WithBones_2DGL_Vertex_XYMake(float x, float y);
 WithBones_2DGL_Vertex WithBones_2DGL_Vertex_ZMake(float z);
 WithBones_2DGL_Matrix WithBones_2DGL_Matrix_Identity(void);
 
-WithBones_2DGL_Vertex* WithBones_2DGL_Matrix_transformVertex(WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Vertex* vertex);
+WithBones_2DGL_Vertex* WithBones_2DGL_Matrix_transformVertex(const WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Vertex* vertex);
 WithBones_2DGL_Matrix* WithBones_2DGL_Matrix_initWithGLBuffer(WithBones_2DGL_Matrix* matrix);
 WithBones_2DGL_Matrix* WithBones_2DGL_Matrix_blendMatrix(WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Matrix* matrixToBlend, float ratio, WithBones_2DGL_Matrix* output);
 WithBones_2DGL_Matrix* WithBones_2DGL_Matrix_transform(WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Vertex translation, WithBones_2DGL_Vertex center, WithBones_2DGL_Vertex scale, WithBones_2DGL_Vertex rotation);

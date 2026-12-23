@@ -64,10 +64,13 @@ void WithBones_Sprite_setScale(WithBones_Sprite* self, float scale);
 WithBones_Sprite_Mesh* WithBones_Sprite_renderToMesh(WithBones_Sprite* self);
 
 #ifndef WITHBONES_MESH_ONLY
+// Fills the grid with the sprite's unit square, whatever its scale.
+// See WithBones_Sprite_Mesh_renderToData for the layout.
 void WithBones_Sprite_renderToData(WithBones_Sprite* self, float* data, WithBones_Size size);
 
 // Texture upload and on-screen rendering require a current OpenGL context.
 bool WithBones_Sprite_loadTexture(WithBones_Sprite* self, const char* textureName);
+WithBones_Texture* WithBones_Sprite_getTexture(WithBones_Sprite* self);
 void WithBones_Sprite_render(WithBones_Sprite* self);
 void WithBones_Sprite_renderAtPoint(WithBones_Sprite* self, WithBones_Point lowerLeft);
 void WithBones_Sprite_renderWithCenter(WithBones_Sprite* self, WithBones_Point center);

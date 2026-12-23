@@ -96,6 +96,12 @@ void* WithBones_Texture_getData(WithBones_Texture* self) {
 	return self->data;
 }
 
+WithBones_Image WithBones_Texture_getImage(WithBones_Texture* self) {
+    if (self == NULL) return (WithBones_Image){0};
+    const unsigned char* pixels = WithBones_Texture_getData(self);
+    return (WithBones_Image){pixels, self->imageWidth, self->imageHeight};
+}
+
 void WithBones_Texture_loadData(WithBones_Texture* self, const char* textureFileName, int keepData) {
     WithBones_Texture_reset(self);
 

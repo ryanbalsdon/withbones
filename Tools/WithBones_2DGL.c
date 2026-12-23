@@ -45,7 +45,7 @@ WithBones_2DGL_Vertex WithBones_2DGL_Vertex_ZMake(float z) {
 	return vertex;
 }
 
-WithBones_2DGL_Vertex* WithBones_2DGL_Matrix_transformVertex(WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Vertex* vertex) {
+WithBones_2DGL_Vertex* WithBones_2DGL_Matrix_transformVertex(const WithBones_2DGL_Matrix* matrix, WithBones_2DGL_Vertex* vertex) {
     WithBones_2DGL_Vertex input;
     memcpy(&input, vertex, sizeof(WithBones_2DGL_Vertex));
 

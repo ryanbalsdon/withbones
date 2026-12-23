@@ -1,39 +1,27 @@
 // The red dinosaur in a native window, drawn by WithBones itself with OpenGL.
 //
-// Reading order: drawFrame shows how a game would use the library, main sets
-// up the window and the sprite, and the callbacks at the top handle input.
+// Reading order: the callbacks at the top handle input, drawFrame draws the
+// scene and main sets up the window. The scene itself is in viewer-shared/scene.c,
+// shared with the web viewer.
 
 #include <GLFW/glfw3.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "WithBones_Sprite.h"
+#include "../viewer-shared/scene.h"
 
-// The scene is laid out in these units, whatever the size of the window.
-// They match the web viewer's canvas, except that y points up.
-enum { WIDTH = 1200, HEIGHT = 810 };
-static const float GROUND = HEIGHT * 0.16f;
+enum { WIDTH = SCENE_WIDTH, HEIGHT = SCENE_HEIGHT };
 static const float TIMELINE_LEFT = 60, TIMELINE_RIGHT = WIDTH - 60, TIMELINE_Y = 40;
 
-static const struct { const char* name; float scale; } clips[] = {
-    {"walk", 560}, {"jump", 380}, {"run", 560},
-};
-
-static WithBones_Sprite* dino;
-static int clip;
+static WithBones_Texture* dot;
 static float clipTime, duration;
 static bool playing = true, dragging;
 
-static void selectClip(int index) {
-    clip = index;
+static void startClip(int index) {
+    duration = selectClip(index);
     clipTime = 0;
     playing = true;
-    // The base layout puts the bones in place and the clip moves them from there.
-    WithBones_Sprite_resetAnimationSelection(dino, "Base Layout");
-    WithBones_Sprite_addAnimationSelection(dino, clips[clip].name, 0);
-    WithBones_Sprite_setScale(dino, clips[clip].scale);
-    duration = WithBones_Sprite_getAnimationLength(dino, clips[clip].name);
 }
 
 // ---- Input ----
@@ -62,9 +50,11 @@ static void onKey(GLFWwindow* window, int key, int scancode, int action, int mod
     if (action == GLFW_RELEASE) return;
     const float step = 1 / 60.0f;
     switch (key) {
-        case GLFW_KEY_1: selectClip(0); break;
-        case GLFW_KEY_2: selectClip(1); break;
-        case GLFW_KEY_3: selectClip(2); break;
+        case GLFW_KEY_1: startClip(0); break;
+        case GLFW_KEY_2: startClip(1); break;
+        case GLFW_KEY_3: startClip(2); break;
+        case GLFW_KEY_X: explode(clipTime); break;
+        case GLFW_KEY_R: toggleRain(); break;
         case GLFW_KEY_SPACE: playing = !playing; break;
         case GLFW_KEY_LEFT:  playing = false; clipTime = fmaxf(clipTime - step, 0); break;
         case GLFW_KEY_RIGHT: playing = false; clipTime = fminf(clipTime + step, duration); break;
@@ -114,7 +104,7 @@ static void drawBackground(void) {
     const Colour shadow = {0, 0, 0, 0.267f};
     // Just large enough for the ellipse to reach the corners of the scene.
     drawEllipse(WIDTH / 2, HEIGHT / 2, WIDTH * 0.71f, HEIGHT * 0.71f, middle, corner);
-    drawEllipse(WIDTH / 2, GROUND, clips[clip].scale * 0.36f, 18, shadow, shadow);
+    drawEllipse(WIDTH / 2, SCENE_GROUND, clipScale() * 0.36f, 18, shadow, shadow);
 }
 
 static void drawTimeline(void) {
@@ -125,17 +115,14 @@ static void drawTimeline(void) {
     drawEllipse(now, TIMELINE_Y, 10, 10, red, red);
 }
 
-static void drawDino(void) {
-    // The sprite is one unit square with its feet at (0.5, 0.14).
-    float scale = clips[clip].scale;
-    WithBones_Point lowerLeft = {WIDTH / 2 - 0.5f * scale, GROUND - 0.14f * scale};
-
+static void drawSprites(void) {
     // The library supplies the arrays and texture, but leaves these to us.
     glEnable(GL_TEXTURE_2D);
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-    WithBones_Sprite_setTime(dino, clipTime);
-    WithBones_Sprite_renderAtPoint(dino, lowerLeft);
+    if (!isExploding()) WithBones_Sprite_renderAtPoint(dinoAt(clipTime), dinoLowerLeft());
+    WithBones_ParticleBlaster_render(sceneDebris(), dot);
+    WithBones_ParticleBlaster_render(sceneRain(), dot);
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisableClientState(GL_VERTEX_ARRAY);
     glDisable(GL_TEXTURE_2D);
@@ -159,7 +146,7 @@ static void drawFrame(int width, int height) {
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
     drawBackground();
-    drawDino();
+    drawSprites();
     drawTimeline();
 }
 
@@ -180,29 +167,33 @@ static char* readFile(const char* path) {
     return text;
 }
 
-// Needs a current OpenGL context for the texture.
-static bool loadDino(const char* assets) {
+// Needs a current OpenGL context for the textures.
+static bool loadAssets(const char* assets) {
     char path[1024];
     snprintf(path, sizeof(path), "%s/dino.json", assets);
-    char* text = readFile(path);
-    dino = WithBones_Sprite_alloc();
-    bool loaded = WithBones_Sprite_load(dino, text) != NULL;
-    free(text);
-
+    char* json = readFile(path);
     snprintf(path, sizeof(path), "%s/dino_red.png", assets);
-    return loaded && WithBones_Sprite_loadTexture(dino, path);
+    bool loaded = json && loadScene(json) && WithBones_Sprite_loadTexture(dinoAt(0), path);
+    free(json);
+    if (!loaded) return false;
+    setSkin(WithBones_Texture_getImage(WithBones_Sprite_getTexture(dinoAt(0))));
+
+    snprintf(path, sizeof(path), "%s/particle.png", assets);
+    dot = WithBones_Texture_alloc();
+    WithBones_Texture_load(dot, path);
+    return WithBones_Texture_getID(dot) != 0;
 }
 
 static void showStatus(GLFWwindow* window) {
     char title[128];
     snprintf(title, sizeof(title), "WithBones: %s %.2f / %.2f s%s",
-             clips[clip].name, clipTime, duration, playing ? "" : " (paused)");
+             clipName(), clipTime, duration, playing ? "" : " (paused)");
     glfwSetWindowTitle(window, title);
 }
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        fprintf(stderr, "Usage: %s <folder with dino.json and dino_red.png>\n", argv[0]);
+        fprintf(stderr, "Usage: %s <folder with dino.json, dino_red.png and particle.png>\n", argv[0]);
         return 1;
     }
     if (!glfwInit()) {
@@ -219,13 +210,14 @@ int main(int argc, char** argv) {
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
 
-    bool loaded = loadDino(argv[1]);
+    bool loaded = loadAssets(argv[1]);
     if (loaded) {
         glfwSetKeyCallback(window, onKey);
         glfwSetMouseButtonCallback(window, onMouseButton);
         printf("1 walk, 2 jump, 3 run, Space play or pause, Left and Right step, Esc quit.\n"
+               "X explode, R start or stop the rain.\n"
                "Drag the timeline to scrub.\n");
-        selectClip(0);
+        startClip(0);
     } else {
         fprintf(stderr, "Cannot load the dinosaur from %s\n", argv[1]);
     }
@@ -235,8 +227,11 @@ int main(int argc, char** argv) {
         glfwPollEvents();
         double now = glfwGetTime();
         if (dragging) dragTimeline(window);
-        if (playing) clipTime = fmodf(clipTime + (float)(now - last), duration);
+        // Skip ahead no further than this if the window was dragged or hidden.
+        float delta = fminf((float)(now - last), 0.1f);
         last = now;
+        if (playing) clipTime = fmodf(clipTime + delta, duration);
+        advanceEffects(clipTime, delta);
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
@@ -245,7 +240,8 @@ int main(int argc, char** argv) {
         glfwSwapBuffers(window);
     }
 
-    WithBones_Sprite_free(dino);
+    if (dot) WithBones_Texture_free(dot);
+    freeScene();
     glfwTerminate();
     return loaded ? 0 : 1;
 }
