@@ -22,7 +22,8 @@
 #include <withbones/types.h>
 #include <stdlib.h>
 
-wb_keyframe_t* wb_keyframe_alloc(void) {
+wb_keyframe_t* wb_keyframe_alloc(void)
+{
   wb_keyframe_t* keyframe = (wb_keyframe_t*)calloc(1, sizeof(wb_keyframe_t));
 
   if (keyframe) keyframe->active = YES;
@@ -30,7 +31,8 @@ wb_keyframe_t* wb_keyframe_alloc(void) {
   return keyframe;
 }
 
-wb_keyframe_t* wb_keyframe_reset(wb_keyframe_t* self) {
+wb_keyframe_t* wb_keyframe_reset(wb_keyframe_t* self)
+{
   self->active = YES;
   self->ease_in = NO;
   self->ease_out = NO;
@@ -45,12 +47,14 @@ wb_keyframe_t* wb_keyframe_reset(wb_keyframe_t* self) {
   return self;
 }
 
-wb_keyframe_t* wb_keyframe_free(wb_keyframe_t* self) {
+wb_keyframe_t* wb_keyframe_free(wb_keyframe_t* self)
+{
   free(self);
   return NULL;
 }
 
-bool wb_keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object) {
+bool wb_keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object)
+{
   return yyjson_mut_obj_add_float(doc, object, "x", self->x) &&
          yyjson_mut_obj_add_float(doc, object, "y", self->y) &&
          yyjson_mut_obj_add_float(doc, object, "z", self->z) &&
@@ -61,7 +65,8 @@ bool wb_keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyjson_
          yyjson_mut_obj_add_int(doc, object, "type", self->type);
 }
 
-wb_keyframe_t* wb_keyframe_from_json(wb_keyframe_t* self, yyjson_val* object) {
+wb_keyframe_t* wb_keyframe_from_json(wb_keyframe_t* self, yyjson_val* object)
+{
   self->x = wb_get_float(object, "x");
   self->y = wb_get_float(object, "y");
   self->z = wb_get_float(object, "z");

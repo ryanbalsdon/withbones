@@ -5,7 +5,8 @@
 static wb_blaster_t *drops, *wall;
 static wb_sprite_t *left, *right;
 
-void setUp(void) {
+void setUp(void)
+{
   drops = wb_blaster_alloc(8);
   wall = wb_blaster_alloc(8);
   left = wb_sprite_alloc();
@@ -16,14 +17,16 @@ void setUp(void) {
   TEST_ASSERT_NOT_NULL(right);
 }
 
-void tearDown(void) {
+void tearDown(void)
+{
   drops = wb_blaster_free(drops);
   wall = wb_blaster_free(wall);
   left = wb_sprite_free(left);
   right = wb_sprite_free(right);
 }
 
-static wb_particle_t* add(wb_blaster_t* blaster, float x, float y, float dx, float dy) {
+static wb_particle_t* add(wb_blaster_t* blaster, float x, float y, float dx, float dy)
+{
   int index = wb_blaster_particle_count(blaster);
   wb_blaster_remove_cannons(blaster);
   wb_blaster_add_cannon(blaster,
@@ -32,14 +35,16 @@ static wb_particle_t* add(wb_blaster_t* blaster, float x, float y, float dx, flo
   return &wb_blaster_particles(blaster)[index];
 }
 
-static wb_matrix_t place(float x, float y, float scale, float degrees) {
+static wb_matrix_t place(float x, float y, float scale, float degrees)
+{
   wb_matrix_t matrix = wb_matrix_identity();
   wb_matrix_transform(&matrix, wb_vertex_xy(x, y), wb_vertex_xy(0, 0), wb_vertex_xy(scale, scale),
                       wb_vertex_z(degrees));
   return matrix;
 }
 
-static void add_triangle(wb_sprite_t* sprite, float x0, float y0, float x1, float y1, float x2, float y2) {
+static void add_triangle(wb_sprite_t* sprite, float x0, float y0, float x1, float y1, float x2, float y2)
+{
   wb_layer_t* layer = wb_sprite_add_layer(sprite, "body", NULL);
   TEST_ASSERT_NOT_NULL(layer);
   const float corners[4][2] = {{x0, y0}, {x1, y1}, {x2, y2}, {x2, y2}};
@@ -47,12 +52,14 @@ static void add_triangle(wb_sprite_t* sprite, float x0, float y0, float x1, floa
     wb_layer_set_vertex(layer, i, corners[i][0], corners[i][1], WB_FOLLOW_MODE_INDEPENDENT);
 }
 
-static void assert_point(float x, float y, wb_point_t actual) {
+static void assert_point(float x, float y, wb_point_t actual)
+{
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, x, actual.x);
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, y, actual.y);
 }
 
-static void test_particles_touch_as_circles(void) {
+static void test_particles_touch_as_circles(void)
+{
   add(drops, 0, 0, 0, 0);
   // The corners of the squares overlap here but the circles do not.
   add(wall, 1.5f, 1.5f, 0, 0);
@@ -61,7 +68,8 @@ static void test_particles_touch_as_circles(void) {
   TEST_ASSERT_TRUE(wb_collision_between_particles(NULL, drops, NULL, wall, NULL));
 }
 
-static void test_collision_reports_where_and_which(void) {
+static void test_collision_reports_where_and_which(void)
+{
   wb_collision_t collision = {.point = {-1, -1}};
   add(drops, 50, 0, 0, 0);
   add(wall, 0, 0, 0, 0);
@@ -74,14 +82,16 @@ static void test_collision_reports_where_and_which(void) {
   assert_point(0, 0, collision.b.position);
 }
 
-static void test_empty_blasters_never_collide(void) {
+static void test_empty_blasters_never_collide(void)
+{
   TEST_ASSERT_FALSE(wb_collision_between_particles(NULL, drops, NULL, wall, NULL));
   add(drops, 0, 0, 0, 0);
   TEST_ASSERT_FALSE(wb_collision_between_particles(NULL, drops, NULL, wall, NULL));
   TEST_ASSERT_FALSE(wb_collision_between_particles(NULL, wall, NULL, drops, NULL));
 }
 
-static void test_placement_moves_turns_and_scales(void) {
+static void test_placement_moves_turns_and_scales(void)
+{
   add(drops, 4, 0, 0, 0);
   add(wall, 0, 0, 0, 0);
   wb_matrix_t quarter_turn = place(0, -4, 1, 90), triple = place(0, 0, 3, 90);
@@ -91,7 +101,8 @@ static void test_placement_moves_turns_and_scales(void) {
   TEST_ASSERT_TRUE(wb_collision_between_particles(NULL, drops, NULL, wall, &triple));
 }
 
-static void test_bounce_reflects_and_ends_immortality(void) {
+static void test_bounce_reflects_and_ends_immortality(void)
+{
   wb_particle_t* drop = add(drops, 0, 1.5f, 3, -4);
   add(wall, 0, 0, 0, 0);
   wb_bounce_t half = {.bounciness = 0.5f};
@@ -105,7 +116,8 @@ static void test_bounce_reflects_and_ends_immortality(void) {
   TEST_ASSERT_FALSE(drop->immortal);
 }
 
-static void test_bounce_ignores_particles_leaving_or_apart(void) {
+static void test_bounce_ignores_particles_leaving_or_apart(void)
+{
   wb_particle_t* leaving = add(drops, 0, 1.5f, 0, 4);
   wb_particle_t* apart = add(drops, 0, 9, 0, -4);
   add(wall, 0, 0, 0, 0);
@@ -114,21 +126,24 @@ static void test_bounce_ignores_particles_leaving_or_apart(void) {
   assert_point(0, -4, apart->velocity);
 }
 
-static void test_surface_of_many_particles_acts_as_one(void) {
+static void test_surface_of_many_particles_acts_as_one(void)
+{
   wb_particle_t* drop = add(drops, 0, 1, 2, -4);
   for (int x = -2; x <= 2; x++) add(wall, x, 0, 0, 0);
   TEST_ASSERT_EQUAL_INT(1, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, (wb_bounce_t){1}));
   assert_point(2, 4, drop->velocity);
 }
 
-static void test_particles_deep_inside_pass_through(void) {
+static void test_particles_deep_inside_pass_through(void)
+{
   wb_particle_t* drop = add(drops, 0, 0, 0, -4);
   for (int i = 0; i < 4; i++) add(wall, i % 2 - 0.5f, i / 2 - 0.5f, 0, 0);
   TEST_ASSERT_EQUAL_INT(0, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, (wb_bounce_t){1}));
   assert_point(0, -4, drop->velocity);
 }
 
-static void test_small_particles_only_bounce_near_the_surface(void) {
+static void test_small_particles_only_bounce_near_the_surface(void)
+{
   // A solid 40 by 40 block, stamped into cells 2 wide.
   const unsigned char solid[] = {255, 255, 255, 255};
   wb_blaster_t* block = wb_blaster_alloc(400);
@@ -137,12 +152,15 @@ static void test_small_particles_only_bounce_near_the_surface(void) {
   TEST_ASSERT_EQUAL_INT(400, wb_blaster_launch(block));
   wb_particle_t* drop = add(drops, 0, 0, 0, 0);
   drop->size = 1;
-  for (float x = 10; x < 30; x += 0.37f) {
-    for (float y = 8; y < 45; y += 0.25f) {
+  for (float x = 10; x < 30; x += 0.37f)
+  {
+    for (float y = 8; y < 45; y += 0.25f)
+    {
       drop->position = wb_point(x, y);
       drop->velocity = wb_point(0, -4);
       int bounced = wb_collision_bounce_off_particles(drops, NULL, block, NULL, (wb_bounce_t){1});
-      if (y > 38.5f && y < 40) {
+      if (y > 38.5f && y < 40)
+      {
         TEST_ASSERT_EQUAL_INT(1, bounced);
         TEST_ASSERT_FLOAT_WITHIN(0.5f, 4, drop->velocity.y);
       }
@@ -152,7 +170,8 @@ static void test_small_particles_only_bounce_near_the_surface(void) {
   wb_blaster_free(block);
 }
 
-static void test_only_up_splashes_off_a_side(void) {
+static void test_only_up_splashes_off_a_side(void)
+{
   wb_particle_t* drop = add(drops, 1.2f, 1.2f, 1, -4);
   add(wall, 0, 0, 0, 0);
   wb_bounce_t splash = {.bounciness = 0.25f, .only_up = true};
@@ -160,7 +179,8 @@ static void test_only_up_splashes_off_a_side(void) {
   assert_point(1, 1, drop->velocity);
 }
 
-static void test_moving_obstacle_pushes_particles(void) {
+static void test_moving_obstacle_pushes_particles(void)
+{
   wb_particle_t* drop = add(drops, 1.5f, 0, 0, 0);
   add(wall, 0, 0, 0, 0);
   wb_bounce_t shove = {.bounciness = 1, .obstacle_velocity = {5, 0}};
@@ -168,7 +188,8 @@ static void test_moving_obstacle_pushes_particles(void) {
   assert_point(10, 0, drop->velocity);
 }
 
-static void test_bounce_uses_the_drawn_direction(void) {
+static void test_bounce_uses_the_drawn_direction(void)
+{
   // Turned a quarter and doubled, moving along +x is drawn as moving up.
   wb_particle_t* drop = add(drops, 0, 0, 3, 1);
   wb_matrix_t turned = place(0, 0, 2, 90);
@@ -180,7 +201,8 @@ static void test_bounce_uses_the_drawn_direction(void) {
   TEST_ASSERT_EQUAL_INT(0, wb_collision_bounce_off_particles(drops, &flat, wall, NULL, (wb_bounce_t){1}));
 }
 
-static void test_sprites_collide_by_shape_not_bounds(void) {
+static void test_sprites_collide_by_shape_not_bounds(void)
+{
   // Two triangles facing each other across a diagonal gap in the same square.
   add_triangle(left, 0, 0, 0.7f, 0, 0, 0.7f);
   add_triangle(right, 1, 1, 0.3f, 1, 1, 0.3f);
@@ -195,14 +217,17 @@ static void test_sprites_collide_by_shape_not_bounds(void) {
   TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, &away, right, NULL));
 }
 
-static void test_sprite_collides_with_itself_and_empty_sprite_with_nothing(void) {
+static void test_sprite_collides_with_itself_and_empty_sprite_with_nothing(void)
+{
   add_triangle(left, 0, 0, 1, 0, 0, 1);
   TEST_ASSERT_TRUE(wb_collision_between_sprites(NULL, left, NULL, left, NULL));
   TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, NULL, right, NULL));
 }
 
-static void test_particles_bounce_off_the_top_of_a_sprite(void) {
-  for (int i = 0; i < 4; i++) {
+static void test_particles_bounce_off_the_top_of_a_sprite(void)
+{
+  for (int i = 0; i < 4; i++)
+  {
     wb_layer_t* layer = i ? wb_sprite_get_layer(left, "box") : wb_sprite_add_layer(left, "box", NULL);
     wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
   }
@@ -215,7 +240,8 @@ static void test_particles_bounce_off_the_top_of_a_sprite(void) {
   assert_point(0, -6, miss->velocity);
 }
 
-int main(void) {
+int main(void)
+{
   UNITY_BEGIN();
   RUN_TEST(test_particles_touch_as_circles);
   RUN_TEST(test_collision_reports_where_and_which);

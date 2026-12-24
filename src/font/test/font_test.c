@@ -12,7 +12,8 @@ static wb_font_t* font;
 static wb_mesh_t* mesh;
 static const float red[4] = {1, 0, 0, 1};
 
-void setUp(void) {
+void setUp(void)
+{
   font = wb_font_bake(memory, sizeof(memory), ttf, 50, NULL);
   mesh = wb_mesh_alloc();
   TEST_ASSERT_NOT_NULL(font);
@@ -21,29 +22,34 @@ void setUp(void) {
 
 void tearDown(void) { mesh = wb_mesh_free(mesh); }
 
-static float write_text(const char* text, float height, const wb_matrix_t* placement) {
+static float write_text(const char* text, float height, const wb_matrix_t* placement)
+{
   wb_mesh_begin_compiling(mesh);
   float width = wb_font_add_text(font, mesh, text, height, wb_point(0, 0), red, placement);
   wb_mesh_end_compiling(mesh);
   return width;
 }
 
-static int letters_in(const char* text) {
+static int letters_in(const char* text)
+{
   write_text(text, 50, NULL);
   return wb_mesh_vertex_count(mesh) / 6;
 }
 
-static void assert_rect(wb_rect_t expected, wb_rect_t actual) {
+static void assert_rect(wb_rect_t expected, wb_rect_t actual)
+{
   TEST_ASSERT_FLOAT_WITHIN(0.01f, expected.origin.x, actual.origin.x);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, expected.origin.y, actual.origin.y);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, expected.size.width, actual.size.width);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, expected.size.height, actual.size.height);
 }
 
-static void test_image_is_white_letters_on_clear(void) {
+static void test_image_is_white_letters_on_clear(void)
+{
   wb_image_t image = wb_font_get_image(font);
   int solid = 0, clear = 0;
-  for (int i = 0; i < image.width * image.height; i++) {
+  for (int i = 0; i < image.width * image.height; i++)
+  {
     const unsigned char* pixel = image.pixels + 4 * i;
     TEST_ASSERT_TRUE(pixel[0] == 255 && pixel[1] == 255 && pixel[2] == 255);
     solid += pixel[3] == 255;
@@ -53,7 +59,8 @@ static void test_image_is_white_letters_on_clear(void) {
   TEST_ASSERT_TRUE(clear > 1000);
 }
 
-static void test_letters_stand_on_the_baseline(void) {
+static void test_letters_stand_on_the_baseline(void)
+{
   write_text("H", 50, NULL);
   wb_rect_t tall = wb_mesh_bounds(mesh);
   TEST_ASSERT_FLOAT_WITHIN(1.01f, 0, tall.origin.y);
@@ -63,7 +70,8 @@ static void test_letters_stand_on_the_baseline(void) {
 }
 
 // Draws an L, whose stem is on the left and whose foot is at the bottom.
-static void test_letters_are_the_right_way_round(void) {
+static void test_letters_are_the_right_way_round(void)
+{
   enum { SIDE = 32 };
   static float picture[SIDE * SIDE * 4];
   write_text("L", 50, NULL);
@@ -77,7 +85,8 @@ static void test_letters_are_the_right_way_round(void) {
 #undef ALPHA
 }
 
-static void test_width_adds_up_and_scales(void) {
+static void test_width_adds_up_and_scales(void)
+{
   float once = wb_font_text_width(font, "0", 50);
   TEST_ASSERT_TRUE(once > 10);
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 2 * once, wb_font_text_width(font, "0", 100));
@@ -87,12 +96,14 @@ static void test_width_adds_up_and_scales(void) {
   TEST_ASSERT_EQUAL_FLOAT(0, wb_font_text_width(font, "", 50));
 }
 
-static void test_kerning_pulls_pairs_together(void) {
+static void test_kerning_pulls_pairs_together(void)
+{
   float apart = wb_font_text_width(font, "A", 50) + wb_font_text_width(font, "V", 50);
   TEST_ASSERT_TRUE(wb_font_text_width(font, "AV", 50) < apart - 0.5f);
 }
 
-static void test_reads_utf8(void) {
+static void test_reads_utf8(void)
+{
   font = wb_font_bake(memory, sizeof(memory), ttf, 50, "é€aé");
   TEST_ASSERT_NOT_NULL(font);
   TEST_ASSERT_EQUAL_INT(3, letters_in("€éa"));
@@ -107,12 +118,14 @@ static void test_reads_utf8(void) {
                                       "a"));
 }
 
-static void test_spaces_move_the_pen_but_draw_nothing(void) {
+static void test_spaces_move_the_pen_but_draw_nothing(void)
+{
   TEST_ASSERT_EQUAL_INT(0, letters_in("   "));
   TEST_ASSERT_EQUAL_INT(2, letters_in("a b"));
 }
 
-static void test_placement_moves_the_text(void) {
+static void test_placement_moves_the_text(void)
+{
   write_text("Hi", 50, NULL);
   wb_rect_t plain = wb_mesh_bounds(mesh);
   wb_matrix_t placement = wb_matrix_identity();
@@ -124,7 +137,8 @@ static void test_placement_moves_the_text(void) {
               wb_mesh_bounds(mesh));
 }
 
-static void test_text_can_ride_a_bone(void) {
+static void test_text_can_ride_a_bone(void)
+{
   wb_layer_t* arm = wb_layer_alloc();
   wb_layer_t* hand = wb_layer_new_child(arm);
   wb_animation_t* wave = wb_layer_new_animation(arm, "wave");
@@ -142,7 +156,8 @@ static void test_text_can_ride_a_bone(void) {
   wb_layer_free(arm);
 }
 
-static void test_text_explodes_in_its_own_colour(void) {
+static void test_text_explodes_in_its_own_colour(void)
+{
   wb_blaster_t* debris = wb_blaster_alloc(4000);
   write_text("Boom", 50, NULL);
   int pieces = wb_blaster_add_mesh(debris, mesh, wb_font_get_image(font), wb_point(0, 0),
@@ -156,15 +171,18 @@ static void test_text_explodes_in_its_own_colour(void) {
 
 // Moves a drop down each column of a long line. A fine stamp stops it wherever
 // there is ink, and the default one is too coarse to notice most of the strokes.
-static int columns_that_bounce(const char* text, int resolution) {
+static int columns_that_bounce(const char* text, int resolution)
+{
   wb_blaster_t* drop = wb_blaster_alloc(1);
   wb_blaster_add_cannon(drop, (wb_cannon_t){.size = 4});
   wb_blaster_launch(drop);
   wb_particle_t* particle = wb_blaster_particles(drop);
   float width = write_text(text, 50, NULL);
   int bounced = 0;
-  for (float x = 1; x < width; x += 4) {
-    for (float y = 45; y > 0; y -= 4) {
+  for (float x = 1; x < width; x += 4)
+  {
+    for (float y = 45; y > 0; y -= 4)
+    {
       particle->position = wb_point(x, y);
       particle->velocity = wb_point(0, -10);
       if (!wb_collision_bounce_off_mesh(drop, NULL, mesh, wb_font_get_image(font), NULL,
@@ -178,15 +196,18 @@ static int columns_that_bounce(const char* text, int resolution) {
   return bounced * 100 / (int)ceilf((width - 1) / 4);
 }
 
-static void test_drops_bounce_off_text(void) {
+static void test_drops_bounce_off_text(void)
+{
   TEST_ASSERT_TRUE(columns_that_bounce("0:12.34", 80) > 75);
   TEST_ASSERT_TRUE(columns_that_bounce("          ", 80) == 0);
 }
 
-static void test_too_little_memory_fails_at_any_size(void) {
+static void test_too_little_memory_fails_at_any_size(void)
+{
   static unsigned char guarded[1 << 20];
   size_t enough = 0;
-  for (size_t size = 0; size < sizeof(guarded) - 16; size += 997) {
+  for (size_t size = 0; size < sizeof(guarded) - 16; size += 997)
+  {
     memset(guarded, 0xA5, sizeof(guarded));
     wb_font_t* baked = wb_font_bake(guarded + 1, size, ttf, 50, "0123456789:.");
     for (int i = 0; i < 15; i++) TEST_ASSERT_EQUAL_HEX8(0xA5, guarded[1 + size + i]);
@@ -197,12 +218,14 @@ static void test_too_little_memory_fails_at_any_size(void) {
   TEST_ASSERT_TRUE(enough > 0 && enough <= 12 * 3 * 50 * 50 + 256 * 1024);
 }
 
-static void test_suggested_memory_is_enough_when_large(void) {
+static void test_suggested_memory_is_enough_when_large(void)
+{
   static unsigned char large[12 * 3 * 300 * 300 + 256 * 1024];
   TEST_ASSERT_NOT_NULL(wb_font_bake(large, sizeof(large), ttf, 300, "0123456789:."));
 }
 
-static void test_rejects_bad_input(void) {
+static void test_rejects_bad_input(void)
+{
   TEST_ASSERT_NULL(wb_font_bake(memory, sizeof(memory), "wOF2 is not supported", 50, NULL));
   TEST_ASSERT_NULL(wb_font_bake(memory, sizeof(memory), ttf, 0, NULL));
   TEST_ASSERT_NULL(wb_font_bake(memory, sizeof(memory), ttf, NAN, NULL));
@@ -210,9 +233,11 @@ static void test_rejects_bad_input(void) {
   TEST_ASSERT_NULL(wb_font_bake(NULL, 0, ttf, 50, NULL));
 }
 
-int main(void) {
+int main(void)
+{
   FILE* file = fopen("viewer/shared/assets/TitanOne-Regular.ttf", "rb");
-  if (!file || !fread(ttf, 1, sizeof(ttf), file)) {
+  if (!file || !fread(ttf, 1, sizeof(ttf), file))
+  {
     fprintf(stderr, "Cannot read the test font\n");
     return 1;
   }

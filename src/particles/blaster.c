@@ -40,12 +40,14 @@ struct wb_blaster {
   wb_particle_t particles[];
 };
 
-wb_blaster_t* wb_blaster_alloc(int capacity) {
+wb_blaster_t* wb_blaster_alloc(int capacity)
+{
   if (capacity <= 0 || capacity > INT_MAX / 24) return NULL;
   wb_blaster_t* self = calloc(1, sizeof(*self) + capacity * sizeof(wb_particle_t));
   if (!self) return NULL;
   self->mesh = wb_mesh_alloc();
-  if (!self->mesh) {
+  if (!self->mesh)
+  {
     free(self);
     return NULL;
   }
@@ -53,7 +55,8 @@ wb_blaster_t* wb_blaster_alloc(int capacity) {
   return wb_blaster_reset(self);
 }
 
-wb_blaster_t* wb_blaster_reset(wb_blaster_t* self) {
+wb_blaster_t* wb_blaster_reset(wb_blaster_t* self)
+{
   self->settings = (wb_blaster_settings_t){.life = 1,
                                            .size_scale = 1,
                                            .floor_bounciness = 0.5f,
@@ -67,7 +70,8 @@ wb_blaster_t* wb_blaster_reset(wb_blaster_t* self) {
   return self;
 }
 
-wb_blaster_t* wb_blaster_free(wb_blaster_t* self) {
+wb_blaster_t* wb_blaster_free(wb_blaster_t* self)
+{
   if (!self) return NULL;
   wb_mesh_free(self->mesh);
   free(self->cannons.items);
@@ -79,13 +83,15 @@ wb_blaster_settings_t* wb_blaster_settings(wb_blaster_t* self) { return &self->s
 
 // ---- Cannons ----
 
-int wb_blaster_add_cannon(wb_blaster_t* self, wb_cannon_t cannon) {
+int wb_blaster_add_cannon(wb_blaster_t* self, wb_cannon_t cannon)
+{
   if (!cannons_reserve_one(&self->cannons)) return 0;
   self->cannons.items[self->cannons.count++] = cannon;
   return 1;
 }
 
-int wb_blaster_add_rain(wb_blaster_t* self, wb_point_t left, wb_point_t right, float speed) {
+int wb_blaster_add_rain(wb_blaster_t* self, wb_point_t left, wb_point_t right, float speed)
+{
   return wb_blaster_add_cannon(
       self, (wb_cannon_t){.position = {(left.x + right.x) / 2, (left.y + right.y) / 2},
                           .spray_source = {fabsf(right.x - left.x), fabsf(right.y - left.y)},
@@ -107,7 +113,8 @@ typedef struct {
 
 // Cells are as close to square as the rectangle allows. Zero if there is
 // nothing to draw.
-static grid_t grid_for(wb_rect_t rect, int resolution) {
+static grid_t grid_for(wb_rect_t rect, int resolution)
+{
   float longer = fmaxf(rect.size.width, rect.size.height);
   if (!(rect.size.width > 0 && rect.size.height > 0) || !isfinite(longer)) return (grid_t){0};
   if (resolution < 1 || resolution > 1024) return (grid_t){0};
@@ -117,7 +124,8 @@ static grid_t grid_for(wb_rect_t rect, int resolution) {
 
 // Adds the cannon for one cell, aimed away from the centre of the blast.
 static int add_cell(wb_blaster_t* self, wb_rect_t rect, grid_t grid, int column, int row,
-                    const float colour[4], wb_burst_t burst) {
+                    const float colour[4], wb_burst_t burst)
+{
   float across = (column + 0.5f) / grid.columns, up = (row + 0.5f) / grid.rows;
   float x = 2 * (across - burst.centre.x), y = 2 * (up - burst.centre.y);
   float speed = burst.speed * (fabsf(x) + fabsf(y));
@@ -132,12 +140,15 @@ static int add_cell(wb_blaster_t* self, wb_rect_t rect, grid_t grid, int column,
 
 static const float faintest = 0.01f;
 
-int wb_blaster_add_image(wb_blaster_t* self, wb_image_t image, wb_rect_t rect, wb_burst_t burst) {
+int wb_blaster_add_image(wb_blaster_t* self, wb_image_t image, wb_rect_t rect, wb_burst_t burst)
+{
   if (!image.pixels || image.width <= 0 || image.height <= 0) return 0;
   grid_t grid = grid_for(rect, burst.resolution);
   int before = self->cannons.count;
-  for (int column = 0; column < grid.columns; ++column) {
-    for (int row = 0; row < grid.rows; ++row) {
+  for (int column = 0; column < grid.columns; ++column)
+  {
+    for (int row = 0; row < grid.rows; ++row)
+    {
       // Use the pixel under the middle of the cell. Images start at the top.
       int x = (int)((column + 0.5f) / grid.columns * image.width);
       int y = image.height - 1 - (int)((row + 0.5f) / grid.rows * image.height);
@@ -145,7 +156,8 @@ int wb_blaster_add_image(wb_blaster_t* self, wb_image_t image, wb_rect_t rect, w
       float colour[4];
       for (int i = 0; i < 4; ++i) colour[i] = pixel[i] / 255.0f;
       if (colour[3] < faintest) continue;
-      if (!add_cell(self, rect, grid, column, row, colour, burst)) {
+      if (!add_cell(self, rect, grid, column, row, colour, burst))
+      {
         self->cannons.count = before;
         return 0;
       }
@@ -155,7 +167,8 @@ int wb_blaster_add_image(wb_blaster_t* self, wb_image_t image, wb_rect_t rect, w
 }
 
 int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, wb_point_t lower_left,
-                        wb_burst_t burst) {
+                        wb_burst_t burst)
+{
   // Limbs can swing outside a sprite's unit square, so cover the whole mesh.
   wb_rect_t rect = wb_mesh_bounds(mesh);
   grid_t grid = grid_for(rect, burst.resolution);
@@ -168,8 +181,10 @@ int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, w
 
   int before = self->cannons.count;
   bool added = true;
-  for (int column = 0; added && column < grid.columns; ++column) {
-    for (int row = 0; added && row < grid.rows; ++row) {
+  for (int column = 0; added && column < grid.columns; ++column)
+  {
+    for (int row = 0; added && row < grid.rows; ++row)
+    {
       float* pixel = picture + 4 * ((size_t)column * grid.rows + row);
       float alpha = pixel[3];
       if (alpha < faintest) continue;
@@ -184,11 +199,13 @@ int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, w
 }
 
 #ifndef WB_MESH_ONLY
-int wb_blaster_add_texture(wb_blaster_t* self, wb_texture_t* texture, wb_rect_t rect, wb_burst_t burst) {
+int wb_blaster_add_texture(wb_blaster_t* self, wb_texture_t* texture, wb_rect_t rect, wb_burst_t burst)
+{
   return wb_blaster_add_image(self, wb_texture_get_image(texture), rect, burst);
 }
 
-int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_point_t lower_left, wb_burst_t burst) {
+int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_point_t lower_left, wb_burst_t burst)
+{
   wb_image_t image = wb_texture_get_image(wb_sprite_get_texture(sprite));
   return wb_blaster_add_mesh(self, wb_sprite_render_to_mesh(sprite), image, lower_left, burst);
 }
@@ -198,7 +215,8 @@ int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_point_t lo
 
 // Each blaster has its own xorshift generator, so effects repeat exactly after
 // a reset and never disturb the game's random numbers.
-static float random_between(wb_blaster_t* self, float low, float high) {
+static float random_between(wb_blaster_t* self, float low, float high)
+{
   uint32_t x = self->random_state;
   x ^= x << 13;
   x ^= x >> 17;
@@ -207,7 +225,8 @@ static float random_between(wb_blaster_t* self, float low, float high) {
   return low + (high - low) * (float)(x >> 8) / (1 << 24);
 }
 
-static wb_particle_t fire(wb_blaster_t* self, const wb_cannon_t* cannon) {
+static wb_particle_t fire(wb_blaster_t* self, const wb_cannon_t* cannon)
+{
   float angle = random_between(self, -0.5f, 0.5f) * cannon->spray_angle;
   float c = cosf(angle), s = sinf(angle);
   wb_point_t velocity = cannon->velocity;
@@ -230,7 +249,8 @@ static wb_particle_t fire(wb_blaster_t* self, const wb_cannon_t* cannon) {
   return particle;
 }
 
-int wb_blaster_launch(wb_blaster_t* self) {
+int wb_blaster_launch(wb_blaster_t* self)
+{
   int launched = 0;
   while (launched < self->cannons.count && self->count < self->capacity)
     self->particles[self->count++] = fire(self, &self->cannons.items[launched++]);
@@ -240,12 +260,14 @@ int wb_blaster_launch(wb_blaster_t* self) {
 // ---- Movement ----
 
 // From 1 at launch down to 0.
-static float youth(const wb_blaster_t* self, const wb_particle_t* particle) {
+static float youth(const wb_blaster_t* self, const wb_particle_t* particle)
+{
   float left = particle->launch_life > 0 ? particle->life / particle->launch_life : 0;
   return self->settings.ease_out ? sinf(left * (float)M_PI / 2) : left;
 }
 
-static void bounce_off_floor(wb_blaster_t* self, wb_particle_t* particle) {
+static void bounce_off_floor(wb_blaster_t* self, wb_particle_t* particle)
+{
   const wb_blaster_settings_t* settings = &self->settings;
   wb_point_t normal = settings->floor_normal;
   float length = sqrtf(normal.x * normal.x + normal.y * normal.y);
@@ -267,7 +289,8 @@ static void bounce_off_floor(wb_blaster_t* self, wb_particle_t* particle) {
   particle->position.y -= rebound * height * normal.y;
 
   float climb = particle->velocity.x * normal.x + particle->velocity.y * normal.y;
-  if (climb < 0) {
+  if (climb < 0)
+  {
     particle->velocity.x -= rebound * climb * normal.x;
     particle->velocity.y -= rebound * climb * normal.y;
     float sideways = random_between(self, -roughness, roughness) * bounciness * -climb;
@@ -277,7 +300,8 @@ static void bounce_off_floor(wb_blaster_t* self, wb_particle_t* particle) {
   particle->immortal = false;
 }
 
-static void move_particle(wb_blaster_t* self, wb_particle_t* particle, float delta) {
+static void move_particle(wb_blaster_t* self, wb_particle_t* particle, float delta)
+{
   // Exact for constant gravity, so the path is the same at any frame rate.
   wb_point_t gravity = particle->immortal ? wb_point(0, 0) : self->settings.gravity;
   particle->position.x += (particle->velocity.x + gravity.x * delta / 2) * delta;
@@ -291,9 +315,11 @@ static void move_particle(wb_blaster_t* self, wb_particle_t* particle, float del
 }
 
 // Moves the particles from the given index on, and closes the gaps left by any that die.
-static void move_particles(wb_blaster_t* self, int first, float delta) {
+static void move_particles(wb_blaster_t* self, int first, float delta)
+{
   int alive = first;
-  for (int i = first; i < self->count; ++i) {
+  for (int i = first; i < self->count; ++i)
+  {
     wb_particle_t particle = self->particles[i];
     move_particle(self, &particle, delta);
     if (particle.life > 0) self->particles[alive++] = particle;
@@ -301,19 +327,22 @@ static void move_particles(wb_blaster_t* self, int first, float delta) {
   self->count = alive;
 }
 
-void wb_blaster_advance_time(wb_blaster_t* self, float delta) {
+void wb_blaster_advance_time(wb_blaster_t* self, float delta)
+{
   if (!isfinite(delta) || delta <= 0) return;
   move_particles(self, 0, delta);
 
   float rate = self->settings.launches_per_second;
-  if (!isfinite(rate) || rate <= 0) {
+  if (!isfinite(rate) || rate <= 0)
+  {
     self->since_launch = 0;
     return;
   }
   // Launches due during this step have already been flying for part of it.
   self->since_launch += delta;
   int due = (int)fminf(self->since_launch * rate, 10000);
-  for (int later = due - 1; later >= 0; --later) {
+  for (int later = due - 1; later >= 0; --later)
+  {
     int first = self->count;
     wb_blaster_launch(self);
     move_particles(self, first, self->since_launch - (due - later) / rate);
@@ -327,10 +356,12 @@ int wb_blaster_particle_count(const wb_blaster_t* self) { return self->count; }
 
 // ---- Drawing ----
 
-wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self) {
+wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self)
+{
   wb_mesh_increase_capacity_to(self->mesh, self->capacity * 6);
   wb_mesh_begin_compiling(self->mesh);
-  for (int i = 0; i < self->count; ++i) {
+  for (int i = 0; i < self->count; ++i)
+  {
     const wb_particle_t* particle = &self->particles[i];
     float colour[4];
     memcpy(colour, particle->colour, sizeof(colour));
@@ -345,7 +376,8 @@ wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self) {
 }
 
 #ifndef WB_MESH_ONLY
-void wb_blaster_render(wb_blaster_t* self, wb_texture_t* texture) {
+void wb_blaster_render(wb_blaster_t* self, wb_texture_t* texture)
+{
   if (self->count == 0) return;
   wb_mesh_render_with_tex_id(wb_blaster_render_to_mesh(self), wb_texture_get_id(texture));
   // Drawing with a colour array leaves the current colour undefined.

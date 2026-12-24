@@ -34,7 +34,8 @@ typedef struct {
   jmp_buf ran_out;
 } arena_t;
 
-static void* take(arena_t* arena, size_t size) {
+static void* take(arena_t* arena, size_t size)
+{
   const size_t alignment = 16;
   size_t padding = -(uintptr_t)arena->next % alignment;
   size_t available = (size_t)(arena->end - arena->next);
@@ -75,7 +76,8 @@ struct wb_font {
 
 // Reads one UTF-8 character and moves past it. Bytes that are not UTF-8 become
 // the replacement character, one at a time.
-static uint32_t next_character(const char** text) {
+static uint32_t next_character(const char** text)
+{
   const unsigned char* bytes = (const unsigned char*)*text;
   const uint32_t smallest[] = {0, 0x80, 0x800, 0x10000};
   int extra = bytes[0] < 0x80       ? 0
@@ -85,14 +87,17 @@ static uint32_t next_character(const char** text) {
                                     : -1;
   uint32_t character = extra <= 0 ? bytes[0] : bytes[0] & (0x3F >> extra);
   // The terminator is not a continuation byte, so this never reads past it.
-  for (int i = 1; i <= extra; ++i) {
-    if (bytes[i] >> 6 != 2) {
+  for (int i = 1; i <= extra; ++i)
+  {
+    if (bytes[i] >> 6 != 2)
+    {
       extra = -1;
       break;
     }
     character = character << 6 | (bytes[i] & 0x3F);
   }
-  if (extra < 0 || character < smallest[extra] || character > 0x10FFFF || character >> 11 == 0x1B) {
+  if (extra < 0 || character < smallest[extra] || character > 0x10FFFF || character >> 11 == 0x1B)
+  {
     ++*text;
     return 0xFFFD;
   }
@@ -101,9 +106,11 @@ static uint32_t next_character(const char** text) {
 }
 
 // Where the character is, or where it belongs if it is missing.
-static int position_of(const letter_t* letters, int count, uint32_t character) {
+static int position_of(const letter_t* letters, int count, uint32_t character)
+{
   int low = 0, high = count;
-  while (low < high) {
+  while (low < high)
+  {
     int middle = (low + high) / 2;
     if (letters[middle].character < character)
       low = middle + 1;
@@ -113,7 +120,8 @@ static int position_of(const letter_t* letters, int count, uint32_t character) {
   return low;
 }
 
-static const letter_t* find_letter(const wb_font_t* self, uint32_t character) {
+static const letter_t* find_letter(const wb_font_t* self, uint32_t character)
+{
   int position = position_of(self->letters, self->count, character);
   bool found = position < self->count && self->letters[position].character == character;
   return found ? &self->letters[position] : NULL;
@@ -124,7 +132,8 @@ static const letter_t* find_letter(const wb_font_t* self, uint32_t character) {
 // A clear border keeps neighbours apart and the edges smooth when text is turned.
 enum { BORDER = 1 };
 
-static void add_letter(wb_font_t* self, arena_t* arena, uint32_t character) {
+static void add_letter(wb_font_t* self, arena_t* arena, uint32_t character)
+{
   int position = position_of(self->letters, self->count, character);
   if (position < self->count && self->letters[position].character == character) return;
 
@@ -141,7 +150,8 @@ static void add_letter(wb_font_t* self, arena_t* arena, uint32_t character) {
   letter.advance = advance * self->scale;
   stbtt_GetGlyphBitmapBox(&self->info, letter.glyph, self->scale, self->scale, &letter.left, &letter.top,
                           &right, &bottom);
-  if (right > letter.left && bottom > letter.top) {
+  if (right > letter.left && bottom > letter.top)
+  {
     letter.left -= BORDER;
     letter.top -= BORDER;
     letter.width = right + BORDER - letter.left;
@@ -151,19 +161,23 @@ static void add_letter(wb_font_t* self, arena_t* arena, uint32_t character) {
 }
 
 // Sets the letters out in rows, in an image that is roughly square.
-static void arrange_letters(wb_font_t* self) {
+static void arrange_letters(wb_font_t* self)
+{
   float area = 0;
   int width = 1;
-  for (int i = 0; i < self->count; ++i) {
+  for (int i = 0; i < self->count; ++i)
+  {
     area += (float)self->letters[i].width * self->letters[i].height;
     if (self->letters[i].width > width) width = self->letters[i].width;
   }
   if (sqrtf(area) > width) width = (int)ceilf(sqrtf(area));
 
   int x = 0, y = 0, row_height = 1;
-  for (int i = 0; i < self->count; ++i) {
+  for (int i = 0; i < self->count; ++i)
+  {
     letter_t* letter = &self->letters[i];
-    if (x + letter->width > width) {
+    if (x + letter->width > width)
+    {
       x = 0;
       y += row_height;
       row_height = 1;
@@ -177,19 +191,21 @@ static void arrange_letters(wb_font_t* self) {
   self->image.height = y + row_height;
 }
 
-static void draw_letter(const wb_font_t* self, const letter_t* letter, unsigned char* pixels,
-                        arena_t* arena) {
+static void draw_letter(const wb_font_t* self, const letter_t* letter, unsigned char* pixels, arena_t* arena)
+{
   if (!letter->width) return;
   int width = letter->width - 2 * BORDER, height = letter->height - 2 * BORDER;
   unsigned char* coverage = take(arena, (size_t)width * height);
   stbtt_MakeGlyphBitmap(&self->info, coverage, width, height, width, self->scale, self->scale, letter->glyph);
-  for (int y = 0; y < height; ++y) {
+  for (int y = 0; y < height; ++y)
+  {
     size_t row = (size_t)(letter->y + BORDER + y) * self->image.width + letter->x + BORDER;
     for (int x = 0; x < width; ++x) pixels[4 * (row + x) + 3] = coverage[y * width + x];
   }
 }
 
-wb_font_t* wb_font_bake(void* memory, size_t size, const void* ttf, float height, const char* characters) {
+wb_font_t* wb_font_bake(void* memory, size_t size, const void* ttf, float height, const char* characters)
+{
   if (!memory || !ttf || !(height > 0 && height <= 4096)) return NULL;
   arena_t arena = {.next = memory, .end = (unsigned char*)memory + size};
   if (setjmp(arena.ran_out)) return NULL;
@@ -215,7 +231,8 @@ wb_font_t* wb_font_bake(void* memory, size_t size, const void* ttf, float height
   self->image.pixels = pixels;
 
   unsigned char* const scratch = arena.next;
-  for (int i = 0; i < self->count; ++i) {
+  for (int i = 0; i < self->count; ++i)
+  {
     draw_letter(self, &self->letters[i], pixels, &arena);
     arena.next = scratch;
   }
@@ -230,8 +247,10 @@ wb_image_t wb_font_get_image(const wb_font_t* self) { return self->image; }
 // Steps to the next letter that was baked, or returns NULL at the end. The pen
 // starts at zero and moves to where the letter goes, in baked pixels.
 static const letter_t* next_letter(const wb_font_t* self, const char** text, const letter_t* previous,
-                                   float* pen) {
-  while (**text) {
+                                   float* pen)
+{
+  while (**text)
+  {
     const letter_t* letter = find_letter(self, next_character(text));
     if (!letter) continue;
     if (previous)
@@ -243,16 +262,19 @@ static const letter_t* next_letter(const wb_font_t* self, const char** text, con
   return NULL;
 }
 
-float wb_font_text_width(const wb_font_t* self, const char* text, float height) {
+float wb_font_text_width(const wb_font_t* self, const char* text, float height)
+{
   float pen = 0;
   const letter_t* letter = NULL;
-  while ((letter = next_letter(self, &text, letter, &pen))) {
+  while ((letter = next_letter(self, &text, letter, &pen)))
+  {
   }
   return pen * height / self->baked_height;
 }
 
 float wb_font_add_text(const wb_font_t* self, wb_mesh_t* mesh, const char* text, float height,
-                       wb_point_t baseline, const float colour[4], const wb_matrix_t* placement) {
+                       wb_point_t baseline, const float colour[4], const wb_matrix_t* placement)
+{
   // Two triangles, as columns and rows of the letter's box from its top left.
   static const int corners[6][2] = {{0, 1}, {1, 1}, {0, 0}, {0, 0}, {1, 1}, {1, 0}};
   const float size = height / self->baked_height;
@@ -261,10 +283,12 @@ float wb_font_add_text(const wb_font_t* self, wb_mesh_t* mesh, const char* text,
 
   float pen = 0;
   const letter_t* letter = NULL;
-  while ((letter = next_letter(self, &text, letter, &pen))) {
+  while ((letter = next_letter(self, &text, letter, &pen)))
+  {
     if (!letter->width) continue;
     float positions[6][3], coordinates[6][2], colours[6][4];
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 6; ++i)
+    {
       int across = corners[i][0] * letter->width, down = corners[i][1] * letter->height;
       wb_vertex_t corner = wb_vertex_xy(baseline.x + (pen + letter->left + across) * size,
                                         baseline.y - (letter->top + down) * size);

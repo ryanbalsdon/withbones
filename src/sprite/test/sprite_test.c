@@ -8,24 +8,28 @@
 static wb_sprite_t* sprite;
 static char text[65536], saved[65536];
 
-void setUp(void) {
+void setUp(void)
+{
   sprite = wb_sprite_alloc();
   TEST_ASSERT_NOT_NULL(sprite);
 }
 
-void tearDown(void) {
+void tearDown(void)
+{
   sprite = wb_sprite_free(sprite);
   TEST_ASSERT_NULL(sprite);
 }
 
-static wb_layer_t* add_quad(const char* name, const char* parent) {
+static wb_layer_t* add_quad(const char* name, const char* parent)
+{
   wb_layer_t* layer = wb_sprite_add_layer(sprite, name, parent);
   TEST_ASSERT_NOT_NULL(layer);
   for (int i = 0; i < 4; i++) wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
   return layer;
 }
 
-static wb_animation_t* add_moving_body(void) {
+static wb_animation_t* add_moving_body(void)
+{
   add_quad("body", NULL);
   add_quad("head", "body");
   wb_animation_t* move = wb_sprite_add_animation(sprite, "move", "body");
@@ -35,21 +39,24 @@ static wb_animation_t* add_moving_body(void) {
   return move;
 }
 
-static wb_mesh_t* render_mesh(int count) {
+static wb_mesh_t* render_mesh(int count)
+{
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
   TEST_ASSERT_NOT_NULL(mesh);
   TEST_ASSERT_EQUAL_INT(count, wb_mesh_vertex_count(mesh));
   return mesh;
 }
 
-static void test_quad_renders_opaque_pixel(void) {
+static void test_quad_renders_opaque_pixel(void)
+{
   add_quad("body", NULL);
   float pixels[4 * 4 * 4] = {0};
   wb_sprite_render_to_data(sprite, pixels, wb_size(4, 4));
   TEST_ASSERT_EQUAL_FLOAT(1, pixels[3]);
 }
 
-static void test_software_rendering_ignores_scale(void) {
+static void test_software_rendering_ignores_scale(void)
+{
   add_quad("body", NULL);
   wb_sprite_set_scale(sprite, 0.01f);
   float pixels[4 * 4 * 4];
@@ -57,7 +64,8 @@ static void test_software_rendering_ignores_scale(void) {
   TEST_ASSERT_EACH_EQUAL_FLOAT(1, pixels, 4 * 4 * 4);
 }
 
-static void test_layers_require_existing_parent_and_unique_name(void) {
+static void test_layers_require_existing_parent_and_unique_name(void)
+{
   add_quad("body", NULL);
   TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, "head", "missing"));
   wb_layer_t* head = add_quad("head", "body");
@@ -65,14 +73,16 @@ static void test_layers_require_existing_parent_and_unique_name(void) {
   TEST_ASSERT_EQUAL_PTR(head, wb_sprite_get_layer(sprite, "head"));
 }
 
-static void test_animation_requires_existing_layer_and_unique_track(void) {
+static void test_animation_requires_existing_layer_and_unique_track(void)
+{
   wb_animation_t* move = add_moving_body();
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "missing"));
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "body"));
   TEST_ASSERT_EQUAL_PTR(move, wb_sprite_get_animation(sprite, "move", "body"));
 }
 
-static void test_duration_includes_and_updates_descendant_tracks(void) {
+static void test_duration_includes_and_updates_descendant_tracks(void)
+{
   wb_animation_t* body = add_moving_body();
   wb_animation_t* head = wb_sprite_add_animation(sprite, "move", "head");
   TEST_ASSERT_NOT_NULL(head);
@@ -83,7 +93,8 @@ static void test_duration_includes_and_updates_descendant_tracks(void) {
   TEST_ASSERT_EQUAL_FLOAT(3, wb_animation_get_length(body));
 }
 
-static void test_child_inherits_scaled_motion_until_selection_is_removed(void) {
+static void test_child_inherits_scaled_motion_until_selection_is_removed(void)
+{
   add_moving_body();
   wb_sprite_set_scale(sprite, 2);
   wb_sprite_add_animation_selection(sprite, "move", 0.5f);
@@ -97,7 +108,8 @@ static void test_child_inherits_scaled_motion_until_selection_is_removed(void) {
   TEST_ASSERT_EQUAL_FLOAT(0, vertices[0]);
 }
 
-static void test_reload_orders_children_across_roots(void) {
+static void test_reload_orders_children_across_roots(void)
+{
   add_moving_body();
   wb_animation_t* track = wb_sprite_add_animation(sprite, "move", "head");
   TEST_ASSERT_NOT_NULL(track);
@@ -126,7 +138,8 @@ static void test_reload_orders_children_across_roots(void) {
   TEST_ASSERT_EQUAL_FLOAT_MESSAGE(1, vertices[36], "body should draw last");
 }
 
-static void test_invalid_reload_preserves_existing_layers(void) {
+static void test_invalid_reload_preserves_existing_layers(void)
+{
   add_moving_body();
   const char* invalid[] = {
       "",
@@ -139,13 +152,15 @@ static void test_invalid_reload_preserves_existing_layers(void) {
       "{\"layers\": [{\"name\": 1, \"animation_controller\": {}}]}",
       "{\"name\": \"bad mode\", \"animation_controller\": {}, \"vertices\": [{\"follow_mode\": 99}]}",
   };
-  for (size_t i = 0; i < sizeof(invalid) / sizeof(*invalid); i++) {
+  for (size_t i = 0; i < sizeof(invalid) / sizeof(*invalid); i++)
+  {
     TEST_ASSERT_NULL_MESSAGE(wb_sprite_load(sprite, invalid[i]), invalid[i]);
     TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "head"));
   }
 }
 
-static void test_reset_removes_layers_and_geometry(void) {
+static void test_reset_removes_layers_and_geometry(void)
+{
   add_moving_body();
   render_mesh(12);
   wb_sprite_reset(sprite);
@@ -153,7 +168,8 @@ static void test_reset_removes_layers_and_geometry(void) {
   render_mesh(0);
 }
 
-static void load_dino(void) {
+static void load_dino(void)
+{
   FILE* input = fopen("viewer/shared/assets/dino.json", "rb");
   TEST_ASSERT_NOT_NULL(input);
   size_t bytes = fread(text, 1, sizeof(text) - 1, input);
@@ -164,7 +180,8 @@ static void load_dino(void) {
   TEST_ASSERT_TRUE(wb_sprite_load(sprite, text));
 }
 
-static void test_dino_walk_changes_positions_and_preserves_uvs(void) {
+static void test_dino_walk_changes_positions_and_preserves_uvs(void)
+{
   load_dino();
   TEST_ASSERT_EQUAL_FLOAT(2, wb_sprite_get_animation_length(sprite, "walk"));
   TEST_ASSERT_EQUAL_FLOAT(1, wb_sprite_get_animation_length(sprite, "jump"));
@@ -181,11 +198,13 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void) {
   TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, wb_mesh_get_tex_coord_buffer(mesh), 210 * 2);
 }
 
-static void test_layer_growth_preserves_pointers_and_copies_names(void) {
+static void test_layer_growth_preserves_pointers_and_copies_names(void)
+{
   wb_layer_t* body = add_quad("body", NULL);
   wb_layer_t* head = add_quad("head", "body");
   char name[32];
-  for (int i = 0; i < 20; i++) {
+  for (int i = 0; i < 20; i++)
+  {
     snprintf(name, sizeof(name), "root%d", i);
     add_quad(name, NULL);
     snprintf(name, sizeof(name), "child%d", i);
@@ -202,7 +221,8 @@ static void test_layer_growth_preserves_pointers_and_copies_names(void) {
   render_mesh(6);
 }
 
-static void test_dino_survives_save_and_reload_exactly(void) {
+static void test_dino_survives_save_and_reload_exactly(void)
+{
   load_dino();
   size_t length = wb_sprite_save(sprite, text, sizeof(text));
   TEST_ASSERT_TRUE(length > 0);
@@ -222,26 +242,32 @@ static void test_dino_survives_save_and_reload_exactly(void) {
 
 // Try every size up to the spare room promised in the header. The document's scratch memory is
 // based on the buffer size, so this also checks that it never runs out first.
-static void test_save_needs_only_a_little_spare_room(void) {
+static void test_save_needs_only_a_little_spare_room(void)
+{
   add_moving_body();
   size_t length = wb_sprite_save(sprite, text, sizeof(text));
   TEST_ASSERT_TRUE(length > 0);
   const size_t enough = length + 1024;
-  for (size_t size = 1; size <= enough; size++) {
+  for (size_t size = 1; size <= enough; size++)
+  {
     memset(saved, 'x', sizeof(saved));
     size_t result = wb_sprite_save(sprite, saved, size);
     TEST_ASSERT_EQUAL_CHAR('x', saved[size]);
-    if (size <= length || !result) {
+    if (size <= length || !result)
+    {
       TEST_ASSERT_EQUAL_size_t(0, result);
       TEST_ASSERT_EQUAL_STRING("", saved);
-    } else {
+    }
+    else
+    {
       TEST_ASSERT_EQUAL_STRING(text, saved);
     }
     if (size == enough) TEST_ASSERT_EQUAL_size_t(length, result);
   }
 }
 
-static void test_save_rejects_values_json_cannot_hold(void) {
+static void test_save_rejects_values_json_cannot_hold(void)
+{
   add_moving_body();
   wb_sprite_set_scale(sprite, NAN);
   TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(sprite, saved, sizeof(saved)));
@@ -250,7 +276,8 @@ static void test_save_rejects_values_json_cannot_hold(void) {
   TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(sprite, saved, sizeof(saved)));
 }
 
-int main(void) {
+int main(void)
+{
   UNITY_BEGIN();
   RUN_TEST(test_quad_renders_opaque_pixel);
   RUN_TEST(test_software_rendering_ignores_scale);

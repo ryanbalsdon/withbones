@@ -5,7 +5,8 @@
 static wb_blaster_t* blaster;
 static wb_blaster_settings_t* settings;
 
-void setUp(void) {
+void setUp(void)
+{
   blaster = wb_blaster_alloc(64);
   TEST_ASSERT_NOT_NULL(blaster);
   settings = wb_blaster_settings(blaster);
@@ -15,17 +16,20 @@ void setUp(void) {
   settings->floor_roughness = 0;
 }
 
-void tearDown(void) {
+void tearDown(void)
+{
   blaster = wb_blaster_free(blaster);
   TEST_ASSERT_NULL(blaster);
 }
 
-static wb_particle_t* particle(int index) {
+static wb_particle_t* particle(int index)
+{
   TEST_ASSERT_LESS_THAN_INT(wb_blaster_particle_count(blaster), index);
   return &wb_blaster_particles(blaster)[index];
 }
 
-static wb_particle_t* launch_one(float x, float y, float dx, float dy) {
+static wb_particle_t* launch_one(float x, float y, float dx, float dy)
+{
   wb_cannon_t cannon = {
       .position = {x, y}, .velocity = {dx, dy}, .colour = {1, 0.5f, 0.25f, 0.5f}, .size = 2};
   wb_blaster_remove_cannons(blaster);
@@ -34,18 +38,21 @@ static wb_particle_t* launch_one(float x, float y, float dx, float dy) {
   return particle(wb_blaster_particle_count(blaster) - 1);
 }
 
-static void assert_point(float x, float y, wb_point_t actual) {
+static void assert_point(float x, float y, wb_point_t actual)
+{
   TEST_ASSERT_FLOAT_WITHIN(1e-3f, x, actual.x);
   TEST_ASSERT_FLOAT_WITHIN(1e-3f, y, actual.y);
 }
 
-static void test_invalid_capacity_is_rejected(void) {
+static void test_invalid_capacity_is_rejected(void)
+{
   TEST_ASSERT_NULL(wb_blaster_alloc(0));
   TEST_ASSERT_NULL(wb_blaster_alloc(-1));
   TEST_ASSERT_NULL(wb_blaster_free(NULL));
 }
 
-static void test_launch_copies_the_cannon(void) {
+static void test_launch_copies_the_cannon(void)
+{
   settings->size_scale = 1.5f;
   wb_particle_t* shot = launch_one(1, 2, 3, 4);
   assert_point(1, 2, shot->position);
@@ -56,7 +63,8 @@ static void test_launch_copies_the_cannon(void) {
   TEST_ASSERT_TRUE(shot->life >= 90 && shot->life <= 100);
 }
 
-static void test_path_is_the_same_at_any_frame_rate(void) {
+static void test_path_is_the_same_at_any_frame_rate(void)
+{
   settings->gravity.y = -10;
   launch_one(0, 0, 3, 20);
   wb_blaster_advance_time(blaster, 2);
@@ -69,7 +77,8 @@ static void test_path_is_the_same_at_any_frame_rate(void) {
   assert_point(6, 20, particle(1)->position);
 }
 
-static void test_invalid_time_steps_are_ignored(void) {
+static void test_invalid_time_steps_are_ignored(void)
+{
   launch_one(1, 1, 1, 1);
   wb_blaster_advance_time(blaster, 0);
   wb_blaster_advance_time(blaster, -1);
@@ -78,7 +87,8 @@ static void test_invalid_time_steps_are_ignored(void) {
   assert_point(1, 1, particle(0)->position);
 }
 
-static void test_dead_particles_leave_the_others_in_order(void) {
+static void test_dead_particles_leave_the_others_in_order(void)
+{
   for (int i = 0; i < 4; i++) launch_one(i, 0, 0, 0);
   particle(0)->life = particle(2)->life = 0.5f;
   wb_blaster_advance_time(blaster, 1);
@@ -87,7 +97,8 @@ static void test_dead_particles_leave_the_others_in_order(void) {
   assert_point(3, 0, particle(1)->position);
 }
 
-static void test_launch_stops_at_capacity(void) {
+static void test_launch_stops_at_capacity(void)
+{
   for (int i = 0; i < 40; i++) wb_blaster_add_cannon(blaster, (wb_cannon_t){.size = 1});
   TEST_ASSERT_EQUAL_INT(40, wb_blaster_launch(blaster));
   TEST_ASSERT_EQUAL_INT(24, wb_blaster_launch(blaster));
@@ -95,7 +106,8 @@ static void test_launch_stops_at_capacity(void) {
   TEST_ASSERT_EQUAL_INT(64, wb_blaster_particle_count(blaster));
 }
 
-static void test_automatic_launches_are_evenly_spaced(void) {
+static void test_automatic_launches_are_evenly_spaced(void)
+{
   wb_blaster_add_cannon(blaster, (wb_cannon_t){.velocity = {8, 0}});
   settings->launches_per_second = 4;
   wb_blaster_advance_time(blaster, 0.125f);
@@ -105,11 +117,13 @@ static void test_automatic_launches_are_evenly_spaced(void) {
   for (int i = 0; i < 3; i++) assert_point(5 - 2 * i, 0, particle(i)->position);
 }
 
-static void test_spray_stays_inside_its_box_and_cone(void) {
+static void test_spray_stays_inside_its_box_and_cone(void)
+{
   wb_cannon_t cannon = {.position = {10, 20}, .velocity = {0, 5}, .spray_angle = 1, .spray_source = {4, 2}};
   wb_blaster_add_cannon(blaster, cannon);
   float widest = 0;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < 64; i++)
+  {
     wb_blaster_launch(blaster);
     wb_particle_t* shot = particle(i);
     TEST_ASSERT_FLOAT_WITHIN(2, 10, shot->position.x);
@@ -122,7 +136,8 @@ static void test_spray_stays_inside_its_box_and_cone(void) {
   TEST_ASSERT_TRUE(widest > 0.4f);
 }
 
-static void test_reset_repeats_the_same_effect(void) {
+static void test_reset_repeats_the_same_effect(void)
+{
   wb_cannon_t cannon = {.velocity = {1, 1}, .spray_angle = 2, .spray_source = {9, 9}};
   wb_blaster_add_cannon(blaster, cannon);
   wb_blaster_launch(blaster);
@@ -138,7 +153,8 @@ static void test_reset_repeats_the_same_effect(void) {
   assert_point(first.velocity.x, first.velocity.y, particle(0)->velocity);
 }
 
-static void test_flat_floor_reverses_and_slows_a_fall(void) {
+static void test_flat_floor_reverses_and_slows_a_fall(void)
+{
   settings->floor_position.y = 1;
   settings->floor_normal.y = 1;
   launch_one(0, 3, 1, -4);
@@ -147,7 +163,8 @@ static void test_flat_floor_reverses_and_slows_a_fall(void) {
   assert_point(1, 2, particle(0)->velocity);
 }
 
-static void test_sloped_floor_reflects_along_its_normal(void) {
+static void test_sloped_floor_reflects_along_its_normal(void)
+{
   settings->floor_normal = wb_point(3, 3);
   settings->floor_bounciness = 1;
   launch_one(0, 1, 0, -2);
@@ -156,7 +173,8 @@ static void test_sloped_floor_reflects_along_its_normal(void) {
   assert_point(2, 0, particle(0)->velocity);
 }
 
-static void test_rough_floor_varies_each_bounce_within_limits(void) {
+static void test_rough_floor_varies_each_bounce_within_limits(void)
+{
   wb_blaster_reset(blaster);
   TEST_ASSERT_TRUE(settings->floor_roughness > 0);
   settings->life = 100;
@@ -165,7 +183,8 @@ static void test_rough_floor_varies_each_bounce_within_limits(void) {
   for (int i = 0; i < 64; i++) launch_one(0, 1, 0, -10);
   wb_blaster_advance_time(blaster, 0.2f);
   float weakest = 10, strongest = 0, furthest_left = 0, furthest_right = 0;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < 64; i++)
+  {
     wb_point_t rebound = particle(i)->velocity;
     weakest = fminf(weakest, rebound.y);
     strongest = fmaxf(strongest, rebound.y);
@@ -179,7 +198,8 @@ static void test_rough_floor_varies_each_bounce_within_limits(void) {
   TEST_ASSERT_TRUE(furthest_left < -1 && furthest_right > 1);
 }
 
-static void test_wall_works_as_a_floor(void) {
+static void test_wall_works_as_a_floor(void)
+{
   settings->floor_normal.x = -1;
   settings->floor_bounciness = 1;
   launch_one(-1, 0, 2, 1);
@@ -188,7 +208,8 @@ static void test_wall_works_as_a_floor(void) {
   assert_point(-2, 1, particle(0)->velocity);
 }
 
-static void test_rain_ages_only_after_landing(void) {
+static void test_rain_ages_only_after_landing(void)
+{
   settings->life = 1;
   settings->floor_normal.y = 1;
   wb_blaster_add_rain(blaster, wb_point(-5, 10), wb_point(5, 10), 2);
@@ -201,7 +222,8 @@ static void test_rain_ages_only_after_landing(void) {
   TEST_ASSERT_EQUAL_INT(0, wb_blaster_particle_count(blaster));
 }
 
-static void test_rain_falls_steadily_until_it_lands(void) {
+static void test_rain_falls_steadily_until_it_lands(void)
+{
   settings->gravity.y = -10;
   settings->floor_normal.y = 1;
   wb_blaster_add_rain(blaster, wb_point(0, 8), wb_point(0, 8), 6);
@@ -215,7 +237,8 @@ static void test_rain_falls_steadily_until_it_lands(void) {
   assert_point(0, 2, particle(0)->velocity);
 }
 
-static void test_shrinking_is_even_or_eased(void) {
+static void test_shrinking_is_even_or_eased(void)
+{
   settings->shrink = true;
   launch_one(0, 0, 0, 0);
   particle(0)->launch_life = particle(0)->life = 2;
@@ -232,7 +255,8 @@ static const unsigned char pair[] = {255, 0, 0, 255,  0, 255, 0, 51};
 // clang-format on
 static const wb_burst_t burst = {2, 10, {0.5f, 0.5f}};
 
-static void test_image_becomes_one_coloured_cannon_per_cell(void) {
+static void test_image_becomes_one_coloured_cannon_per_cell(void)
+{
   int added = wb_blaster_add_image(blaster, (wb_image_t){pair, 2, 1}, wb_rect(10, 20, 8, 4), burst);
   TEST_ASSERT_EQUAL_INT(2, added);
   wb_blaster_launch(blaster);
@@ -246,7 +270,8 @@ static void test_image_becomes_one_coloured_cannon_per_cell(void) {
   TEST_ASSERT_EQUAL_FLOAT_ARRAY(green, particle(1)->colour, 4);
 }
 
-static void test_image_top_row_is_drawn_at_the_top(void) {
+static void test_image_top_row_is_drawn_at_the_top(void)
+{
   wb_blaster_add_image(blaster, (wb_image_t){pair, 1, 2}, wb_rect(0, 0, 1, 2), burst);
   wb_blaster_launch(blaster);
   TEST_ASSERT_EQUAL_FLOAT(0.5f, particle(0)->position.y);
@@ -255,7 +280,8 @@ static void test_image_top_row_is_drawn_at_the_top(void) {
   TEST_ASSERT_EQUAL_FLOAT(1, particle(1)->colour[0]);
 }
 
-static void test_burst_flies_away_from_its_centre(void) {
+static void test_burst_flies_away_from_its_centre(void)
+{
   wb_burst_t from_below = {2, 10, {0.5f, 0}};
   wb_blaster_add_image(blaster, (wb_image_t){pair, 2, 1}, wb_rect(0, 0, 2, 1), from_below);
   wb_blaster_launch(blaster);
@@ -263,7 +289,8 @@ static void test_burst_flies_away_from_its_centre(void) {
   assert_point(7.5f, 15, particle(1)->velocity);
 }
 
-static void test_burst_scatter_is_on_by_default_and_limited(void) {
+static void test_burst_scatter_is_on_by_default_and_limited(void)
+{
   wb_blaster_reset(blaster);
   TEST_ASSERT_TRUE(settings->burst_scatter > 0);
   settings->burst_scatter = 0.2f;
@@ -272,7 +299,8 @@ static void test_burst_scatter_is_on_by_default_and_limited(void) {
                        (wb_burst_t){1, 10, {0.5f, 0.5f}});
   float furthest = 0;
   bool left = false, right = false, up = false, down = false;
-  for (int i = 0; i < 64; i++) {
+  for (int i = 0; i < 64; i++)
+  {
     wb_blaster_launch(blaster);
     wb_point_t kick = particle(i)->velocity;
     furthest = fmaxf(furthest, hypotf(kick.x, kick.y));
@@ -285,7 +313,8 @@ static void test_burst_scatter_is_on_by_default_and_limited(void) {
   TEST_ASSERT_TRUE(left && right && up && down);
 }
 
-static void test_invisible_pixels_and_bad_stamps_add_nothing(void) {
+static void test_invisible_pixels_and_bad_stamps_add_nothing(void)
+{
   const unsigned char clear[] = {255, 255, 255, 0};
   wb_rect_t unit = wb_rect(0, 0, 1, 1);
   wb_burst_t none = {0, 1, {0, 0}}, huge = {100000, 1, {0, 0}};
@@ -299,7 +328,8 @@ static void test_invisible_pixels_and_bad_stamps_add_nothing(void) {
   TEST_ASSERT_EQUAL_INT(0, wb_blaster_cannon_count(blaster));
 }
 
-static void test_sprite_stamp_covers_the_drawn_pose(void) {
+static void test_sprite_stamp_covers_the_drawn_pose(void)
+{
   wb_sprite_t* sprite = wb_sprite_alloc();
   wb_burst_t fine = {4, 0, {0.5f, 0.5f}};
   TEST_ASSERT_EQUAL_INT(0, wb_blaster_add_sprite(blaster, sprite, wb_point(0, 0), fine));
@@ -319,7 +349,8 @@ static void test_sprite_stamp_covers_the_drawn_pose(void) {
   TEST_ASSERT_EQUAL_FLOAT_ARRAY(white, particle(0)->colour, 4);
 }
 
-static void test_mesh_has_a_centred_square_per_particle(void) {
+static void test_mesh_has_a_centred_square_per_particle(void)
+{
   launch_one(5, 6, 0, 0);
   launch_one(0, 0, 0, 0);
   wb_mesh_t* mesh = wb_blaster_render_to_mesh(blaster);
@@ -330,7 +361,8 @@ static void test_mesh_has_a_centred_square_per_particle(void) {
   TEST_ASSERT_EQUAL_FLOAT_ARRAY(square, wb_mesh_get_vertex_buffer(mesh), 18);
 }
 
-static void test_fading_makes_particles_transparent(void) {
+static void test_fading_makes_particles_transparent(void)
+{
   settings->fade = true;
   launch_one(0.5f, 0.5f, 0, 0);
   particle(0)->launch_life = particle(0)->life = 2;
@@ -341,7 +373,8 @@ static void test_fading_makes_particles_transparent(void) {
   TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-5f, expected, pixel, 4);
 }
 
-int main(void) {
+int main(void)
+{
   UNITY_BEGIN();
   RUN_TEST(test_invalid_capacity_is_rejected);
   RUN_TEST(test_launch_copies_the_cannon);

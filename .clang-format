@@ -2,6 +2,12 @@ BasedOnStyle: LLVM
 IndentWidth: 2
 ColumnLimit: 110
 PointerAlignment: Left
+# Opening braces go on their own line, unless the whole function fits on one.
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterControlStatement: Always
+  BeforeElse: true
 AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLoopsOnASingleLine: true
 SortIncludes: Never

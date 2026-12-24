@@ -25,9 +25,11 @@ builds a mesh without a graphics context.
 ```c
 #include <withbones/sprite.h>
 
-int vertex_count(const char* text) {
+int vertex_count(const char* text)
+{
   wb_sprite_t* sprite = wb_sprite_alloc();
-  if (!wb_sprite_load(sprite, text)) {
+  if (!wb_sprite_load(sprite, text))
+  {
     wb_sprite_free(sprite);
     return 0;
   }

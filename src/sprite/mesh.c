@@ -34,12 +34,15 @@ struct wb_mesh {
   int using_colours;
 };
 
-wb_mesh_t* wb_mesh_alloc(void) {
+wb_mesh_t* wb_mesh_alloc(void)
+{
   wb_mesh_t* self = (wb_mesh_t*)calloc(1, sizeof(wb_mesh_t));
   return self;
 }
-wb_mesh_t* wb_mesh_reset(wb_mesh_t* self) {
-  if (self->array_capacity > 0) {
+wb_mesh_t* wb_mesh_reset(wb_mesh_t* self)
+{
+  if (self->array_capacity > 0)
+  {
     free(self->vertex_array);
     free(self->tex_array);
     free(self->colour_array);
@@ -54,7 +57,8 @@ wb_mesh_t* wb_mesh_reset(wb_mesh_t* self) {
 
   return self;
 }
-wb_mesh_t* wb_mesh_free(wb_mesh_t* self) {
+wb_mesh_t* wb_mesh_free(wb_mesh_t* self)
+{
   wb_mesh_reset(self);
   free(self);
   return NULL;
@@ -68,26 +72,31 @@ const float* wb_mesh_get_colour_buffer(const wb_mesh_t* self) { return self->col
 
 const float* wb_mesh_get_vertex_buffer(const wb_mesh_t* self) { return self->vertex_array; }
 
-void wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity) {
+void wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity)
+{
   if (new_capacity > self->array_capacity) wb_mesh_change_capacity_to(self, new_capacity);
 }
 
-void wb_mesh_change_capacity_to(wb_mesh_t* self, int new_capacity) {
+void wb_mesh_change_capacity_to(wb_mesh_t* self, int new_capacity)
+{
 
   if (new_capacity <= self->array_capacity) return;
   float* new_vertex_array = (float*)malloc(new_capacity * 3 * sizeof(float));
   float* new_tex_array = (float*)malloc(new_capacity * 2 * sizeof(float));
   float* new_colour_array = (float*)malloc(new_capacity * 4 * sizeof(float));
 
-  if (new_capacity >= self->array_capacity) {
-    for (int i = 0; i < self->array_capacity; i++) {
+  if (new_capacity >= self->array_capacity)
+  {
+    for (int i = 0; i < self->array_capacity; i++)
+    {
       for (int j = i * 3; j < (i + 1) * 3; j++) new_vertex_array[j] = self->vertex_array[j];
       for (int j = i * 2; j < (i + 1) * 2; j++) new_tex_array[j] = self->tex_array[j];
       for (int j = i * 4; j < (i + 1) * 4; j++) new_colour_array[j] = self->colour_array[j];
     }
   }
 
-  if (self->array_capacity > 0) {
+  if (self->array_capacity > 0)
+  {
     free(self->vertex_array);
     free(self->tex_array);
     free(self->colour_array);
@@ -102,7 +111,8 @@ void wb_mesh_change_capacity_to(wb_mesh_t* self, int new_capacity) {
 void wb_mesh_begin_compiling(wb_mesh_t* self) { self->current_array_index = 0; }
 void wb_mesh_end_compiling(wb_mesh_t* self) {}
 
-void wb_mesh_add_vertices(wb_mesh_t* self, float* vertices, float* tex, float* colours, int count) {
+void wb_mesh_add_vertices(wb_mesh_t* self, float* vertices, float* tex, float* colours, int count)
+{
   if (self->current_array_index + count > self->array_capacity)
     wb_mesh_change_capacity_to(self, self->current_array_index + count);
 
@@ -114,39 +124,47 @@ void wb_mesh_add_vertices(wb_mesh_t* self, float* vertices, float* tex, float* c
   float* tex_array_at2 = &self->tex_array[index2];
   float* colour_array_at4 = &self->colour_array[index4];
 
-  for (int i = 0; i < count; i++) {
+  for (int i = 0; i < count; i++)
+  {
     int i2 = i * 2;
     int i3 = i2 + i;
     int i4 = i3 + i;
     for (int j = i3; j < i3 + 3; j++) vertex_array_at3[j] = vertices[j];
     for (int j = i2; j < i2 + 2; j++) tex_array_at2[j] = tex[j];
-    if (colours != nil) {
+    if (colours != nil)
+    {
       self->using_colours = YES;
       int alpha_index = i4 + 3;
-      if (colours[alpha_index] < 1.0f) {
+      if (colours[alpha_index] < 1.0f)
+      {
         for (int j = i4; j < alpha_index; j++) colour_array_at4[j] = colours[j] * colours[alpha_index];
         colour_array_at4[alpha_index] = colours[alpha_index];
-      } else
+      }
+      else
         for (int j = i4; j < i4 + 4; j++) colour_array_at4[j] = colours[j];
-    } else
+    }
+    else
       for (int j = i4; j < i4 + 4; j++) colour_array_at4[j] = 1.0f;
   }
   self->current_array_index += count;
 }
 
-void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id) {
+void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
+{
   int bound_texture = 0;
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound_texture);
   if (texture_id != bound_texture) glBindTexture(GL_TEXTURE_2D, texture_id);
 
   glVertexPointer(3, GL_FLOAT, 0, self->vertex_array);
   glTexCoordPointer(2, GL_FLOAT, 0, self->tex_array);
-  if (self->using_colours) {
+  if (self->using_colours)
+  {
     glEnableClientState(GL_COLOR_ARRAY);
     glColorPointer(4, GL_FLOAT, 0, self->colour_array);
     glDrawArrays(GL_TRIANGLES, 0, self->current_array_index);
     glDisableClientState(GL_COLOR_ARRAY);
-  } else
+  }
+  else
     glDrawArrays(GL_TRIANGLES, 0, self->current_array_index);
 
   int gl_error = glGetError();
@@ -155,7 +173,8 @@ void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id) {
 
 #if TARGET_OS_MAC && !TARGET_OS_IPHONE
 // glPolygonMode is not defined in opengl ES so a different way to render wireframe is needed
-void wb_mesh_render_wireframe(wb_mesh_t* self) {
+void wb_mesh_render_wireframe(wb_mesh_t* self)
+{
 
   glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
   wb_mesh_render_with_tex_id(self, 0);
@@ -166,7 +185,8 @@ void wb_mesh_render_wireframe(wb_mesh_t* self) {
 }
 
 #else
-void wb_mesh_render_wireframe(wb_mesh_t* self) {
+void wb_mesh_render_wireframe(wb_mesh_t* self)
+{
   printf("wb_mesh_render_wireframe not implemented in iOS\n");
 }
 #endif
@@ -183,23 +203,27 @@ typedef struct {
 
 // Positive when (x, y) lies to the left of the line from a to b. Always
 // measured from the lower end, so two triangles sharing an edge agree exactly.
-static float side_of(const corner_t* a, const corner_t* b, float x, float y) {
+static float side_of(const corner_t* a, const corner_t* b, float x, float y)
+{
   if (b->y < a->y || (b->y == a->y && b->x < a->x)) return -side_of(b, a, x, y);
   return (b->x - a->x) * (y - a->y) - (b->y - a->y) * (x - a->x);
 }
 
 // A point exactly on an edge belongs only to the triangle below or to the
 // right of it, so neighbours never both draw it.
-static bool is_inside(const corner_t* a, const corner_t* b, float side) {
+static bool is_inside(const corner_t* a, const corner_t* b, float side)
+{
   bool owns_edge = b->y < a->y || (b->y == a->y && b->x < a->x);
   return side > 0 || (side == 0 && owns_edge);
 }
 
-static int clamped_index(float position, int count) {
+static int clamped_index(float position, int count)
+{
   return (int)fminf(fmaxf(position * count, 0), count - 1);
 }
 
-static void sample_image(wb_image_t image, float u, float v, float rgba[4]) {
+static void sample_image(wb_image_t image, float u, float v, float rgba[4])
+{
   int column = clamped_index(u, image.width), row = clamped_index(v, image.height);
   const unsigned char* pixel = image.pixels + 4 * (row * image.width + column);
   rgba[3] = pixel[3] / 255.0f;
@@ -207,10 +231,12 @@ static void sample_image(wb_image_t image, float u, float v, float rgba[4]) {
 }
 
 static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int columns, int rows,
-                          wb_image_t image) {
+                          wb_image_t image)
+{
   float area = side_of(&a, &b, c.x, c.y);
   if (area == 0) return;
-  if (area < 0) {
+  if (area < 0)
+  {
     corner_t swap = b;
     b = c;
     c = swap;
@@ -221,8 +247,10 @@ static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int c
   int right = (int)fminf(ceilf(fmaxf(a.x, fmaxf(b.x, c.x))), columns);
   int top = (int)fminf(ceilf(fmaxf(a.y, fmaxf(b.y, c.y))), rows);
 
-  for (int column = left; column < right; column++) {
-    for (int row = bottom; row < top; row++) {
+  for (int column = left; column < right; column++)
+  {
+    for (int row = bottom; row < top; row++)
+    {
       float x = column + 0.5f, y = row + 0.5f;
       float side_ab = side_of(&a, &b, x, y), side_bc = side_of(&b, &c, x, y), side_ca = side_of(&c, &a, x, y);
       if (!is_inside(&a, &b, side_ab) || !is_inside(&b, &c, side_bc) || !is_inside(&c, &a, side_ca)) continue;
@@ -244,14 +272,17 @@ static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int c
 }
 
 void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, wb_size_t size,
-                                 wb_image_t image) {
+                                 wb_image_t image)
+{
   int columns = (int)size.width, rows = (int)size.height;
   for (int i = 0; i < columns * rows * 4; i++) data[i] = 0;
   if (rect.size.width <= 0 || rect.size.height <= 0) return;
 
-  for (int first = 0; first + 2 < self->current_array_index; first += 3) {
+  for (int first = 0; first + 2 < self->current_array_index; first += 3)
+  {
     corner_t corners[3];
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++)
+    {
       const float* position = self->vertex_array + 3 * (first + i);
       const float* tex = self->tex_array + 2 * (first + i);
       corners[i] = (corner_t){(position[0] - rect.origin.x) * columns / rect.size.width,
@@ -262,15 +293,18 @@ void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, w
   }
 }
 
-void wb_mesh_render_to_data(wb_mesh_t* self, float* data, wb_size_t size, wb_texture_t* texture) {
+void wb_mesh_render_to_data(wb_mesh_t* self, float* data, wb_size_t size, wb_texture_t* texture)
+{
   wb_rect_t visible = wb_rect(0, 0, size.width / size.height, 1);
   wb_mesh_render_rect_to_data(self, visible, data, size, wb_texture_get_image(texture));
 }
 
-wb_rect_t wb_mesh_bounds(const wb_mesh_t* self) {
+wb_rect_t wb_mesh_bounds(const wb_mesh_t* self)
+{
   if (self->current_array_index == 0) return wb_rect(0, 0, 0, 0);
   float left = INFINITY, right = -INFINITY, bottom = INFINITY, top = -INFINITY;
-  for (int i = 0; i < self->current_array_index; i++) {
+  for (int i = 0; i < self->current_array_index; i++)
+  {
     const float* position = self->vertex_array + 3 * i;
     left = fminf(left, position[0]);
     right = fmaxf(right, position[0]);
@@ -280,7 +314,8 @@ wb_rect_t wb_mesh_bounds(const wb_mesh_t* self) {
   return wb_rect(left, bottom, right - left, top - bottom);
 }
 
-void wb_mesh_add_rect(wb_mesh_t* self, wb_rect_t rect, const float colour[4]) {
+void wb_mesh_add_rect(wb_mesh_t* self, wb_rect_t rect, const float colour[4])
+{
   float left = rect.origin.x, right = left + rect.size.width;
   float bottom = rect.origin.y, top = bottom + rect.size.height;
   // Images are stored from the top down, so v is 1 at the bottom.

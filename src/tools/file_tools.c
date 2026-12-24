@@ -19,12 +19,15 @@
 #endif
 #include <stdlib.h>
 
-int wb_file_test_for_extension(const char* filename, const char* extension) {
+int wb_file_test_for_extension(const char* filename, const char* extension)
+{
   const char* file_extension = strrchr(filename, '.');
-  if (!file_extension || !extension) {
+  if (!file_extension || !extension)
+  {
     printf("File has no extension: %s\n", filename);
     return NO;
-  } else
+  }
+  else
     file_extension++;
 
   if (strcmp(file_extension, extension) == 0) return YES;
@@ -32,7 +35,8 @@ int wb_file_test_for_extension(const char* filename, const char* extension) {
 }
 
 static char* app_path;
-void wb_file_set_app_path(const char* path) {
+void wb_file_set_app_path(const char* path)
+{
   if (path == nil) return;
   if (app_path != nil) free(app_path);
   app_path = (char*)malloc(strlen(path) + 1);
@@ -41,8 +45,10 @@ void wb_file_set_app_path(const char* path) {
   printf("Set default resource path to: %s\n", app_path);
 }
 
-void wb_file_get_path(const char* filename, char* file_with_path) {
-  if (file_with_path == 0) {
+void wb_file_get_path(const char* filename, char* file_with_path)
+{
+  if (file_with_path == 0)
+  {
     printf("file_with_path unallocated in wb_file_get_path\n");
     return;
   }
@@ -54,14 +60,18 @@ void wb_file_get_path(const char* filename, char* file_with_path) {
 #if TARGET_OS_MAC || TARGET_OS_IPHONE
 
   // Use the path as given if it exists, otherwise look inside the app bundle.
-  if (access(filename, R_OK) == 0) {
+  if (access(filename, R_OK) == 0)
+  {
     snprintf(path, sizeof(path), "%s", filename);
-  } else {
+  }
+  else
+  {
     CFStringRef name = CFStringCreateWithCString(NULL, filename, kCFStringEncodingUTF8);
     CFBundleRef bundle = CFBundleGetMainBundle();
     CFURLRef url = name && bundle ? CFBundleCopyResourceURL(bundle, name, NULL, NULL) : NULL;
     if (name) CFRelease(name);
-    if (!url) {
+    if (!url)
+    {
       printf("Failed to find file: %s\n", filename);
       return;
     }
@@ -75,7 +85,8 @@ void wb_file_get_path(const char* filename, char* file_with_path) {
   else
     snprintf(path, sizeof(path), "%s", filename);
 #else
-  if (app_path == 0) {
+  if (app_path == 0)
+  {
     printf("app_path not allocated. File Search disabled.\n");
     return;
   }

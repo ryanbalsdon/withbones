@@ -14,7 +14,8 @@
     item_t* items;                                                                                           \
     int count, capacity;                                                                                     \
   } name##_t;                                                                                                \
-  static inline int name##_reserve_one(name##_t* array) {                                                    \
+  static inline int name##_reserve_one(name##_t* array)                                                      \
+  {                                                                                                          \
     if (array->count < array->capacity) return 1;                                                            \
     if (array->capacity > INT_MAX / 2) return 0;                                                             \
     int capacity = array->capacity ? array->capacity * 2 : 4;                                                \
@@ -27,7 +28,8 @@
   }
 
 // Copy first because the supplied text may point into the current string.
-static inline int wb_set_string(char** target, const char* text) {
+static inline int wb_set_string(char** target, const char* text)
+{
   if (!text) return 0;
   size_t size = strlen(text) + 1;
   char* copy = malloc(size);

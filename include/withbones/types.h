@@ -79,21 +79,24 @@ typedef struct {
 #define inline __inline
 #endif
 
-static inline wb_point_t wb_point(float x, float y) {
+static inline wb_point_t wb_point(float x, float y)
+{
   wb_point_t p;
   p.x = x;
   p.y = y;
   return p;
 }
 
-static inline wb_size_t wb_size(float width, float height) {
+static inline wb_size_t wb_size(float width, float height)
+{
   wb_size_t size;
   size.width = width;
   size.height = height;
   return size;
 }
 
-static inline wb_rect_t wb_rect(float x, float y, float width, float height) {
+static inline wb_rect_t wb_rect(float x, float y, float width, float height)
+{
   wb_rect_t rect;
   rect.origin.x = x;
   rect.origin.y = y;

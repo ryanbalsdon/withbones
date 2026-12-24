@@ -15,7 +15,8 @@ static char* ttf;
 
 // ---- Input ----
 
-static void on_key(GLFWwindow* window, int key, int scancode, int action, int mods) {
+static void on_key(GLFWwindow* window, int key, int scancode, int action, int mods)
+{
   bool is_arrow = key == GLFW_KEY_LEFT || key == GLFW_KEY_RIGHT;
   if (action == GLFW_RELEASE || (action == GLFW_REPEAT && !is_arrow)) return;
   if (key == GLFW_KEY_ESCAPE)
@@ -29,7 +30,8 @@ static void on_key(GLFWwindow* window, int key, int scancode, int action, int mo
 
 static void on_mouse_move(GLFWwindow* window, double x, double y) { move_pointer((float)x, (float)y); }
 
-static void on_mouse_button(GLFWwindow* window, int button, int action, int mods) {
+static void on_mouse_button(GLFWwindow* window, int button, int action, int mods)
+{
   if (button != GLFW_MOUSE_BUTTON_LEFT) return;
   double x, y;
   glfwGetCursorPos(window, &x, &y);
@@ -39,22 +41,26 @@ static void on_mouse_button(GLFWwindow* window, int button, int action, int mods
     release_pointer((float)x, (float)y);
 }
 
-static void on_mouse_enter(GLFWwindow* window, int entered) {
+static void on_mouse_enter(GLFWwindow* window, int entered)
+{
   // Keep dragging the timeline outside the window until the button is released.
   if (!entered && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) != GLFW_PRESS) forget_pointer();
 }
 
 // ---- Drawing ----
 
-static void update_text_images(void) {
-  for (int i = 0; i < IMAGE_COUNT; ++i) {
+static void update_text_images(void)
+{
+  for (int i = 0; i < IMAGE_COUNT; ++i)
+  {
     if (versions[i] == image_version(i)) continue;
     versions[i] = image_version(i);
     wb_texture_load_image(textures[i], image_pixels(i));
   }
 }
 
-static void draw_frame(int width, int height) {
+static void draw_frame(int width, int height)
+{
   glViewport(0, 0, width, height);
   glClearColor(0, 0, 0, 1);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -77,7 +83,8 @@ static void draw_frame(int width, int height) {
   picture_t pictures[MAX_PICTURES];
   int count = build_pictures(pictures);
   update_text_images();
-  for (int i = 0; i < count; ++i) {
+  for (int i = 0; i < count; ++i)
+  {
     if (wb_mesh_vertex_count(pictures[i].mesh) == 0) continue;
     glLoadIdentity();
     glTranslatef(pictures[i].offset.x, pictures[i].offset.y, 0);
@@ -89,7 +96,8 @@ static void draw_frame(int width, int height) {
 
 // ---- Setup ----
 
-static char* read_file(const char* folder, const char* name) {
+static char* read_file(const char* folder, const char* name)
+{
   char path[1024];
   snprintf(path, sizeof(path), "%s/%s", folder, name);
   FILE* file = fopen(path, "rb");
@@ -98,7 +106,8 @@ static char* read_file(const char* folder, const char* name) {
   long size = ftell(file);
   rewind(file);
   char* text = size >= 0 ? calloc(1, (size_t)size + 1) : NULL;
-  if (text && fread(text, 1, (size_t)size, file) != (size_t)size) {
+  if (text && fread(text, 1, (size_t)size, file) != (size_t)size)
+  {
     free(text);
     text = NULL;
   }
@@ -106,14 +115,16 @@ static char* read_file(const char* folder, const char* name) {
   return text;
 }
 
-static void load_texture(image_name_t image, const char* folder, const char* name) {
+static void load_texture(image_name_t image, const char* folder, const char* name)
+{
   char path[1024];
   snprintf(path, sizeof(path), "%s/%s", folder, name);
   wb_texture_load(textures[image], path);
 }
 
 // Needs a current OpenGL context for the textures.
-static bool load_assets(const char* assets) {
+static bool load_assets(const char* assets)
+{
   char* json = read_file(assets, "dino.json");
   ttf = read_file(assets, "TitanOne-Regular.ttf");
   bool loaded = json && ttf && start_interface(json, ttf, "OpenGL");
@@ -132,25 +143,30 @@ static bool load_assets(const char* assets) {
   return true;
 }
 
-static void free_assets(void) {
+static void free_assets(void)
+{
   for (int i = 0; i < IMAGE_COUNT; ++i)
     if (textures[i]) wb_texture_free(textures[i]);
   stop_interface();
   free(ttf);
 }
 
-int main(int argc, char** argv) {
-  if (argc != 2) {
+int main(int argc, char** argv)
+{
+  if (argc != 2)
+  {
     fprintf(stderr, "Usage: %s <shared/assets folder>\n", argv[0]);
     return 1;
   }
-  if (!glfwInit()) {
+  if (!glfwInit())
+  {
     fprintf(stderr, "Cannot start GLFW\n");
     return 1;
   }
   glfwWindowHint(GLFW_SAMPLES, 4);
   GLFWwindow* window = glfwCreateWindow(1000, 860, "WithBones", NULL, NULL);
-  if (!window) {
+  if (!window)
+  {
     fprintf(stderr, "Cannot open an OpenGL window\n");
     glfwTerminate();
     return 1;
@@ -160,19 +176,23 @@ int main(int argc, char** argv) {
   GLFWcursor* hand = glfwCreateStandardCursor(GLFW_HAND_CURSOR);
 
   bool loaded = load_assets(argv[1]);
-  if (loaded) {
+  if (loaded)
+  {
     glfwSetKeyCallback(window, on_key);
     glfwSetCursorPosCallback(window, on_mouse_move);
     glfwSetMouseButtonCallback(window, on_mouse_button);
     glfwSetCursorEnterCallback(window, on_mouse_enter);
     printf("Keys: 1 walk, 2 jump, 3 run, 4 clock, X explode, R rain,\n"
            "Space play or pause, Left and Right step, Esc quit.\n");
-  } else {
+  }
+  else
+  {
     fprintf(stderr, "Cannot load the demo from %s\n", argv[1]);
   }
 
   double last = glfwGetTime();
-  while (loaded && !glfwWindowShouldClose(window)) {
+  while (loaded && !glfwWindowShouldClose(window))
+  {
     // The window is measured in points and the framebuffer in pixels.
     int width, height, pixel_width, pixel_height;
     glfwGetWindowSize(window, &width, &height);

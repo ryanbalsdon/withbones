@@ -13,14 +13,16 @@ static bool playing;
 static const char* renderer_name;
 static wb_mesh_t *backdrop, *panels, *title, *labels;
 
-static void start_clip(int index) {
+static void start_clip(int index)
+{
   clip = index;
   duration = select_clip(index);
   clip_time = 0;
   playing = true;
 }
 
-static void pause_at(float new_time) {
+static void pause_at(float new_time)
+{
   playing = false;
   clip_time = fmaxf(duration > 0 ? fminf(new_time, duration) : new_time, 0);
 }
@@ -30,7 +32,8 @@ static void pause_at(float new_time) {
 // The first ones choose a clip.
 enum { BUTTON_EXPLODE = CLIP_COUNT, BUTTON_RAIN, BUTTON_PLAY, BUTTON_COUNT };
 
-static const char* button_label(int button) {
+static const char* button_label(int button)
+{
   static const char* const names[] = {"Walk", "Jump", "Run", "Clock", "Explode", "Rain"};
   if (button == BUTTON_PLAY) return playing ? "Pause" : "Play";
   return names[button];
@@ -38,7 +41,8 @@ static const char* button_label(int button) {
 
 static bool is_button_on(int button) { return button == clip || (button == BUTTON_RAIN && is_raining()); }
 
-static void push_button(int button) {
+static void push_button(int button)
+{
   if (button < CLIP_COUNT) start_clip(button);
   if (button == BUTTON_EXPLODE) explode(clip_time);
   if (button == BUTTON_RAIN) toggle_rain();
@@ -65,7 +69,8 @@ static struct {
 static wb_rect_t stage(void) { return wb_rect(0, 0, SCENE_WIDTH, SCENE_HEIGHT); }
 
 // Text is measured in units, so its size has to be set first.
-static void set_unit(float scene_width) {
+static void set_unit(float scene_width)
+{
   layout.unit = SCENE_WIDTH / scene_width;
   float pixels_per_unit = layout.pixels_per_point / layout.unit;
   set_text_size(TEXT_TITLE, title_points * layout.unit, pixels_per_unit);
@@ -74,14 +79,17 @@ static void set_unit(float scene_width) {
 }
 
 // Fills rows from the left, with the play button at the far right. Returns how many.
-static int place_buttons(void) {
+static int place_buttons(void)
+{
   const float u = layout.unit, padding = (SCENE_WIDTH / u < 440 ? 10 : 16) * u;
   float x = 0;
   int rows = 1;
-  for (int i = 0; i < BUTTON_COUNT; ++i) {
+  for (int i = 0; i < BUTTON_COUNT; ++i)
+  {
     // Wide enough for either label, so the button does not change size.
     float width = 2 * padding + text_width(TEXT_LABEL, i == BUTTON_PLAY ? "Pause" : button_label(i));
-    if (x + width > SCENE_WIDTH && x > 0) {
+    if (x + width > SCENE_WIDTH && x > 0)
+    {
       x = 0;
       ++rows;
     }
@@ -93,7 +101,8 @@ static int place_buttons(void) {
   return rows;
 }
 
-void resize_interface(float width, float height, float pixels_per_point) {
+void resize_interface(float width, float height, float pixels_per_point)
+{
   if (width == layout.width && height == layout.height && pixels_per_point == layout.pixels_per_point) return;
   if (!(width > 0 && height > 0 && pixels_per_point > 0)) return;
   layout.width = width;
@@ -102,7 +111,8 @@ void resize_interface(float width, float height, float pixels_per_point) {
 
   // A narrower scene can need another row of buttons, so settle in a few steps.
   float scene_width = fmaxf(fminf(width - 2 * margin, widest_scene), 100), controls = 0, total = 0;
-  for (int attempt = 0; attempt < 4; ++attempt) {
+  for (int attempt = 0; attempt < 4; ++attempt)
+  {
     set_unit(scene_width);
     controls = gap + place_buttons() * (button_height + row_gap) - row_gap + gap + timeline_height;
     total = header_height + scene_width * SCENE_HEIGHT / SCENE_WIDTH + controls;
@@ -126,34 +136,40 @@ wb_rect_t visible_rect(void) { return layout.visible; }
 enum { NOTHING = -1, TIMELINE = BUTTON_COUNT };
 static int hovered = NOTHING, held = NOTHING;
 
-static bool contains(wb_rect_t rect, wb_point_t point) {
+static bool contains(wb_rect_t rect, wb_point_t point)
+{
   return point.x >= rect.origin.x && point.x < rect.origin.x + rect.size.width && point.y >= rect.origin.y &&
          point.y < rect.origin.y + rect.size.height;
 }
 
-static wb_point_t point_in_scene(float x, float y) {
+static wb_point_t point_in_scene(float x, float y)
+{
   return wb_point(layout.visible.origin.x + x * layout.unit,
                   layout.visible.origin.y + layout.visible.size.height - y * layout.unit);
 }
 
-static int control_at(wb_point_t point) {
+static int control_at(wb_point_t point)
+{
   for (int i = 0; i < BUTTON_COUNT; ++i)
     if (contains(layout.buttons[i], point)) return i;
   return duration > 0 && contains(layout.timeline, point) ? TIMELINE : NOTHING;
 }
 
-void move_pointer(float x, float y) {
+void move_pointer(float x, float y)
+{
   wb_point_t point = point_in_scene(x, y);
   hovered = control_at(point);
   if (held == TIMELINE) pause_at(point.x / layout.timeline.size.width * duration);
 }
 
-void press_pointer(float x, float y) {
+void press_pointer(float x, float y)
+{
   held = control_at(point_in_scene(x, y));
   move_pointer(x, y);
 }
 
-void release_pointer(float x, float y) {
+void release_pointer(float x, float y)
+{
   move_pointer(x, y);
   int released = held;
   held = NOTHING;
@@ -163,7 +179,8 @@ void release_pointer(float x, float y) {
 void forget_pointer(void) { hovered = held = NOTHING; }
 bool is_pointer_on_control(void) { return hovered != NOTHING || held == TIMELINE; }
 
-void press_key(char key) {
+void press_key(char key)
+{
   const float step = 1 / 60.0f;
   if (key >= '1' && key < '1' + CLIP_COUNT) push_button(key - '1');
   if (key == 'X') push_button(BUTTON_EXPLODE);
@@ -177,12 +194,14 @@ void press_key(char key) {
 
 static colour_t page, light, red;
 
-static void add_label(const char* text, float x, float middle, colour_t colour) {
+static void add_label(const char* text, float x, float middle, colour_t colour)
+{
   // Letters without tails look centred when the baseline is this far below.
   add_text(TEXT_LABEL, labels, text, wb_point(x, middle - 0.3f * text_height(TEXT_LABEL)), colour.rgba);
 }
 
-static void build_backdrop(void) {
+static void build_backdrop(void)
+{
   const wb_point_t centre = {SCENE_WIDTH / 2, SCENE_HEIGHT / 2};
   const colour_t shadow = colour_from(0x000000, 0.267f);
   // Just large enough for the ellipse to reach the corners of the scene.
@@ -193,13 +212,15 @@ static void build_backdrop(void) {
 }
 
 // Covers whatever flew out of the scene.
-static void build_surround(void) {
+static void build_surround(void)
+{
   const float u = layout.unit, everywhere = layout.visible.size.width + layout.visible.size.height;
   add_frame(panels, stage(), 14 * u, everywhere, page);
   add_frame(panels, stage(), 14 * u, u, colour_from(0x374043, 1));
 }
 
-static void build_header(void) {
+static void build_header(void)
+{
   const float middle = SCENE_HEIGHT + header_height / 2 * layout.unit;
   wb_point_t pen = {0, middle - 0.3f * text_height(TEXT_TITLE)};
   pen.x += add_text(TEXT_TITLE, title, "With", pen, light.rgba);
@@ -208,8 +229,10 @@ static void build_header(void) {
             colour_from(0xAAB7B7, 1));
 }
 
-static void build_buttons(void) {
-  for (int i = 0; i < BUTTON_COUNT; ++i) {
+static void build_buttons(void)
+{
+  for (int i = 0; i < BUTTON_COUNT; ++i)
+  {
     const wb_rect_t rect = layout.buttons[i];
     const bool on = is_button_on(i), pressed = held == i && hovered == i;
     unsigned fill = on ? 0xFF826D : pressed ? 0x55646A : hovered == i ? 0x404C50 : 0x273033;
@@ -222,7 +245,8 @@ static void build_buttons(void) {
   }
 }
 
-static void build_timeline(void) {
+static void build_timeline(void)
+{
   if (duration <= 0) return;
   const wb_rect_t area = layout.timeline;
   const float u = layout.unit, middle = area.origin.y + area.size.height / 2,
@@ -239,7 +263,8 @@ static void build_timeline(void) {
   add_label(text, SCENE_WIDTH - text_width(TEXT_LABEL, text), middle, colour_from(0xAAB7B7, 1));
 }
 
-int build_pictures(picture_t pictures[MAX_PICTURES]) {
+int build_pictures(picture_t pictures[MAX_PICTURES])
+{
   page = colour_from(0x111516, 1);
   light = colour_from(0xF7F3EA, 1);
   red = colour_from(0xFF7561, 1);
@@ -265,14 +290,16 @@ int build_pictures(picture_t pictures[MAX_PICTURES]) {
   return count;
 }
 
-wb_image_t image_pixels(image_name_t image) {
+wb_image_t image_pixels(image_name_t image)
+{
   return image >= IMAGE_TITLE ? text_image(image - IMAGE_TITLE) : (wb_image_t){0};
 }
 int image_version(image_name_t image) { return image >= IMAGE_TITLE ? text_version(image - IMAGE_TITLE) : 0; }
 
 // ---- Running ----
 
-bool start_interface(const char* json, const void* ttf, const char* renderer) {
+bool start_interface(const char* json, const void* ttf, const char* renderer)
+{
   stop_interface();
   renderer_name = renderer;
   wb_mesh_t** const meshes[] = {&backdrop, &panels, &title, &labels};
@@ -284,7 +311,8 @@ bool start_interface(const char* json, const void* ttf, const char* renderer) {
   return true;
 }
 
-void stop_interface(void) {
+void stop_interface(void)
+{
   wb_mesh_t** const meshes[] = {&backdrop, &panels, &title, &labels};
   for (int i = 0; i < 4; ++i)
     if (*meshes[i]) *meshes[i] = wb_mesh_free(*meshes[i]);
@@ -293,7 +321,8 @@ void stop_interface(void) {
   forget_pointer();
 }
 
-void advance_interface(float delta) {
+void advance_interface(float delta)
+{
   // Skip ahead no further than this if the window was hidden.
   delta = fminf(fmaxf(delta, 0), 0.1f);
   if (playing) clip_time = duration > 0 ? fmodf(clip_time + delta, duration) : clip_time + delta;

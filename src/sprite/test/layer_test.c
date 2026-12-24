@@ -5,12 +5,14 @@
 static wb_layer_t *root, *copy;
 static wb_mesh_t* mesh;
 
-static void set_quad(wb_layer_t* layer, float low) {
+static void set_quad(wb_layer_t* layer, float low)
+{
   for (int i = 0; i < 4; i++)
     wb_layer_set_vertex(layer, i, i % 2 ? 1 : low, i / 2 ? 1 : low, WB_FOLLOW_MODE_INDEPENDENT);
 }
 
-void setUp(void) {
+void setUp(void)
+{
   root = wb_layer_alloc();
   mesh = wb_mesh_alloc();
   TEST_ASSERT_NOT_NULL(root);
@@ -19,20 +21,23 @@ void setUp(void) {
   set_quad(root, 0);
 }
 
-void tearDown(void) {
+void tearDown(void)
+{
   if (copy) copy = wb_layer_free(copy);
   root = wb_layer_free(root);
   mesh = wb_mesh_free(mesh);
 }
 
-static wb_layer_t* add_child(wb_layer_t* parent, const char* name) {
+static wb_layer_t* add_child(wb_layer_t* parent, const char* name)
+{
   wb_layer_t* child = wb_layer_new_child(parent);
   wb_layer_set_name(child, name);
   set_quad(child, 0.5f);
   return child;
 }
 
-static void test_recursive_lookup_and_reset(void) {
+static void test_recursive_lookup_and_reset(void)
+{
   wb_layer_t* bob = add_child(root, "bob");
   wb_layer_t* billy = add_child(root, "billy");
   wb_layer_t* joe = add_child(root, "joe");
@@ -47,7 +52,8 @@ static void test_recursive_lookup_and_reset(void) {
   TEST_ASSERT_NULL(wb_layer_find_layer_with_name(root, "bob"));
 }
 
-static void assert_quad(const float* xyz, float low, float high) {
+static void assert_quad(const float* xyz, float low, float high)
+{
   // clang-format off
   const float expected[] = {
     low, low, 0,  high, low, 0,   high, high, 0,
@@ -57,7 +63,8 @@ static void assert_quad(const float* xyz, float low, float high) {
   TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-6f, expected, xyz, 18);
 }
 
-static void test_unit_quad_covers_every_pixel(void) {
+static void test_unit_quad_covers_every_pixel(void)
+{
   wb_layer_render_to_mesh(root, mesh);
   TEST_ASSERT_EQUAL_INT(6, wb_mesh_vertex_count(mesh));
   assert_quad(wb_mesh_get_vertex_buffer(mesh), 0, 1);
@@ -67,20 +74,23 @@ static void test_unit_quad_covers_every_pixel(void) {
   TEST_ASSERT_EACH_EQUAL_FLOAT(1, pixels, 16);
 }
 
-static void add_scale(wb_layer_t* layer, const char* name, float factor) {
+static void add_scale(wb_layer_t* layer, const char* name, float factor)
+{
   wb_animation_t* clip = wb_layer_new_animation(layer, name);
   wb_keyframe_t* key = wb_animation_new_keyframe(clip, WB_KEYFRAME_TYPE_SCALE, 0);
   key->x = key->y = factor;
 }
 
-static void add_animated_child(void) {
+static void add_animated_child(void)
+{
   wb_layer_t* child = add_child(root, "child");
   add_scale(root, "grow", 2);
   add_scale(root, "shrink child", 2);
   add_scale(child, "shrink child", 0.1f);
 }
 
-static void assert_pose(wb_layer_t* parent, float parent_high, float child_low, float child_high) {
+static void assert_pose(wb_layer_t* parent, float parent_high, float child_low, float child_high)
+{
   wb_layer_set_time(parent, 0);
   wb_layer_render_to_mesh(parent, mesh);
   TEST_ASSERT_EQUAL_INT(12, wb_mesh_vertex_count(mesh));
@@ -89,14 +99,16 @@ static void assert_pose(wb_layer_t* parent, float parent_high, float child_low, 
   assert_quad(vertices + 18, child_low, child_high);
 }
 
-static void test_child_inherits_parent_scale(void) {
+static void test_child_inherits_parent_scale(void)
+{
   add_animated_child();
   assert_pose(root, 1, 0.5f, 1);
   wb_layer_reset_animation_selection(root, "grow");
   assert_pose(root, 2, 1, 2);
 }
 
-static void test_replacing_selection_clears_child_scale(void) {
+static void test_replacing_selection_clears_child_scale(void)
+{
   add_animated_child();
   wb_layer_reset_animation_selection(root, "shrink child");
   assert_pose(root, 2, 0.1f, 0.2f);
@@ -104,7 +116,8 @@ static void test_replacing_selection_clears_child_scale(void) {
   assert_pose(root, 2, 1, 2);
 }
 
-static void test_removing_one_selection_preserves_the_other(void) {
+static void test_removing_one_selection_preserves_the_other(void)
+{
   add_animated_child();
   wb_layer_reset_animation_selection(root, "grow");
   wb_layer_add_animation_selection(root, "shrink child", 0);
@@ -113,7 +126,8 @@ static void test_removing_one_selection_preserves_the_other(void) {
   assert_pose(root, 2, 0.1f, 0.2f);
 }
 
-static void test_linked_vertex_uses_immediate_parent_transform(void) {
+static void test_linked_vertex_uses_immediate_parent_transform(void)
+{
   wb_layer_t* child = add_child(root, "child");
   wb_layer_t* tip = add_child(child, "tip");
   add_scale(child, "grow", 2);
@@ -129,7 +143,8 @@ static void test_linked_vertex_uses_immediate_parent_transform(void) {
   TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, vertices, 6);
 }
 
-static void test_round_trip_preserves_hierarchy_tracks_and_geometry(void) {
+static void test_round_trip_preserves_hierarchy_tracks_and_geometry(void)
+{
   add_animated_child();
   copy = wb_layer_alloc();
   ROUND_TRIP(wb_layer, root, copy);
@@ -146,7 +161,8 @@ static void test_round_trip_preserves_hierarchy_tracks_and_geometry(void) {
   assert_pose(copy, 4, 0.2f, 0.4f);
 }
 
-int main(void) {
+int main(void)
+{
   UNITY_BEGIN();
   RUN_TEST(test_recursive_lookup_and_reset);
   RUN_TEST(test_unit_quad_covers_every_pixel);

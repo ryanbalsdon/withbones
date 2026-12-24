@@ -7,7 +7,8 @@
 
 // Write an object to text and parse it back for a complete round trip.
 #define ROUND_TRIP(name, source, target)                                                                     \
-  do {                                                                                                       \
+  do                                                                                                         \
+  {                                                                                                          \
     yyjson_mut_doc* written = yyjson_mut_doc_new(NULL);                                                      \
     yyjson_mut_val* object = yyjson_mut_obj(written);                                                        \
     yyjson_mut_doc_set_root(written, object);                                                                \

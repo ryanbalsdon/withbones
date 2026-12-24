@@ -23,23 +23,27 @@ static struct {
 };
 static const void* file;
 
-static void bake(text_style_t style) {
+static void bake(text_style_t style)
+{
   styles[style].font = wb_font_bake(styles[style].memory, styles[style].memory_size, file,
                                     styles[style].pixels, styles[style].characters);
   ++styles[style].version;
 }
 
-bool load_text(const void* ttf) {
+bool load_text(const void* ttf)
+{
   file = ttf;
   bool loaded = true;
-  for (int style = 0; style < TEXT_STYLE_COUNT; ++style) {
+  for (int style = 0; style < TEXT_STYLE_COUNT; ++style)
+  {
     bake(style);
     loaded = loaded && styles[style].font;
   }
   return loaded;
 }
 
-void set_text_size(text_style_t style, float height, float pixels_per_unit) {
+void set_text_size(text_style_t style, float height, float pixels_per_unit)
+{
   styles[style].height = height;
   float pixels = fminf(fmaxf(roundf(height * pixels_per_unit), 6), styles[style].largest);
   if (pixels == styles[style].pixels) return;
@@ -49,12 +53,14 @@ void set_text_size(text_style_t style, float height, float pixels_per_unit) {
 
 float text_height(text_style_t style) { return styles[style].height; }
 
-float text_width(text_style_t style, const char* text) {
+float text_width(text_style_t style, const char* text)
+{
   return wb_font_text_width(styles[style].font, text, styles[style].height);
 }
 
 float add_text(text_style_t style, wb_mesh_t* mesh, const char* text, wb_point_t baseline,
-               const float colour[4]) {
+               const float colour[4])
+{
   return wb_font_add_text(styles[style].font, mesh, text, styles[style].height, baseline, colour, NULL);
 }
 
