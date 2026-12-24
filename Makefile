@@ -31,7 +31,7 @@ build/%.o: %.c
 
 # Only the library and its own tests can see the private headers.
 $(objects) $(filter build/src/%,$(tests:%=%.o)): CPPFLAGS += -Isrc/include
-$(tests:%=%.o): CPPFLAGS += -Ivendor/unity/src -Ivendor/fff
+$(tests:%=%.o): CPPFLAGS += -Ivendor/unity/src
 
 $(tests): build/%: build/%.o $(unity) build/libwithbones.a
 	$(CC) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(LDLIBS) -o $@

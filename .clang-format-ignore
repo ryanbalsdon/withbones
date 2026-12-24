@@ -1,0 +1,6 @@
+# Other people's code keeps its own style.
+vendor/*
+src/texture/soil/*
+src/include/SOIL.h
+src/include/image_*
+src/include/stb*

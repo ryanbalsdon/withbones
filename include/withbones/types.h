@@ -19,7 +19,6 @@
  *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
 #include <float.h>
 #include <stdbool.h>
 
@@ -45,8 +44,6 @@
 #define M_SQRT_2 0.707106781186547524401
 #endif
 
-#define tmalloc(TYPE) ((TYPE*)malloc(sizeof(TYPE)))
-
 #ifndef YES
 #define YES 1
 #endif
@@ -64,46 +61,45 @@
 #endif
 
 typedef struct {
-    float x;
-    float y;
+  float x;
+  float y;
 } wb_point_t;
 
 typedef struct {
-    float width;
-    float height;
+  float width;
+  float height;
 } wb_size_t;
 
 typedef struct {
-    wb_point_t origin;
-    wb_size_t size;
+  wb_point_t origin;
+  wb_size_t size;
 } wb_rect_t;
 
 #ifdef _MSC_VER
 #define inline __inline
 #endif
 
-
 static inline wb_point_t wb_point(float x, float y) {
-    wb_point_t p;
-    p.x = x;
-    p.y = y;
-    return p;
+  wb_point_t p;
+  p.x = x;
+  p.y = y;
+  return p;
 }
 
 static inline wb_size_t wb_size(float width, float height) {
-    wb_size_t size;
-    size.width = width;
-    size.height = height;
-    return size;
+  wb_size_t size;
+  size.width = width;
+  size.height = height;
+  return size;
 }
 
 static inline wb_rect_t wb_rect(float x, float y, float width, float height) {
-    wb_rect_t rect;
-    rect.origin.x = x;
-    rect.origin.y = y;
-    rect.size.width = width;
-    rect.size.height = height;
-    return rect;
+  wb_rect_t rect;
+  rect.origin.x = x;
+  rect.origin.y = y;
+  rect.size.width = width;
+  rect.size.height = height;
+  return rect;
 }
 
 #endif

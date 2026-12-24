@@ -12,7 +12,7 @@
 EXPORT void* new_buffer(int size) { return malloc(size); }
 EXPORT int start(const char* json, const void* ttf) { return start_interface(json, ttf, "WebGL"); }
 EXPORT void set_skin_pixels(const unsigned char* pixels, int width, int height) {
-    set_skin((wb_image_t){pixels, width, height});
+  set_skin((wb_image_t){pixels, width, height});
 }
 
 EXPORT float view_left(void) { return visible_rect().origin.x; }
@@ -22,8 +22,8 @@ EXPORT float view_height(void) { return visible_rect().size.height; }
 
 static picture_t pictures[MAX_PICTURES];
 EXPORT int next_frame(float delta) {
-    advance_interface(delta);
-    return build_pictures(pictures);
+  advance_interface(delta);
+  return build_pictures(pictures);
 }
 EXPORT int corner_count(int i) { return wb_mesh_vertex_count(pictures[i].mesh); }
 EXPORT const float* positions(int i) { return wb_mesh_get_vertex_buffer(pictures[i].mesh); }

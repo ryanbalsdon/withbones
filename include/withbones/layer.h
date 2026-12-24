@@ -32,18 +32,18 @@
 #include <withbones/matrix.h>
 
 typedef enum {
-	WB_FOLLOW_MODE_INDEPENDENT = 0,
-	WB_FOLLOW_MODE_LINK_PARENT,
-	WB_FOLLOW_MODE_LINK_CHILD0,
-	WB_FOLLOW_MODE_LINK_CHILD1,
-	WB_FOLLOW_MODE_LINK_CHILD2,
-	WB_FOLLOW_MODE_LINK_CHILD3,
-	WB_FOLLOW_MODE_FOLLOW_PARENT,
-	WB_FOLLOW_MODE_FOLLOW_CHILD0,
-	WB_FOLLOW_MODE_FOLLOW_CHILD1,
-	WB_FOLLOW_MODE_FOLLOW_CHILD2,
-	WB_FOLLOW_MODE_FOLLOW_CHILD3,
-	WB_FOLLOW_MODE_COUNT
+  WB_FOLLOW_MODE_INDEPENDENT = 0,
+  WB_FOLLOW_MODE_LINK_PARENT,
+  WB_FOLLOW_MODE_LINK_CHILD0,
+  WB_FOLLOW_MODE_LINK_CHILD1,
+  WB_FOLLOW_MODE_LINK_CHILD2,
+  WB_FOLLOW_MODE_LINK_CHILD3,
+  WB_FOLLOW_MODE_FOLLOW_PARENT,
+  WB_FOLLOW_MODE_FOLLOW_CHILD0,
+  WB_FOLLOW_MODE_FOLLOW_CHILD1,
+  WB_FOLLOW_MODE_FOLLOW_CHILD2,
+  WB_FOLLOW_MODE_FOLLOW_CHILD3,
+  WB_FOLLOW_MODE_COUNT
 } wb_follow_mode_t;
 
 typedef struct wb_layer wb_layer_t;
@@ -71,7 +71,5 @@ wb_animation_t* wb_layer_get_animation(wb_layer_t* self, const char* animation_n
 void wb_layer_add_animation_selection(wb_layer_t* self, const char* animation_name, float start_time);
 void wb_layer_remove_animation_selection(wb_layer_t* self, const char* animation_name);
 void wb_layer_reset_animation_selection(wb_layer_t* self, const char* animation_name);
-
-
 
 #endif /* WB_LAYER_H */

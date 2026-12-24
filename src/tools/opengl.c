@@ -20,6 +20,4 @@
 #include "opengl.h"
 #include <time.h>
 
-float wb_get_absolute_time() {
-    return ((float)clock())/(float)CLOCKS_PER_SEC;
-}
+float wb_get_absolute_time() { return ((float)clock()) / (float)CLOCKS_PER_SEC; }

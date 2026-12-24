@@ -59,13 +59,12 @@ void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id);
 
 // Draws into width * height RGBA floats without OpenGL. Colours are
 // premultiplied by alpha. The pixel at (x, y) starts at data[4 * (x * height + y)],
-// with y pointing up. renderToData shows one unit from bottom to top.
+// with y pointing up. wb_mesh_render_to_data shows one unit from bottom to top.
 void wb_mesh_render_to_data(wb_mesh_t* self, float* data, wb_size_t size, wb_texture_t* texture);
-void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, wb_size_t size, wb_image_t image);
+void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, wb_size_t size,
+                                 wb_image_t image);
 
 void wb_mesh_change_capacity_to(wb_mesh_t* self, int new_capacity);
 void wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity);
-
-
 
 #endif /* WB_MESH_H */

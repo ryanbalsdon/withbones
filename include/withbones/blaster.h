@@ -36,56 +36,56 @@
 #include <withbones/sprite.h>
 
 typedef struct {
-    wb_point_t position;
-    wb_point_t velocity;
-    float colour[4];
-    float size;         // current width
-    float life;         // time left
-    float launch_size;
-    float launch_life;
-    bool immortal;      // ignores age and gravity until its first bounce
+  wb_point_t position;
+  wb_point_t velocity;
+  float colour[4];
+  float size; // current width
+  float life; // time left
+  float launch_size;
+  float launch_life;
+  bool immortal; // ignores age and gravity until its first bounce
 } wb_particle_t;
 
 typedef struct {
-    wb_point_t position;
-    wb_point_t velocity;
-    float colour[4];
-    float size;
-    float spray_angle;      // width of the cone of fire, in radians
-    wb_size_t spray_source; // particles start anywhere in this box around the position
-    float scatter;          // speed of an extra kick in a random direction, at most
-    bool immortal;
+  wb_point_t position;
+  wb_point_t velocity;
+  float colour[4];
+  float size;
+  float spray_angle;      // width of the cone of fire, in radians
+  wb_size_t spray_source; // particles start anywhere in this box around the position
+  float scatter;          // speed of an extra kick in a random direction, at most
+  bool immortal;
 } wb_cannon_t;
 
 // Change these at any time. Particles take their life and size at launch.
 typedef struct {
-    float life;                 // each particle lasts between 90% and 100% of this
-    float size_scale;           // round textures look best a little above 1
-    float launches_per_second;  // 0 fires only when launch is called
-    wb_point_t gravity;         // acceleration
+  float life;                // each particle lasts between 90% and 100% of this
+  float size_scale;          // round textures look best a little above 1
+  float launches_per_second; // 0 fires only when launch is called
+  wb_point_t gravity;        // acceleration
 
-    wb_point_t floor_position;  // any point on the floor
-    wb_point_t floor_normal;    // points away from the floor. (0, 0) means no floor
-    float floor_bounciness;     // 0 slides along the floor and 1 keeps all its speed
-    // From 0 to 1. A rough floor weakens each bounce by a random amount and sends
-    // it off to one side, so particles do not all peak in a line. 0 is smooth.
-    float floor_roughness;
+  wb_point_t floor_position; // any point on the floor
+  wb_point_t floor_normal;   // points away from the floor. (0, 0) means no floor
+  float floor_bounciness;    // 0 slides along the floor and 1 keeps all its speed
+  // From 0 to 1. A rough floor weakens each bounce by a random amount and sends
+  // it off to one side, so particles do not all peak in a line. 0 is smooth.
+  float floor_roughness;
 
-    // Kicks each particle of a stamp in a random direction, by up to this fraction
-    // of the burst's speed. It hides the grid in organic shapes. Set it to 0 to
-    // keep the pieces in line, for things like buildings. Used when stamping.
-    float burst_scatter;
+  // Kicks each particle of a stamp in a random direction, by up to this fraction
+  // of the burst's speed. It hides the grid in organic shapes. Set it to 0 to
+  // keep the pieces in line, for things like buildings. Used when stamping.
+  float burst_scatter;
 
-    bool shrink;    // particles shrink away as they age
-    bool fade;      // particles turn transparent as they age
-    bool ease_out;  // shrink and fade slowly at first instead of evenly
+  bool shrink;   // particles shrink away as they age
+  bool fade;     // particles turn transparent as they age
+  bool ease_out; // shrink and fade slowly at first instead of evenly
 } wb_blaster_settings_t;
 
 // How to blow up a stamp.
 typedef struct {
-    int resolution;     // particles along the longer side, up to 1024
-    float speed;        // for a particle one half-width from the centre. Further ones are faster
-    wb_point_t centre;  // of the blast, from (0, 0) at the lower left to (1, 1)
+  int resolution;    // particles along the longer side, up to 1024
+  float speed;       // for a particle one half-width from the centre. Further ones are faster
+  wb_point_t centre; // of the blast, from (0, 0) at the lower left to (1, 1)
 } wb_burst_t;
 
 typedef struct wb_blaster wb_blaster_t;
@@ -106,8 +106,8 @@ int wb_blaster_add_rain(wb_blaster_t* self, wb_point_t left, wb_point_t right, f
 // The rectangle is where the image is drawn.
 int wb_blaster_add_image(wb_blaster_t* self, wb_image_t image, wb_rect_t rect, wb_burst_t burst);
 // Stamps a mesh such as a sprite's pose, wearing the image as its texture.
-int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image,
-                        wb_point_t lower_left, wb_burst_t burst);
+int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, wb_point_t lower_left,
+                        wb_burst_t burst);
 #ifndef WB_MESH_ONLY
 int wb_blaster_add_texture(wb_blaster_t* self, wb_texture_t* texture, wb_rect_t rect, wb_burst_t burst);
 // Stamps the current pose where wb_sprite_render_at_point would draw it.

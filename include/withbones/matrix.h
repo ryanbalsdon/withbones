@@ -21,24 +21,24 @@
 #define WB_MATRIX_H
 
 typedef struct {
-	union {
-		float data[16];
-		struct {
-			float m11, m12, m13, m14;
-			float m21, m22, m23, m24;
-			float m31, m32, m33, m34;
-			float m41, m42, m43, m44;
-		};
-	};
+  union {
+    float data[16];
+    struct {
+      float m11, m12, m13, m14;
+      float m21, m22, m23, m24;
+      float m31, m32, m33, m34;
+      float m41, m42, m43, m44;
+    };
+  };
 } wb_matrix_t;
 
 typedef struct {
-	union {
-		float data[3];
-		struct {
-			float x, y, z;
-		};
-	};
+  union {
+    float data[3];
+    struct {
+      float x, y, z;
+    };
+  };
 } wb_vertex_t;
 
 wb_vertex_t wb_vertex(float x, float y, float z);
@@ -48,8 +48,10 @@ wb_matrix_t wb_matrix_identity(void);
 
 wb_vertex_t* wb_matrix_transform_vertex(const wb_matrix_t* matrix, wb_vertex_t* vertex);
 wb_matrix_t* wb_matrix_init_with_gl_buffer(wb_matrix_t* matrix);
-wb_matrix_t* wb_matrix_blend_matrix(wb_matrix_t* matrix, wb_matrix_t* matrix_to_blend, float ratio, wb_matrix_t* output);
-wb_matrix_t* wb_matrix_transform(wb_matrix_t* matrix, wb_vertex_t translation, wb_vertex_t center, wb_vertex_t scale, wb_vertex_t rotation);
+wb_matrix_t* wb_matrix_blend_matrix(wb_matrix_t* matrix, wb_matrix_t* matrix_to_blend, float ratio,
+                                    wb_matrix_t* output);
+wb_matrix_t* wb_matrix_transform(wb_matrix_t* matrix, wb_vertex_t translation, wb_vertex_t center,
+                                 wb_vertex_t scale, wb_vertex_t rotation);
 wb_matrix_t* wb_matrix_init_identity(wb_matrix_t* matrix);
 
 #endif /* WB_MATRIX_H */

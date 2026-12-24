@@ -33,12 +33,20 @@ void press_key(char key);
 
 // ---- Drawing ----
 
-typedef enum { IMAGE_NONE, IMAGE_SKIN, IMAGE_DOT, IMAGE_TITLE, IMAGE_LABEL, IMAGE_CLOCK, IMAGE_COUNT } image_name_t;
+typedef enum {
+  IMAGE_NONE,
+  IMAGE_SKIN,
+  IMAGE_DOT,
+  IMAGE_TITLE,
+  IMAGE_LABEL,
+  IMAGE_CLOCK,
+  IMAGE_COUNT
+} image_name_t;
 
 typedef struct {
-    wb_mesh_t* mesh;
-    wb_point_t offset;  // add this to every corner
-    image_name_t image; // IMAGE_NONE means plain white
+  wb_mesh_t* mesh;
+  wb_point_t offset;  // add this to every corner
+  image_name_t image; // IMAGE_NONE means plain white
 } picture_t;
 
 enum { MAX_PICTURES = 8 };

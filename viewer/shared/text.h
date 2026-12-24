@@ -16,7 +16,8 @@ float text_height(text_style_t style);
 
 float text_width(text_style_t style, const char* text);
 // Returns the width. The baseline starts at the left.
-float add_text(text_style_t style, wb_mesh_t* mesh, const char* text, wb_point_t baseline, const float colour[4]);
+float add_text(text_style_t style, wb_mesh_t* mesh, const char* text, wb_point_t baseline,
+               const float colour[4]);
 
 wb_image_t text_image(text_style_t style);
 // Goes up whenever the image is baked again.

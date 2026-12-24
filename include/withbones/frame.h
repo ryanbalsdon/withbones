@@ -20,7 +20,6 @@
 #ifndef WB_FRAME_H
 #define WB_FRAME_H
 
-
 /*
  wb_frame
  Animation Data
@@ -30,12 +29,11 @@
  There may be a performance boost to convert this to a struct.
  */
 
-
 typedef struct {
-    float x;
-	float y;
-	float z;
-}wb_frame_t;
+  float x;
+  float y;
+  float z;
+} wb_frame_t;
 
 wb_frame_t* wb_frame_alloc(void);
 wb_frame_t* wb_frame_reset(wb_frame_t* self);

@@ -26,18 +26,18 @@ builds a mesh without a graphics context.
 #include <withbones/sprite.h>
 
 int vertex_count(const char* text) {
-    wb_sprite_t* sprite = wb_sprite_alloc();
-    if (!wb_sprite_load(sprite, text)) {
-        wb_sprite_free(sprite);
-        return 0;
-    }
-    wb_sprite_reset_animation_selection(sprite, "Base Layout");
-    wb_sprite_add_animation_selection(sprite, "walk", 0);
-    wb_sprite_set_time(sprite, 0.5f);
-    wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
-    int count = wb_mesh_vertex_count(mesh);
+  wb_sprite_t* sprite = wb_sprite_alloc();
+  if (!wb_sprite_load(sprite, text)) {
     wb_sprite_free(sprite);
-    return count;
+    return 0;
+  }
+  wb_sprite_reset_animation_selection(sprite, "Base Layout");
+  wb_sprite_add_animation_selection(sprite, "walk", 0);
+  wb_sprite_set_time(sprite, 0.5f);
+  wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
+  int count = wb_mesh_vertex_count(mesh);
+  wb_sprite_free(sprite);
+  return count;
 }
 ```
 
@@ -120,6 +120,12 @@ make test
 The static archive `build/libwithbones.a` includes yyjson and stb_truetype, which are pinned as
 submodules. Use `-Iinclude` when compiling and link the archive followed by
 `-lGL -lm` on Linux. Run `make clean` to remove build outputs.
+
+Format C code with clang-format 23, which reads the style from `.clang-format`.
+
+```sh
+git ls-files '*.c' '*.h' | xargs clang-format -i
+```
 
 Each C file in a `test` folder builds as a separate Unity suite. They use the real JSON library and include tests that load, save and
 animate the viewer’s dinosaur.
