@@ -1,21 +1,4 @@
-/*
- *    Copyright 2014 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
+// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #ifndef WB_KEYFRAME_H
 #define WB_KEYFRAME_H
@@ -28,7 +11,9 @@
 
  */
 
-// This are used as array indexes so must begine with 0
+#include <stdbool.h>
+
+// These are used as array indexes, so they must begin with 0.
 typedef enum {
   WB_KEYFRAME_TYPE_TRANSLATION = 0,
   WB_KEYFRAME_TYPE_ROTATION,
@@ -40,9 +25,9 @@ typedef enum {
 } wb_keyframe_type_t;
 
 typedef struct {
-  int active;
-  int ease_in;
-  int ease_out;
+  bool active;
+  bool ease_in;
+  bool ease_out;
   float x;
   float y;
   float z;

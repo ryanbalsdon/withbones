@@ -1,21 +1,4 @@
-/*
- *    Copyright 2012 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #include <withbones/mesh.h>
 #include "opengl.h"
@@ -23,40 +6,27 @@
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 
 struct wb_mesh {
-  float* vertex_array;
-  float* tex_array;
-  float* colour_array;
-  int current_array_index;
-  int array_capacity;
-
-  int using_colours;
+  float* positions;   // x, y and z
+  float* coordinates; // u and v in the texture
+  float* colours;     // red, green, blue and alpha, already multiplied by alpha
+  int count, capacity;
+  bool using_colours;
 };
 
-wb_mesh_t* wb_mesh_alloc(void)
-{
-  wb_mesh_t* self = (wb_mesh_t*)calloc(1, sizeof(wb_mesh_t));
-  return self;
-}
+wb_mesh_t* wb_mesh_alloc(void) { return calloc(1, sizeof(wb_mesh_t)); }
+
 wb_mesh_t* wb_mesh_reset(wb_mesh_t* self)
 {
-  if (self->array_capacity > 0)
-  {
-    free(self->vertex_array);
-    free(self->tex_array);
-    free(self->colour_array);
-  }
-
-  self->array_capacity = 0;
-  self->vertex_array = NULL;
-  self->tex_array = NULL;
-  self->colour_array = NULL;
-  self->current_array_index = 0;
-  self->using_colours = NO;
-
+  free(self->positions);
+  free(self->coordinates);
+  free(self->colours);
+  *self = (wb_mesh_t){0};
   return self;
 }
+
 wb_mesh_t* wb_mesh_free(wb_mesh_t* self)
 {
   wb_mesh_reset(self);
@@ -64,89 +34,58 @@ wb_mesh_t* wb_mesh_free(wb_mesh_t* self)
   return NULL;
 }
 
-int wb_mesh_vertex_count(const wb_mesh_t* self) { return self->current_array_index; }
+int wb_mesh_vertex_count(const wb_mesh_t* self) { return self->count; }
 
-const float* wb_mesh_get_tex_coord_buffer(const wb_mesh_t* self) { return self->tex_array; }
+const float* wb_mesh_get_tex_coord_buffer(const wb_mesh_t* self) { return self->coordinates; }
 
-const float* wb_mesh_get_colour_buffer(const wb_mesh_t* self) { return self->colour_array; }
+const float* wb_mesh_get_colour_buffer(const wb_mesh_t* self) { return self->colours; }
 
-const float* wb_mesh_get_vertex_buffer(const wb_mesh_t* self) { return self->vertex_array; }
+const float* wb_mesh_get_vertex_buffer(const wb_mesh_t* self) { return self->positions; }
 
-void wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity)
+static bool grow(float** array, size_t floats)
 {
-  if (new_capacity > self->array_capacity) wb_mesh_change_capacity_to(self, new_capacity);
+  float* bigger = realloc(*array, floats * sizeof(float));
+  if (bigger) *array = bigger;
+  return bigger != NULL;
 }
 
-void wb_mesh_change_capacity_to(wb_mesh_t* self, int new_capacity)
+bool wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity)
 {
-
-  if (new_capacity <= self->array_capacity) return;
-  float* new_vertex_array = (float*)malloc(new_capacity * 3 * sizeof(float));
-  float* new_tex_array = (float*)malloc(new_capacity * 2 * sizeof(float));
-  float* new_colour_array = (float*)malloc(new_capacity * 4 * sizeof(float));
-
-  if (new_capacity >= self->array_capacity)
-  {
-    for (int i = 0; i < self->array_capacity; i++)
-    {
-      for (int j = i * 3; j < (i + 1) * 3; j++) new_vertex_array[j] = self->vertex_array[j];
-      for (int j = i * 2; j < (i + 1) * 2; j++) new_tex_array[j] = self->tex_array[j];
-      for (int j = i * 4; j < (i + 1) * 4; j++) new_colour_array[j] = self->colour_array[j];
-    }
-  }
-
-  if (self->array_capacity > 0)
-  {
-    free(self->vertex_array);
-    free(self->tex_array);
-    free(self->colour_array);
-  }
-
-  self->array_capacity = new_capacity;
-  self->tex_array = new_tex_array;
-  self->colour_array = new_colour_array;
-  self->vertex_array = new_vertex_array;
+  if (new_capacity <= self->capacity) return true;
+  size_t vertices = new_capacity;
+  if (!grow(&self->positions, 3 * vertices) || !grow(&self->coordinates, 2 * vertices) ||
+      !grow(&self->colours, 4 * vertices))
+    return false;
+  self->capacity = new_capacity;
+  return true;
 }
 
-void wb_mesh_begin_compiling(wb_mesh_t* self) { self->current_array_index = 0; }
+void wb_mesh_begin_compiling(wb_mesh_t* self) { self->count = 0; }
 void wb_mesh_end_compiling(wb_mesh_t* self) {}
 
-void wb_mesh_add_vertices(wb_mesh_t* self, float* vertices, float* tex, float* colours, int count)
+bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* tex, const float* colours,
+                          int count)
 {
-  if (self->current_array_index + count > self->array_capacity)
-    wb_mesh_change_capacity_to(self, self->current_array_index + count);
+  if (count <= 0) return true;
+  // Doubling the room keeps a mesh that is built in small pieces fast.
+  int needed = self->count + count, doubled = self->capacity * 2;
+  if (needed > self->capacity && !wb_mesh_increase_capacity_to(self, needed > doubled ? needed : doubled))
+    return false;
 
-  int index2 = self->current_array_index * 2;
-  int index3 = index2 + self->current_array_index;
-  int index4 = index3 + self->current_array_index;
-
-  float* vertex_array_at3 = &self->vertex_array[index3];
-  float* tex_array_at2 = &self->tex_array[index2];
-  float* colour_array_at4 = &self->colour_array[index4];
-
+  memcpy(self->positions + 3 * self->count, vertices, 3 * count * sizeof(float));
+  memcpy(self->coordinates + 2 * self->count, tex, 2 * count * sizeof(float));
+  static const float white[] = {1, 1, 1, 1};
   for (int i = 0; i < count; i++)
   {
-    int i2 = i * 2;
-    int i3 = i2 + i;
-    int i4 = i3 + i;
-    for (int j = i3; j < i3 + 3; j++) vertex_array_at3[j] = vertices[j];
-    for (int j = i2; j < i2 + 2; j++) tex_array_at2[j] = tex[j];
-    if (colours != nil)
-    {
-      self->using_colours = YES;
-      int alpha_index = i4 + 3;
-      if (colours[alpha_index] < 1.0f)
-      {
-        for (int j = i4; j < alpha_index; j++) colour_array_at4[j] = colours[j] * colours[alpha_index];
-        colour_array_at4[alpha_index] = colours[alpha_index];
-      }
-      else
-        for (int j = i4; j < i4 + 4; j++) colour_array_at4[j] = colours[j];
-    }
-    else
-      for (int j = i4; j < i4 + 4; j++) colour_array_at4[j] = 1.0f;
+    const float* source = colours ? colours + 4 * i : white;
+    float* target = self->colours + 4 * (self->count + i);
+    float alpha = source[3];
+    for (int j = 0; j < 3; j++) target[j] = source[j] * (alpha < 1 ? alpha : 1);
+    target[3] = alpha;
   }
-  self->current_array_index += count;
+  if (colours) self->using_colours = true;
+  self->count += count;
+  return true;
 }
 
 void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
@@ -155,17 +94,15 @@ void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound_texture);
   if (texture_id != bound_texture) glBindTexture(GL_TEXTURE_2D, texture_id);
 
-  glVertexPointer(3, GL_FLOAT, 0, self->vertex_array);
-  glTexCoordPointer(2, GL_FLOAT, 0, self->tex_array);
+  glVertexPointer(3, GL_FLOAT, 0, self->positions);
+  glTexCoordPointer(2, GL_FLOAT, 0, self->coordinates);
   if (self->using_colours)
   {
     glEnableClientState(GL_COLOR_ARRAY);
-    glColorPointer(4, GL_FLOAT, 0, self->colour_array);
-    glDrawArrays(GL_TRIANGLES, 0, self->current_array_index);
-    glDisableClientState(GL_COLOR_ARRAY);
+    glColorPointer(4, GL_FLOAT, 0, self->colours);
   }
-  else
-    glDrawArrays(GL_TRIANGLES, 0, self->current_array_index);
+  glDrawArrays(GL_TRIANGLES, 0, self->count);
+  if (self->using_colours) glDisableClientState(GL_COLOR_ARRAY);
 
   int gl_error = glGetError();
   if (gl_error) printf("GL Error in wb_mesh_render_with_tex_id: 0x%x\n", gl_error);
@@ -278,16 +215,16 @@ void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, w
   for (int i = 0; i < columns * rows * 4; i++) data[i] = 0;
   if (rect.size.width <= 0 || rect.size.height <= 0) return;
 
-  for (int first = 0; first + 2 < self->current_array_index; first += 3)
+  for (int first = 0; first + 2 < self->count; first += 3)
   {
     corner_t corners[3];
     for (int i = 0; i < 3; i++)
     {
-      const float* position = self->vertex_array + 3 * (first + i);
-      const float* tex = self->tex_array + 2 * (first + i);
+      const float* position = self->positions + 3 * (first + i);
+      const float* tex = self->coordinates + 2 * (first + i);
       corners[i] = (corner_t){(position[0] - rect.origin.x) * columns / rect.size.width,
                               (position[1] - rect.origin.y) * rows / rect.size.height, tex[0], tex[1],
-                              self->colour_array + 4 * (first + i)};
+                              self->colours + 4 * (first + i)};
     }
     draw_triangle(corners[0], corners[1], corners[2], data, columns, rows, image);
   }
@@ -301,11 +238,11 @@ void wb_mesh_render_to_data(wb_mesh_t* self, float* data, wb_size_t size, wb_tex
 
 wb_rect_t wb_mesh_bounds(const wb_mesh_t* self)
 {
-  if (self->current_array_index == 0) return wb_rect(0, 0, 0, 0);
+  if (self->count == 0) return wb_rect(0, 0, 0, 0);
   float left = INFINITY, right = -INFINITY, bottom = INFINITY, top = -INFINITY;
-  for (int i = 0; i < self->current_array_index; i++)
+  for (int i = 0; i < self->count; i++)
   {
-    const float* position = self->vertex_array + 3 * i;
+    const float* position = self->positions + 3 * i;
     left = fminf(left, position[0]);
     right = fmaxf(right, position[0]);
     bottom = fminf(bottom, position[1]);

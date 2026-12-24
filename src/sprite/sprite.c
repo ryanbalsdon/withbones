@@ -1,21 +1,28 @@
-/*
- *    Copyright 2012 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+
+// How a sprite works
+//
+// A sprite is a tree of layers. Each layer is a bone and a piece of the image that
+// hangs from it, so moving the torso also moves the arms. A clip such as "walk"
+// has one animation in each layer, with the same name. An animation holds
+// keyframes, which say where the bone is at certain times.
+//
+// wb_sprite_render_to_mesh does everything below, for the sprite's current time:
+//
+// 1. Sample the keyframes (animation.c). Each kind, such as rotation or scale, is
+//    blended between the keyframes on each side of the time. When several clips
+//    are selected they are combined (animation_controller.c). Movements add up
+//    and scales multiply.
+// 2. Build a matrix for each bone (layer.c). This is its parent's matrix with its
+//    own movement on top, so it works down the tree from the roots.
+// 3. Stretch each piece between the bones (layer.c). Each corner can stick to its
+//    own bone, to its parent or to a child, or go halfway. That is what makes a
+//    knee bend smoothly instead of coming apart. See wb_follow_mode_t.
+// 4. Add the triangles to one mesh (mesh.c), lowest render order first. That order
+//    has nothing to do with the tree, so an arm can be behind its own torso.
+//
+// The mesh is plain numbers, so anything can draw it. wb_sprite_render does so with
+// OpenGL, and the web viewer uses WebGL.
 
 #include <withbones/sprite.h>
 #include "layer_internal.h"

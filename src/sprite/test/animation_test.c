@@ -121,6 +121,16 @@ static void test_easing_changes_progress_on_all_axes(void)
   TEST_ASSERT_GREATER_THAN_FLOAT(0.25f, progress_at(0.25f));
 }
 
+static void test_unknown_kinds_of_keyframe_are_ignored(void)
+{
+  wb_animation_new_keyframe(clip, WB_KEYFRAME_TYPE_COUNT, 0)->x = 5;
+  wb_animation_new_keyframe(clip, -1, 0)->x = 5;
+  wb_frame_t values[WB_KEYFRAME_TYPE_COUNT];
+  wb_animation_update_current_frame(clip, values, 0);
+  TEST_ASSERT_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_TRANSLATION].x);
+  TEST_ASSERT_EQUAL_FLOAT(1, values[WB_KEYFRAME_TYPE_ALPHA].x);
+}
+
 static void test_deleting_an_empty_track_leaves_other_tracks_alone(void)
 {
   add_tracks();
@@ -181,6 +191,7 @@ int main(void)
   RUN_TEST(test_nonlooping_tracks_hold_their_endpoints);
   RUN_TEST(test_loop_wraps_at_duration_and_after_multiple_cycles);
   RUN_TEST(test_easing_changes_progress_on_all_axes);
+  RUN_TEST(test_unknown_kinds_of_keyframe_are_ignored);
   RUN_TEST(test_deleting_an_empty_track_leaves_other_tracks_alone);
   RUN_TEST(test_round_trip_preserves_metadata_and_channel_values);
   RUN_TEST(test_name_can_be_replaced_with_part_of_itself);

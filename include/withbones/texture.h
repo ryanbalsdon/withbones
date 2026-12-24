@@ -1,24 +1,7 @@
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+
 #ifndef WB_TEXTURE_H
 #define WB_TEXTURE_H
-/*
- *    Copyright 2012 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
-
 /*
  wb_texture
  Image Loading and Rendering
@@ -48,7 +31,7 @@ wb_texture_t* wb_texture_free(wb_texture_t* self);
 // requires this but will re-load if it isn't available.
 // wb_texture_load also loads a special .image file which has hard-coded settings for the texture.
 void wb_texture_load(wb_texture_t* self, const char* texture_file_name);
-void wb_texture_load_data(wb_texture_t* self, const char* texture_file_name, int keep_data);
+void wb_texture_load_data(wb_texture_t* self, const char* texture_file_name, bool keep_data);
 
 // Copies the pixels, for images made in memory such as a wb_font_t's.
 void wb_texture_load_image(wb_texture_t* self, wb_image_t image);

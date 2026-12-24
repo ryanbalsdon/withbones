@@ -19,26 +19,26 @@
 #endif
 #include <stdlib.h>
 
-int wb_file_test_for_extension(const char* filename, const char* extension)
+bool wb_file_test_for_extension(const char* filename, const char* extension)
 {
   const char* file_extension = strrchr(filename, '.');
   if (!file_extension || !extension)
   {
     printf("File has no extension: %s\n", filename);
-    return NO;
+    return false;
   }
   else
     file_extension++;
 
-  if (strcmp(file_extension, extension) == 0) return YES;
-  return NO;
+  if (strcmp(file_extension, extension) == 0) return true;
+  return false;
 }
 
 static char* app_path;
 void wb_file_set_app_path(const char* path)
 {
-  if (path == nil) return;
-  if (app_path != nil) free(app_path);
+  if (path == NULL) return;
+  if (app_path != NULL) free(app_path);
   app_path = (char*)malloc(strlen(path) + 1);
   strcpy(app_path, path);
 

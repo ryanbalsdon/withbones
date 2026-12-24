@@ -1,21 +1,4 @@
-/*
- *    Copyright 2012 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #include "stdlib.h"
 #include "stdio.h"
@@ -42,7 +25,7 @@ struct wb_texture {
 };
 
 void wb_texture_load_image_data(wb_texture_t* self);
-void wb_texture_load_gl_texture_data(wb_texture_t* self, const char* texture_file_name, int keep_data);
+void wb_texture_load_gl_texture_data(wb_texture_t* self, const char* texture_file_name, bool keep_data);
 void wb_texture_load_img_file(wb_texture_t* self, const char* img_file_name);
 
 wb_texture_t* wb_texture_alloc(void) { return calloc(1, sizeof(wb_texture_t)); }
@@ -99,7 +82,7 @@ wb_image_t wb_texture_get_image(wb_texture_t* self)
   return (wb_image_t){pixels, self->image_width, self->image_height};
 }
 
-void wb_texture_load_data(wb_texture_t* self, const char* texture_file_name, int keep_data)
+void wb_texture_load_data(wb_texture_t* self, const char* texture_file_name, bool keep_data)
 {
   wb_texture_reset(self);
 
@@ -115,7 +98,7 @@ void wb_texture_load_data(wb_texture_t* self, const char* texture_file_name, int
 
 void wb_texture_load(wb_texture_t* self, const char* texture_file_name)
 {
-  wb_texture_load_data(self, texture_file_name, YES);
+  wb_texture_load_data(self, texture_file_name, true);
 }
 
 void wb_texture_load_img_file(wb_texture_t* self, const char* img_file_name)
@@ -139,7 +122,7 @@ void wb_texture_load_img_file(wb_texture_t* self, const char* img_file_name)
   char filename[512] = {0};
   float file_width = 0.0f;
   float file_height = 0.0f;
-  int keep_data = NO;
+  bool keep_data = false;
 
   while (fgets(line, 256, image_file))
   {
@@ -174,7 +157,7 @@ void wb_texture_load_img_file(wb_texture_t* self, const char* img_file_name)
     }
     else if (strcmp(command, "keepdata") == 0)
     {
-      keep_data = YES;
+      keep_data = true;
     }
     else
       printf("Image File Unknown Command: %s\n", line);
@@ -200,7 +183,7 @@ void wb_texture_load_image_data(wb_texture_t* self)
   int height, width;
   wb_file_get_path(self->filename, realpath);
   self->data = SOIL_load_image(realpath, &width, &height, &channels, SOIL_LOAD_RGBA);
-  if (self->data == nil)
+  if (self->data == NULL)
   {
     printf("Error loading texture: %s. Reason: %s\n", self->filename, SOIL_last_result());
     return;
@@ -213,7 +196,7 @@ void wb_texture_load_image_data(wb_texture_t* self)
   self->image_scalar_y = 1.0f;
 }
 
-void wb_texture_load_gl_texture_data(wb_texture_t* self, const char* texture_file_name, int keep_data)
+void wb_texture_load_gl_texture_data(wb_texture_t* self, const char* texture_file_name, bool keep_data)
 {
   printf("Loading texture resource from disk: %s\n", texture_file_name);
   float time1 = wb_get_absolute_time();

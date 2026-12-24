@@ -1,21 +1,4 @@
-/*
- *    Copyright 2012 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #ifndef WB_LAYER_H
 #define WB_LAYER_H
@@ -31,6 +14,17 @@
 #include <withbones/mesh.h>
 #include <withbones/matrix.h>
 
+// Which bone moves a corner of the layer.
+//
+// Independent corners move with the layer's own bone. Linked corners stick to its
+// parent's bone or to a child's. A calf whose top corners are linked to the thigh,
+// for example, stays attached to it when the knee bends.
+//
+// Corners that follow another bone go halfway between that and their own, which
+// spreads a bend over both layers.
+//
+// Children are numbered in the order they were added. A corner that is linked to a
+// missing child moves with its own bone. Files store these numbers, so keep the order.
 typedef enum {
   WB_FOLLOW_MODE_INDEPENDENT = 0,
   WB_FOLLOW_MODE_LINK_PARENT,

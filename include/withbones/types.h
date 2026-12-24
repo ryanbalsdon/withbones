@@ -1,24 +1,7 @@
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+
 #ifndef WB_TYPES_H
 #define WB_TYPES_H
-/*
- *    Copyright 2012 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
-
 #include <float.h>
 #include <stdbool.h>
 
@@ -44,20 +27,8 @@
 #define M_SQRT_2 0.707106781186547524401
 #endif
 
-#ifndef YES
-#define YES 1
-#endif
-
-#ifndef NO
-#define NO 0
-#endif
-
 #ifndef INFINITY
 #define INFINITY FLT_MAX
-#endif
-
-#ifndef nil
-#define nil 0
 #endif
 
 typedef struct {

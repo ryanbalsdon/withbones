@@ -113,6 +113,13 @@ static void test_bounds_surround_every_vertex(void)
   TEST_ASSERT_EQUAL_FLOAT(0, wb_mesh_bounds(mesh).size.width);
 }
 
+static void test_vertices_without_colours_are_white(void)
+{
+  wb_mesh_begin_compiling(mesh);
+  TEST_ASSERT_TRUE(wb_mesh_add_vertices(mesh, xyz, uv, NULL, 3));
+  TEST_ASSERT_EACH_EQUAL_FLOAT(1, wb_mesh_get_colour_buffer(mesh), 3 * 4);
+}
+
 int main(void)
 {
   UNITY_BEGIN();
@@ -124,5 +131,6 @@ int main(void)
   RUN_TEST(test_shared_edges_are_drawn_once);
   RUN_TEST(test_colours_blend_between_corners);
   RUN_TEST(test_bounds_surround_every_vertex);
+  RUN_TEST(test_vertices_without_colours_are_white);
   return UNITY_END();
 }

@@ -1,6 +1,6 @@
 CC = clang
 CPPFLAGS += -Iinclude
-CFLAGS ?= -g
+CFLAGS ?= -g -O2
 ifeq ($(shell uname -s),Darwin)
 LDLIBS += -framework OpenGL -framework Foundation -framework CoreFoundation
 else

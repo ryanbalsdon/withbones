@@ -1,21 +1,4 @@
-/*
- *    Copyright 2014 Ryan Balsdon
- *
- *    This file is part of the WithBones libraries.
- *
- *    WithBones is free software: you can redistribute it and/or modify
- *    it under the terms of the GNU General Public License as published by
- *    the Free Software Foundation, either version 3 of the License, or
- *    (at your option) any later version.
- *
- *    WithBones is distributed in the hope that it will be useful,
- *    but WITHOUT ANY WARRANTY; without even the implied warranty of
- *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *    GNU General Public License for more details.
- *
- *    You should have received a copy of the GNU General Public License
- *    along with WithBones.  If not, see <http://www.gnu.org/licenses/>.
- */
+// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #include <withbones/keyframe.h>
 #include "json.h"
@@ -26,16 +9,16 @@ wb_keyframe_t* wb_keyframe_alloc(void)
 {
   wb_keyframe_t* keyframe = (wb_keyframe_t*)calloc(1, sizeof(wb_keyframe_t));
 
-  if (keyframe) keyframe->active = YES;
+  if (keyframe) keyframe->active = true;
 
   return keyframe;
 }
 
 wb_keyframe_t* wb_keyframe_reset(wb_keyframe_t* self)
 {
-  self->active = YES;
-  self->ease_in = NO;
-  self->ease_out = NO;
+  self->active = true;
+  self->ease_in = false;
+  self->ease_out = false;
   self->x = 0.0f;
   self->y = 0.0f;
   self->z = 0.0f;
