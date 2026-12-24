@@ -121,11 +121,8 @@ The static archive `build/libwithbones.a` includes yyjson and stb_truetype, whic
 submodules. Use `-Iinclude` when compiling and link the archive followed by
 `-lGL -lm` on Linux. Run `make clean` to remove build outputs.
 
-Format C code with clang-format 23, which reads the style from `.clang-format`.
-
-```sh
-git ls-files '*.c' '*.h' | xargs clang-format -i
-```
+Run `make format` to format the C code. It needs clang-format 23, which reads the
+style from `.clang-format`.
 
 Each C file in a `test` folder builds as a separate Unity suite. They use the real JSON library and include tests that load, save and
 animate the viewer’s dinosaur.

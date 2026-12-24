@@ -19,7 +19,7 @@ selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir
 BIND ?= $(or $(shell tailscale ip -4 2>/dev/null | head -n 1),127.0.0.1)
 PORT ?= 8765
 
-.PHONY: all test serve viewer-gl clean
+.PHONY: all test serve viewer-gl format clean
 all: build/libwithbones.a
 
 build/libwithbones.a: $(objects)
@@ -51,6 +51,10 @@ viewer-gl: build/viewer/gl/viewer
 build/viewer/gl/viewer.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
 build/viewer/gl/viewer: build/viewer/gl/viewer.o $(shared) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
+
+# Other people's code is skipped by .clang-format-ignore.
+format:
+	git ls-files -co --exclude-standard '*.c' '*.h' | xargs clang-format -i
 
 clean:
 	rm -rf build
