@@ -11,8 +11,7 @@
  stamped into coarse particles first, and each particle collides as a circle.
 
  A placement is the matrix that was used to draw something. Pass NULL for things
- drawn without one. wb_matrix_init_with_gl_buffer reads the current
- matrix from OpenGL.
+ drawn without one.
  */
 
 #include <withbones/matrix.h>
@@ -33,8 +32,7 @@ bool wb_collision_between_particles(wb_collision_t* collision, wb_blaster_t* a,
 #ifndef WB_MESH_ONLY
 bool wb_collision_between_sprites(wb_collision_t* collision, wb_sprite_t* a, const wb_matrix_t* placement_a,
                                   wb_sprite_t* b, const wb_matrix_t* placement_b);
-// Textures are centred on their placement at one unit per pixel, like
-// wb_texture_render.
+// Textures are centred on their placement at one unit per pixel.
 bool wb_collision_between_textures(wb_collision_t* collision, wb_texture_t* a, const wb_matrix_t* placement_a,
                                    wb_texture_t* b, const wb_matrix_t* placement_b);
 bool wb_collision_between_texture_and_sprite(wb_collision_t* collision, wb_texture_t* a,

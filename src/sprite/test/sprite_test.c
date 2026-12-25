@@ -1,5 +1,7 @@
 #include "unity.h"
+#include "animation.h"
 #include "json.h"
+#include "layer.h"
 #include <withbones/sprite.h>
 #include <math.h>
 #include <stdio.h>
@@ -47,23 +49,6 @@ static wb_mesh_t* render_mesh(int count)
   return mesh;
 }
 
-static void test_quad_renders_opaque_pixel(void)
-{
-  add_quad("body", NULL);
-  float pixels[4 * 4 * 4] = {0};
-  wb_sprite_render_to_data(sprite, pixels, wb_size(4, 4));
-  TEST_ASSERT_EQUAL_FLOAT(1, pixels[3]);
-}
-
-static void test_software_rendering_ignores_scale(void)
-{
-  add_quad("body", NULL);
-  wb_sprite_set_scale(sprite, 0.01f);
-  float pixels[4 * 4 * 4];
-  wb_sprite_render_to_data(sprite, pixels, wb_size(4, 4));
-  TEST_ASSERT_EACH_EQUAL_FLOAT(1, pixels, 4 * 4 * 4);
-}
-
 static void test_layers_require_existing_parent_and_unique_name(void)
 {
   add_quad("body", NULL);
@@ -78,7 +63,7 @@ static void test_animation_requires_existing_layer_and_unique_track(void)
   wb_animation_t* move = add_moving_body();
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "missing"));
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "body"));
-  TEST_ASSERT_EQUAL_PTR(move, wb_sprite_get_animation(sprite, "move", "body"));
+  TEST_ASSERT_EQUAL_PTR(move, wb_layer_get_animation(wb_sprite_get_layer(sprite, "body"), "move"));
 }
 
 static void test_duration_includes_and_updates_descendant_tracks(void)
@@ -93,19 +78,16 @@ static void test_duration_includes_and_updates_descendant_tracks(void)
   TEST_ASSERT_EQUAL_FLOAT(3, wb_animation_get_length(body));
 }
 
-static void test_child_inherits_scaled_motion_until_selection_is_removed(void)
+static void test_child_inherits_scaled_motion(void)
 {
   add_moving_body();
   wb_sprite_set_scale(sprite, 2);
   wb_sprite_add_animation_selection(sprite, "move", 0.5f);
-  wb_sprite_advance_time(sprite, 0.5f);
+  wb_sprite_set_time(sprite, 0.5f);
   const float* vertices = wb_mesh_get_vertex_buffer(render_mesh(12));
   TEST_ASSERT_EQUAL_FLOAT(1, vertices[0]);
   TEST_ASSERT_EQUAL_FLOAT(1, vertices[18]);
   TEST_ASSERT_EQUAL_FLOAT(3, vertices[21]);
-  wb_sprite_remove_animation_selection(sprite, "move");
-  vertices = wb_mesh_get_vertex_buffer(render_mesh(12));
-  TEST_ASSERT_EQUAL_FLOAT(0, vertices[0]);
 }
 
 static void test_reload_orders_children_across_roots(void)
@@ -128,7 +110,6 @@ static void test_reload_orders_children_across_roots(void)
   yyjson_mut_doc_free(doc);
   yyjson_doc_free(parsed);
   TEST_ASSERT_TRUE(wb_sprite_load(sprite, saved));
-  TEST_ASSERT_NOT_NULL(wb_sprite_get_animation(sprite, "move", "head"));
   wb_sprite_reset_animation_selection(sprite, "move");
   wb_sprite_set_time(sprite, 1);
   const float* vertices = wb_mesh_get_vertex_buffer(render_mesh(18));
@@ -159,15 +140,6 @@ static void test_invalid_reload_preserves_existing_layers(void)
   }
 }
 
-static void test_reset_removes_layers_and_geometry(void)
-{
-  add_moving_body();
-  render_mesh(12);
-  wb_sprite_reset(sprite);
-  TEST_ASSERT_NULL(wb_sprite_get_layer(sprite, "head"));
-  render_mesh(0);
-}
-
 static void load_dino(void)
 {
   FILE* input = fopen("viewer/shared/assets/dino.json", "rb");
@@ -191,7 +163,7 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void)
   float pose[210 * 3], uv[210 * 2];
   memcpy(pose, wb_mesh_get_vertex_buffer(mesh), sizeof(pose));
   memcpy(uv, wb_mesh_get_tex_coord_buffer(mesh), sizeof(uv));
-  wb_sprite_advance_time(sprite, 0.5f);
+  wb_sprite_set_time(sprite, 0.5f);
   mesh = render_mesh(210);
   TEST_ASSERT_TRUE_MESSAGE(memcmp(pose, wb_mesh_get_vertex_buffer(mesh), sizeof(pose)) != 0,
                            "Walk pose did not change after half a second");
@@ -214,11 +186,6 @@ static void test_layer_growth_preserves_pointers_and_copies_names(void)
   TEST_ASSERT_EQUAL_PTR(head, wb_sprite_get_layer(sprite, "head"));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "root0"));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "child0"));
-
-  wb_sprite_reset(sprite);
-  TEST_ASSERT_NULL(wb_sprite_get_layer(sprite, "child0"));
-  add_quad("body", NULL);
-  render_mesh(6);
 }
 
 static void test_dino_survives_save_and_reload_exactly(void)
@@ -279,15 +246,12 @@ static void test_save_rejects_values_json_cannot_hold(void)
 int main(void)
 {
   UNITY_BEGIN();
-  RUN_TEST(test_quad_renders_opaque_pixel);
-  RUN_TEST(test_software_rendering_ignores_scale);
   RUN_TEST(test_layers_require_existing_parent_and_unique_name);
   RUN_TEST(test_animation_requires_existing_layer_and_unique_track);
   RUN_TEST(test_duration_includes_and_updates_descendant_tracks);
-  RUN_TEST(test_child_inherits_scaled_motion_until_selection_is_removed);
+  RUN_TEST(test_child_inherits_scaled_motion);
   RUN_TEST(test_reload_orders_children_across_roots);
   RUN_TEST(test_invalid_reload_preserves_existing_layers);
-  RUN_TEST(test_reset_removes_layers_and_geometry);
   RUN_TEST(test_dino_walk_changes_positions_and_preserves_uvs);
   RUN_TEST(test_dino_survives_save_and_reload_exactly);
   RUN_TEST(test_save_needs_only_a_little_spare_room);

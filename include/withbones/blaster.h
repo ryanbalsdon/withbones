@@ -98,7 +98,6 @@ int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_point_t lo
 #endif
 // Leaves particles in flight. Use this before stamping a sprite's new pose.
 void wb_blaster_remove_cannons(wb_blaster_t* self);
-int wb_blaster_cannon_count(const wb_blaster_t* self);
 
 // Fires every cannon once. Returns how many particles there was room for.
 int wb_blaster_launch(wb_blaster_t* self);
@@ -111,8 +110,8 @@ int wb_blaster_particle_count(const wb_blaster_t* self);
 // Rebuilds the blaster-owned mesh, with one square per particle.
 wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self);
 #ifndef WB_MESH_ONLY
-// Needs the same OpenGL state as wb_sprite_render. Without a texture the
-// particles are plain squares.
+// Needs the same OpenGL state as wb_sprite_render_at_point. Without a
+// texture the particles are plain squares.
 void wb_blaster_render(wb_blaster_t* self, wb_texture_t* texture);
 #endif
 

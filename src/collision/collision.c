@@ -226,8 +226,8 @@ int wb_collision_bounce_off_mesh(wb_blaster_t* particles, const wb_matrix_t* pla
 
 static wb_rect_t rect_of_texture(wb_texture_t* texture)
 {
-  wb_size_t size = wb_texture_size(texture);
-  return wb_rect(-size.width / 2, -size.height / 2, size.width, size.height);
+  wb_image_t image = wb_texture_get_image(texture);
+  return wb_rect(-image.width / 2.0f, -image.height / 2.0f, image.width, image.height);
 }
 
 static bounds_t bounds_of_rect(wb_rect_t rect, const wb_matrix_t* placement)

@@ -86,8 +86,6 @@ int wb_blaster_add_rain(wb_blaster_t* self, wb_point_t left, wb_point_t right, f
 
 void wb_blaster_remove_cannons(wb_blaster_t* self) { self->cannons.count = 0; }
 
-int wb_blaster_cannon_count(const wb_blaster_t* self) { return self->cannons.count; }
-
 // ---- Stamps ----
 
 typedef struct {
@@ -342,7 +340,7 @@ int wb_blaster_particle_count(const wb_blaster_t* self) { return self->count; }
 wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self)
 {
   wb_mesh_increase_capacity_to(self->mesh, self->capacity * 6);
-  wb_mesh_begin_compiling(self->mesh);
+  wb_mesh_clear(self->mesh);
   for (int i = 0; i < self->count; ++i)
   {
     const wb_particle_t* particle = &self->particles[i];
@@ -354,7 +352,6 @@ wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self)
                              particle->position.y - particle->size / 2, particle->size, particle->size),
                      colour);
   }
-  wb_mesh_end_compiling(self->mesh);
   return self->mesh;
 }
 

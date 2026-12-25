@@ -1,15 +1,12 @@
 // Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
-#include "layer_internal.h"
-#include <limits.h>
-#include <withbones/matrix.h>
-#include <stdlib.h>
+#include "layer.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "json.h"
 #include "storage.h"
 #include "animation_controller.h"
-#include <stdbool.h>
 
 WB_DEFINE_ARRAY(child_layers, wb_layer_t*)
 
@@ -24,8 +21,6 @@ struct wb_layer {
 
   wb_vertex_t vertices[4];
   wb_follow_mode_t follow_mode[4];
-
-  float current_time;
 
   wb_matrix_t current_matrix;
 
@@ -108,27 +103,6 @@ wb_layer_t* wb_layer_alloc(void)
   return self;
 }
 
-wb_layer_t* wb_layer_reset(wb_layer_t* self)
-{
-  free_child_layers(self);
-  wb_animation_controller_reset(self->animation_controller);
-  wb_layer_set_name(self, "Unnamed Layer");
-
-  self->current_matrix = wb_matrix_identity();
-  self->render_order = 0;
-  self->hidden = false;
-  self->current_time = 0.0f;
-
-  for (int i = 0; i < 4; i++)
-  {
-    self->vertices[i] = wb_vertex_xy(0.0f, 0.0f);
-    self->follow_mode[i] = WB_FOLLOW_MODE_INDEPENDENT;
-  }
-
-  update_texture_positions(self);
-
-  return self;
-}
 wb_layer_t* wb_layer_free(wb_layer_t* self)
 {
   free_child_layers(self);
@@ -185,14 +159,6 @@ void wb_layer_add_animation_selection(wb_layer_t* self, const char* animation_na
     wb_layer_add_animation_selection(self->children.items[i], animation_name, start_time);
   }
 }
-void wb_layer_remove_animation_selection(wb_layer_t* self, const char* animation_name)
-{
-  wb_animation_controller_remove_selection(self->animation_controller, animation_name);
-  for (int i = 0; i < self->children.count; i++)
-  {
-    wb_layer_remove_animation_selection(self->children.items[i], animation_name);
-  }
-}
 void wb_layer_reset_animation_selection(wb_layer_t* self, const char* animation_name)
 {
   wb_animation_controller_reset_selection(self->animation_controller, animation_name);
@@ -202,21 +168,10 @@ void wb_layer_reset_animation_selection(wb_layer_t* self, const char* animation_
   }
 }
 
-void wb_layer_advance_time(wb_layer_t* self, float relative_time)
+void wb_layer_set_time(wb_layer_t* self, float time, wb_matrix_t parent)
 {
-  wb_layer_set_time(self, self->current_time + relative_time);
-}
-void wb_layer_set_time(wb_layer_t* self, float absolute_time)
-{
-  wb_layer_internal_set_time(self, absolute_time, wb_matrix_identity());
-}
-void wb_layer_internal_set_time(wb_layer_t* self, float absolute_time, wb_matrix_t current_matrix)
-{
-  self->current_time = absolute_time;
-  memcpy(&(self->current_matrix), &current_matrix, sizeof(wb_matrix_t));
-
-  wb_animation_controller_update_current_frame(self->animation_controller, self->current_frame,
-                                               absolute_time);
+  self->current_matrix = parent;
+  wb_animation_controller_update_current_frame(self->animation_controller, self->current_frame, time);
   wb_matrix_transform(&(self->current_matrix),
                       wb_vertex_xy(self->current_frame[WB_KEYFRAME_TYPE_TRANSLATION].x,
                                    self->current_frame[WB_KEYFRAME_TYPE_TRANSLATION].y),
@@ -227,7 +182,7 @@ void wb_layer_internal_set_time(wb_layer_t* self, float absolute_time, wb_matrix
                       wb_vertex_z(self->current_frame[WB_KEYFRAME_TYPE_ROTATION].z));
 
   for (int i = 0; i < self->children.count; i++)
-    wb_layer_internal_set_time(self->children.items[i], absolute_time, self->current_matrix);
+    wb_layer_set_time(self->children.items[i], time, self->current_matrix);
 }
 
 const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self) { return &self->current_matrix; }
@@ -256,7 +211,11 @@ static wb_vertex_t place_corner(wb_layer_t* self, wb_matrix_t* parent, int corne
 
   wb_matrix_t* bone = linked_bone(self, parent, mode);
   wb_matrix_t halfway;
-  if (follows) bone = wb_matrix_blend_matrix(&self->current_matrix, bone, 0.5f, &halfway);
+  if (follows)
+  {
+    for (int i = 0; i < 16; i++) halfway.data[i] = 0.5f * self->current_matrix.data[i] + 0.5f * bone->data[i];
+    bone = &halfway;
+  }
 
   wb_vertex_t vertex = self->vertices[corner];
   return *wb_matrix_transform_vertex(bone, &vertex);
@@ -272,28 +231,8 @@ static void add_to_mesh(wb_layer_t* self, wb_mesh_t* mesh, wb_matrix_t* parent)
   if (stretched) points[4] = middle_of(points);
 
   wb_vertex_t positions[12];
-  float colours[12][4];
-  for (int i = 0; i < count; i++)
-  {
-    positions[i] = points[order[i]];
-    for (int j = 0; j < 4; j++) colours[i][j] = 1;
-  }
-  wb_mesh_add_vertices(mesh, positions[0].data, self->texture_positions[0], colours[0], count);
-}
-
-wb_mesh_t* wb_layer_render_to_mesh(wb_layer_t* self, wb_mesh_t* mesh)
-{
-  wb_mesh_begin_compiling(mesh);
-  int order = INT_MIN;
-  for (;;)
-  {
-    int next = order;
-    wb_layer_render_pass(self, mesh, self->current_matrix, order, &next);
-    if (next == order) break;
-    order = next;
-  }
-  wb_mesh_end_compiling(mesh);
-  return mesh;
+  for (int i = 0; i < count; i++) positions[i] = points[order[i]];
+  wb_mesh_add_vertices(mesh, positions[0].data, self->texture_positions[0], NULL, count);
 }
 
 void wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, wb_matrix_t parent, int order, int* next)
@@ -344,7 +283,6 @@ wb_layer_t* wb_layer_from_json(wb_layer_t* self, yyjson_val* object)
   const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
   yyjson_val* controller = yyjson_obj_get(object, "animation_controller");
   if (!name || !yyjson_is_obj(controller)) return NULL;
-  wb_layer_reset(self);
   self->hidden = wb_get_int(object, "hidden") != 0;
   wb_layer_set_name(self, name);
   self->render_order = wb_get_int(object, "render_order");

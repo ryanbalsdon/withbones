@@ -83,15 +83,14 @@ wb_texture_load_image(texture, wb_font_get_image(font));
 
 // Every frame
 const float white[4] = {1, 1, 1, 1};
-wb_mesh_begin_compiling(mesh);
+wb_mesh_clear(mesh);
 wb_font_add_text(font, mesh, "Hello", 48, baseline, white, NULL);
-wb_mesh_end_compiling(mesh);
 wb_mesh_render_with_tex_id(mesh, wb_texture_get_id(texture));
 ```
 
 Pass the mesh and the font's image to `wb_blaster_add_mesh` to blow
 the text up, or to `wb_collision_bounce_off_mesh` to bounce things off it.
-To hang text from a bone, pass the layer's matrix in place of the last `NULL`.
+To hang text from a bone, pass `wb_layer_get_matrix` in place of the last `NULL`.
 
 Use the TTF files from [Google Fonts](https://fonts.google.com), not the WOFF2
 ones it sends to browsers. For a variable font, use the files in the download's
@@ -132,8 +131,8 @@ animate the viewer’s dinosaur.
 Run a subset by matching a case-sensitive part of the suite filename.
 
 ```sh
-make test TEST=keyframe  # Keyframe tests
-make test TEST=layer     # Layer tests
+make test TEST=animation  # Animation tests
+make test TEST=layer      # Layer tests
 ```
 
 The tests exercise the sprite API, animation, layers, mesh data, software

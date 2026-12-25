@@ -3,15 +3,81 @@
 #ifndef WB_SPRITE_H
 #define WB_SPRITE_H
 
-#include <withbones/layer.h>
+#include <withbones/matrix.h>
+#include <withbones/mesh.h>
 #include <stddef.h>
 
+// ---- Animations ----
+//
+// An animation moves one layer. Its keyframes say where the layer is at certain
+// times, one kind of movement at a time.
+
+// Files store these numbers, so keep the order.
+typedef enum {
+  WB_KEYFRAME_TYPE_TRANSLATION, // x and y
+  WB_KEYFRAME_TYPE_ROTATION,    // z, in degrees counterclockwise
+  WB_KEYFRAME_TYPE_ROTATION_CENTRE,
+  WB_KEYFRAME_TYPE_SCALE,
+  WB_KEYFRAME_TYPE_COUNT
+} wb_keyframe_type_t;
+
+typedef struct {
+  int type;
+  float time;
+  float x, y, z;
+  bool ease_in, ease_out; // arrive gently, leave gently
+} wb_keyframe_t;
+
+typedef struct wb_animation wb_animation_t;
+
+// Set the rest of the keyframe through the pointer. Returns NULL if memory runs out.
+wb_keyframe_t* wb_animation_new_keyframe(wb_animation_t* self, wb_keyframe_type_t type, float time);
+void wb_animation_set_looping(wb_animation_t* self, bool do_loop);
+
+// ---- Layers ----
+
+// Which bone moves a corner of the layer.
+//
+// Independent corners move with the layer's own bone. Linked corners stick to its
+// parent's bone or to a child's. A calf whose top corners are linked to the thigh,
+// for example, stays attached to it when the knee bends.
+//
+// Corners that follow another bone go halfway between that and their own, which
+// spreads a bend over both layers.
+//
+// Children are numbered in the order they were added. A corner that is linked to a
+// missing child moves with its own bone. Files store these numbers, so keep the order.
+typedef enum {
+  WB_FOLLOW_MODE_INDEPENDENT = 0,
+  WB_FOLLOW_MODE_LINK_PARENT,
+  WB_FOLLOW_MODE_LINK_CHILD0,
+  WB_FOLLOW_MODE_LINK_CHILD1,
+  WB_FOLLOW_MODE_LINK_CHILD2,
+  WB_FOLLOW_MODE_LINK_CHILD3,
+  WB_FOLLOW_MODE_FOLLOW_PARENT,
+  WB_FOLLOW_MODE_FOLLOW_CHILD0,
+  WB_FOLLOW_MODE_FOLLOW_CHILD1,
+  WB_FOLLOW_MODE_FOLLOW_CHILD2,
+  WB_FOLLOW_MODE_FOLLOW_CHILD3,
+  WB_FOLLOW_MODE_COUNT
+} wb_follow_mode_t;
+
+typedef struct wb_layer wb_layer_t;
+
+// Corners 0 and 1 are at the bottom and 2 and 3 are at the top. A corner's position
+// is also its place in the image, from (0, 0) at the lower left to (1, 1).
+void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y, wb_follow_mode_t follow_mode);
+// Where the layer's bone was when the sprite was last drawn, including the sprite's
+// scale. Use it to attach other things to the bone. Borrowed until the layer is freed.
+const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
+
+// ---- Sprites ----
+//
 // The sprite owns its layers, animations, mesh and optional texture.
-// Pointers returned by the accessors are borrowed until reset, reload or free.
+// Pointers returned by the accessors are borrowed until reload or free.
 typedef struct wb_sprite wb_sprite_t;
 
 wb_sprite_t* wb_sprite_alloc(void);
-wb_sprite_t* wb_sprite_reset(wb_sprite_t* self);
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self);
 
 // Pass JSON text, not a file path. The root is a sprite object with a layers
@@ -29,7 +95,6 @@ size_t wb_sprite_save(wb_sprite_t* self, char* buffer, size_t size);
 wb_layer_t* wb_sprite_add_layer(wb_sprite_t* self, const char* name, const char* parent_layer_name);
 wb_layer_t* wb_sprite_get_layer(wb_sprite_t* self, const char* name);
 wb_animation_t* wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name);
-wb_animation_t* wb_sprite_get_animation(wb_sprite_t* self, const char* name, const char* layer_name);
 
 // The length is the longest matching track, or zero if missing.
 // Setting it updates all matching tracks. Times are in seconds.
@@ -37,9 +102,7 @@ float wb_sprite_get_animation_length(wb_sprite_t* self, const char* name);
 void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float length);
 // Adding an already selected animation keeps its original offset and applies it only once.
 void wb_sprite_add_animation_selection(wb_sprite_t* self, const char* name, float start_offset);
-void wb_sprite_remove_animation_selection(wb_sprite_t* self, const char* name);
 void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name);
-void wb_sprite_advance_time(wb_sprite_t* self, float delta);
 void wb_sprite_set_time(wb_sprite_t* self, float time);
 void wb_sprite_set_scale(wb_sprite_t* self, float scale);
 
@@ -47,16 +110,9 @@ void wb_sprite_set_scale(wb_sprite_t* self, float scale);
 wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self);
 
 #ifndef WB_MESH_ONLY
-// Fills the grid with the sprite's unit square, whatever its scale.
-// See wb_mesh_render_to_data for the layout.
-void wb_sprite_render_to_data(wb_sprite_t* self, float* data, wb_size_t size);
-
 // Texture upload and on-screen rendering require a current OpenGL context.
 bool wb_sprite_load_texture(wb_sprite_t* self, const char* texture_name);
 wb_texture_t* wb_sprite_get_texture(wb_sprite_t* self);
-void wb_sprite_render(wb_sprite_t* self);
 void wb_sprite_render_at_point(wb_sprite_t* self, wb_point_t lower_left);
-void wb_sprite_render_with_center(wb_sprite_t* self, wb_point_t center);
-
 #endif
 #endif

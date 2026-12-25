@@ -95,7 +95,7 @@ static wb_mesh_t* clock_at(float time)
   for (const char* c = digits; *c; ++c) width += *c >= '0' && *c <= '9' ? wide : narrow;
 
   wb_point_t pen = {-width / 2, 0};
-  wb_mesh_begin_compiling(text);
+  wb_mesh_clear(text);
   for (const char* c = digits; *c; ++c)
   {
     const char letter[] = {*c, 0};
@@ -104,7 +104,6 @@ static wb_mesh_t* clock_at(float time)
     add_text(TEXT_CLOCK, text, letter, wb_point(pen.x + margin, pen.y), cream);
     pen.x += slot;
   }
-  wb_mesh_end_compiling(text);
   return text;
 }
 

@@ -14,10 +14,8 @@
 
 // Writers fill an empty object and return false once the document runs out of
 // memory. The document borrows names, so write it out before changing them.
-// Readers treat missing numbers as zero and return NULL for invalid data.
-bool wb_keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object);
-wb_keyframe_t* wb_keyframe_from_json(wb_keyframe_t* self, yyjson_val* object);
-
+// Readers fill a new object, treat missing numbers as zero and return NULL for
+// invalid data.
 bool wb_animation_to_json(wb_animation_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object);
 wb_animation_t* wb_animation_from_json(wb_animation_t* self, yyjson_val* object);
 

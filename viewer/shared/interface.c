@@ -269,13 +269,12 @@ int build_pictures(picture_t pictures[MAX_PICTURES])
   light = colour_from(0xF7F3EA, 1);
   red = colour_from(0xFF7561, 1);
   wb_mesh_t* const meshes[] = {backdrop, panels, title, labels};
-  for (int i = 0; i < 4; ++i) wb_mesh_begin_compiling(meshes[i]);
+  for (int i = 0; i < 4; ++i) wb_mesh_clear(meshes[i]);
   build_backdrop();
   build_surround();
   build_header();
   build_buttons();
   build_timeline();
-  for (int i = 0; i < 4; ++i) wb_mesh_end_compiling(meshes[i]);
 
   int count = 0;
   pictures[count++] = (picture_t){.mesh = backdrop};

@@ -2,78 +2,27 @@
 
 #ifndef WB_TYPES_H
 #define WB_TYPES_H
-#include <float.h>
+
 #include <stdbool.h>
 
-#ifdef _MSC_VER
-#undef _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES
-#define _CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES 1
-#endif
-
-#ifndef M_PI
-#define M_E 2.71828182845904523536
-#define M_LOG2E 1.44269504088896340736
-#define M_LOG10E 0.434294481903251827651
-#define M_LN2 0.693147180559945309417
-#define M_LN10 2.30258509299404568402
-#define M_PI 3.14159265358979323846
-#define M_PI_2 1.57079632679489661923
-#define M_PI_4 0.785398163397448309616
-#define M_1_PI 0.318309886183790671538
-#define M_2_PI 0.636619772367581343076
-#define M_1_SQRTPI 0.564189583547756286948
-#define M_2_SQRTPI 1.12837916709551257390
-#define M_SQRT2 1.41421356237309504880
-#define M_SQRT_2 0.707106781186547524401
-#endif
-
-#ifndef INFINITY
-#define INFINITY FLT_MAX
-#endif
-
 typedef struct {
-  float x;
-  float y;
+  float x, y;
 } wb_point_t;
 
 typedef struct {
-  float width;
-  float height;
+  float width, height;
 } wb_size_t;
 
 typedef struct {
-  wb_point_t origin;
+  wb_point_t origin; // the lower left corner
   wb_size_t size;
 } wb_rect_t;
 
-#ifdef _MSC_VER
-#define inline __inline
-#endif
-
-static inline wb_point_t wb_point(float x, float y)
-{
-  wb_point_t p;
-  p.x = x;
-  p.y = y;
-  return p;
-}
-
-static inline wb_size_t wb_size(float width, float height)
-{
-  wb_size_t size;
-  size.width = width;
-  size.height = height;
-  return size;
-}
-
+static inline wb_point_t wb_point(float x, float y) { return (wb_point_t){x, y}; }
+static inline wb_size_t wb_size(float width, float height) { return (wb_size_t){width, height}; }
 static inline wb_rect_t wb_rect(float x, float y, float width, float height)
 {
-  wb_rect_t rect;
-  rect.origin.x = x;
-  rect.origin.y = y;
-  rect.size.width = width;
-  rect.size.height = height;
-  return rect;
+  return (wb_rect_t){{x, y}, {width, height}};
 }
 
 #endif

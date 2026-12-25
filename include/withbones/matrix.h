@@ -24,17 +24,14 @@ typedef struct {
   };
 } wb_vertex_t;
 
-wb_vertex_t wb_vertex(float x, float y, float z);
 wb_vertex_t wb_vertex_xy(float x, float y);
 wb_vertex_t wb_vertex_z(float z);
-wb_matrix_t wb_matrix_identity(void);
 
-wb_vertex_t* wb_matrix_transform_vertex(const wb_matrix_t* matrix, wb_vertex_t* vertex);
-wb_matrix_t* wb_matrix_init_with_gl_buffer(wb_matrix_t* matrix);
-wb_matrix_t* wb_matrix_blend_matrix(wb_matrix_t* matrix, wb_matrix_t* matrix_to_blend, float ratio,
-                                    wb_matrix_t* output);
+wb_matrix_t wb_matrix_identity(void);
+// Adds a movement inside the matrix's own space. It scales, then rotates around the
+// centre, then translates. Rotation is the z, in degrees counterclockwise.
 wb_matrix_t* wb_matrix_transform(wb_matrix_t* matrix, wb_vertex_t translation, wb_vertex_t center,
                                  wb_vertex_t scale, wb_vertex_t rotation);
-wb_matrix_t* wb_matrix_init_identity(wb_matrix_t* matrix);
+wb_vertex_t* wb_matrix_transform_vertex(const wb_matrix_t* matrix, wb_vertex_t* vertex);
 
-#endif /* WB_MATRIX_H */
+#endif

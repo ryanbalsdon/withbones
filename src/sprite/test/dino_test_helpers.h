@@ -40,7 +40,7 @@ static wb_mesh_t* pose_dino(const char* clip, float time)
   wb_sprite_set_time(dino, time);
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(dino);
   TEST_ASSERT_EQUAL_INT(3 * TRIANGLES, wb_mesh_vertex_count(mesh));
-  // It has no colour tracks, so the image shows its own colours everywhere.
+  // White, so the image shows its own colours everywhere.
   TEST_ASSERT_EACH_EQUAL_FLOAT(1, wb_mesh_get_colour_buffer(mesh), 4 * 3 * TRIANGLES);
   return mesh;
 }

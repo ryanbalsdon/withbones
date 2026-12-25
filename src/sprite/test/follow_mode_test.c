@@ -1,44 +1,46 @@
 #include "unity.h"
-#include <withbones/layer.h>
+#include <withbones/sprite.h>
 
 // A corner can stick to its own bone, or to a bone next to it, which is called
 // linking. A corner that follows a bone goes halfway between that and its own.
 
-static wb_layer_t *parent, *bone;
-static wb_mesh_t* mesh;
+static wb_sprite_t* sprite;
 
-static void move(wb_layer_t* layer, float x, float y)
+static wb_layer_t* add_bone(const char* name, const char* parent, float x, float y)
 {
-  wb_animation_t* pose = wb_layer_new_animation(layer, "pose");
+  wb_layer_t* layer = wb_sprite_add_layer(sprite, name, parent);
+  wb_animation_t* pose = wb_sprite_add_animation(sprite, "pose", name);
   wb_keyframe_t* key = wb_animation_new_keyframe(pose, WB_KEYFRAME_TYPE_TRANSLATION, 0);
   key->x = x;
   key->y = y;
+  return layer;
 }
 
-void setUp(void) { mesh = wb_mesh_alloc(); }
-void tearDown(void) { wb_mesh_free(mesh); }
+void setUp(void) {}
+void tearDown(void) {}
 
 // The bone sits at (100, 0) and its children are above it, at 10, 20, 40 and 80.
-static void build_bones(int children)
+static wb_layer_t* build_bones(int children)
 {
-  parent = wb_layer_alloc();
-  bone = wb_layer_new_child(parent);
-  move(bone, 100, 0);
-  for (int i = 0; i < children; i++) move(wb_layer_new_child(bone), 0, 10 << i);
+  const char* names[] = {"child 0", "child 1", "child 2", "child 3"};
+  sprite = wb_sprite_alloc();
+  add_bone("parent", NULL, 0, 0);
+  wb_layer_t* bone = add_bone("bone", "parent", 100, 0);
+  for (int i = 0; i < children; i++) add_bone(names[i], "bone", 0, 10 << i);
+  wb_sprite_reset_animation_selection(sprite, "pose");
+  return bone;
 }
 
 // Tries the mode on each corner of the bone's unit square in turn. The point is
 // where the corner's origin should end up.
 static void assert_mode(wb_follow_mode_t mode, int children, float x, float y)
 {
-  build_bones(children);
+  wb_layer_t* bone = build_bones(children);
   for (int corner = 0; corner < 4; corner++)
   {
     for (int i = 0; i < 4; i++)
       wb_layer_set_vertex(bone, i, i % 2, i / 2, i == corner ? mode : WB_FOLLOW_MODE_INDEPENDENT);
-    wb_layer_reset_animation_selection(parent, "pose");
-    wb_layer_set_time(parent, 0);
-    wb_layer_render_to_mesh(parent, mesh);
+    wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
 
     // The parent's 6 vertices come first. Then the bone's four triangles go
     // around its middle, starting with corners 0, 1, middle, 1, 3, middle, 3, 2.
@@ -48,7 +50,7 @@ static void assert_mode(wb_follow_mode_t mode, int children, float x, float y)
     TEST_ASSERT_EQUAL_FLOAT(x + corner % 2, position[0]);
     TEST_ASSERT_EQUAL_FLOAT(y + corner / 2, position[1]);
   }
-  wb_layer_free(parent);
+  wb_sprite_free(sprite);
 }
 
 static void test_linked_corners_stick_to_the_other_bone(void)

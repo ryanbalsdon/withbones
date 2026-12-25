@@ -1,8 +1,9 @@
 // Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #include <withbones/mesh.h>
+#ifndef WB_MESH_ONLY
 #include "opengl.h"
-#include <withbones/types.h>
+#endif
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -13,23 +14,15 @@ struct wb_mesh {
   float* coordinates; // u and v in the texture
   float* colours;     // red, green, blue and alpha, already multiplied by alpha
   int count, capacity;
-  bool using_colours;
 };
 
 wb_mesh_t* wb_mesh_alloc(void) { return calloc(1, sizeof(wb_mesh_t)); }
 
-wb_mesh_t* wb_mesh_reset(wb_mesh_t* self)
+wb_mesh_t* wb_mesh_free(wb_mesh_t* self)
 {
   free(self->positions);
   free(self->coordinates);
   free(self->colours);
-  *self = (wb_mesh_t){0};
-  return self;
-}
-
-wb_mesh_t* wb_mesh_free(wb_mesh_t* self)
-{
-  wb_mesh_reset(self);
   free(self);
   return NULL;
 }
@@ -60,8 +53,7 @@ bool wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity)
   return true;
 }
 
-void wb_mesh_begin_compiling(wb_mesh_t* self) { self->count = 0; }
-void wb_mesh_end_compiling(wb_mesh_t* self) {}
+void wb_mesh_clear(wb_mesh_t* self) { self->count = 0; }
 
 bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* tex, const float* colours,
                           int count)
@@ -83,11 +75,11 @@ bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* t
     for (int j = 0; j < 3; j++) target[j] = source[j] * (alpha < 1 ? alpha : 1);
     target[3] = alpha;
   }
-  if (colours) self->using_colours = true;
   self->count += count;
   return true;
 }
 
+#ifndef WB_MESH_ONLY
 void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
 {
   int bound_texture = 0;
@@ -96,35 +88,13 @@ void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
 
   glVertexPointer(3, GL_FLOAT, 0, self->positions);
   glTexCoordPointer(2, GL_FLOAT, 0, self->coordinates);
-  if (self->using_colours)
-  {
-    glEnableClientState(GL_COLOR_ARRAY);
-    glColorPointer(4, GL_FLOAT, 0, self->colours);
-  }
+  glEnableClientState(GL_COLOR_ARRAY);
+  glColorPointer(4, GL_FLOAT, 0, self->colours);
   glDrawArrays(GL_TRIANGLES, 0, self->count);
-  if (self->using_colours) glDisableClientState(GL_COLOR_ARRAY);
+  glDisableClientState(GL_COLOR_ARRAY);
 
   int gl_error = glGetError();
   if (gl_error) printf("GL Error in wb_mesh_render_with_tex_id: 0x%x\n", gl_error);
-}
-
-#if TARGET_OS_MAC && !TARGET_OS_IPHONE
-// glPolygonMode is not defined in opengl ES so a different way to render wireframe is needed
-void wb_mesh_render_wireframe(wb_mesh_t* self)
-{
-
-  glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-  wb_mesh_render_with_tex_id(self, 0);
-  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-
-  int gl_error = glGetError();
-  if (gl_error) printf("GL Error in wb_mesh_render_wireframe: 0x%x\n", gl_error);
-}
-
-#else
-void wb_mesh_render_wireframe(wb_mesh_t* self)
-{
-  printf("wb_mesh_render_wireframe not implemented in iOS\n");
 }
 #endif
 
@@ -228,12 +198,6 @@ void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, w
     }
     draw_triangle(corners[0], corners[1], corners[2], data, columns, rows, image);
   }
-}
-
-void wb_mesh_render_to_data(wb_mesh_t* self, float* data, wb_size_t size, wb_texture_t* texture)
-{
-  wb_rect_t visible = wb_rect(0, 0, size.width / size.height, 1);
-  wb_mesh_render_rect_to_data(self, visible, data, size, wb_texture_get_image(texture));
 }
 
 wb_rect_t wb_mesh_bounds(const wb_mesh_t* self)

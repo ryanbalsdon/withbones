@@ -1,21 +1,8 @@
 // Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
-#ifdef __linux__
-#include <GL/gl.h>
-#else
-#include <OpenGL/gl.h>
-#endif
+#include <withbones/matrix.h>
 #include <math.h>
 #include <string.h>
-#include <withbones/matrix.h>
-
-wb_matrix_t* wb_matrix_multiply(wb_matrix_t* matrix, wb_matrix_t* matrix_to_multiply);
-
-wb_vertex_t wb_vertex(float x, float y, float z)
-{
-  wb_vertex_t vertex = {{{x, y, z}}};
-  return vertex;
-}
 
 wb_vertex_t wb_vertex_xy(float x, float y)
 {
@@ -41,25 +28,7 @@ wb_vertex_t* wb_matrix_transform_vertex(const wb_matrix_t* matrix, wb_vertex_t* 
   return vertex;
 }
 
-wb_matrix_t* wb_matrix_init_with_gl_buffer(wb_matrix_t* matrix)
-{
-  glGetFloatv(GL_MODELVIEW_MATRIX, matrix->data);
-  return matrix;
-}
-
-wb_matrix_t* wb_matrix_blend_matrix(wb_matrix_t* matrix, wb_matrix_t* matrix_to_blend, float ratio,
-                                    wb_matrix_t* output)
-{
-  int indecies_we_care_about[] = {0, 4, 12, 1, 5, 13};
-  for (int i = 0; i < sizeof(indecies_we_care_about) / sizeof(int); i++)
-  {
-    int index = indecies_we_care_about[i];
-    output->data[index] = ratio * matrix->data[index] + (1 - ratio) * matrix_to_blend->data[index];
-  }
-  return output;
-}
-
-wb_matrix_t* wb_matrix_multiply(wb_matrix_t* matrix, wb_matrix_t* matrix_to_multiply)
+static wb_matrix_t* multiply(wb_matrix_t* matrix, wb_matrix_t* matrix_to_multiply)
 {
   wb_matrix_t input;
   memcpy(&input, matrix, sizeof(wb_matrix_t));
@@ -100,23 +69,7 @@ wb_matrix_t* wb_matrix_transform(wb_matrix_t* matrix, wb_vertex_t translation, w
   transform.data[13] = -center.x * scale_x_sin - center.y * scale_y_cos + center.y + translation.y;
   transform.data[15] = 1.0f;
 
-  return wb_matrix_multiply(matrix, &transform);
+  return multiply(matrix, &transform);
 }
 
-wb_matrix_t* wb_matrix_init_identity(wb_matrix_t* matrix)
-{
-  memset(matrix, 0, sizeof(wb_matrix_t));
-  matrix->data[0] = 1.0f;
-  matrix->data[5] = 1.0f;
-  matrix->data[10] = 1.0f;
-  matrix->data[15] = 1.0f;
-
-  return matrix;
-}
-
-wb_matrix_t wb_matrix_identity(void)
-{
-  wb_matrix_t matrix;
-  wb_matrix_init_identity(&matrix);
-  return matrix;
-}
+wb_matrix_t wb_matrix_identity(void) { return (wb_matrix_t){.m11 = 1, .m22 = 1, .m33 = 1, .m44 = 1}; }

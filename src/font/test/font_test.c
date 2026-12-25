@@ -24,9 +24,8 @@ void tearDown(void) { mesh = wb_mesh_free(mesh); }
 
 static float write_text(const char* text, float height, const wb_matrix_t* placement)
 {
-  wb_mesh_begin_compiling(mesh);
+  wb_mesh_clear(mesh);
   float width = wb_font_add_text(font, mesh, text, height, wb_point(0, 0), red, placement);
-  wb_mesh_end_compiling(mesh);
   return width;
 }
 
@@ -139,21 +138,22 @@ static void test_placement_moves_the_text(void)
 
 static void test_text_can_ride_a_bone(void)
 {
-  wb_layer_t* arm = wb_layer_alloc();
-  wb_layer_t* hand = wb_layer_new_child(arm);
-  wb_animation_t* wave = wb_layer_new_animation(arm, "wave");
+  wb_sprite_t* sprite = wb_sprite_alloc();
+  wb_sprite_add_layer(sprite, "arm", NULL);
+  wb_layer_t* hand = wb_sprite_add_layer(sprite, "hand", "arm");
+  wb_animation_t* wave = wb_sprite_add_animation(sprite, "wave", "arm");
   wb_keyframe_t* key = wb_animation_new_keyframe(wave, WB_KEYFRAME_TYPE_TRANSLATION, 0);
   key->x = 10;
   key->y = 20;
-  wb_layer_add_animation_selection(arm, "wave", 0);
-  wb_layer_set_time(arm, 0);
+  wb_sprite_add_animation_selection(sprite, "wave", 0);
+  wb_sprite_render_to_mesh(sprite);
 
   write_text("Hi", 50, NULL);
   wb_rect_t plain = wb_mesh_bounds(mesh);
   write_text("Hi", 50, wb_layer_get_matrix(hand));
   assert_rect(wb_rect(plain.origin.x + 10, plain.origin.y + 20, plain.size.width, plain.size.height),
               wb_mesh_bounds(mesh));
-  wb_layer_free(arm);
+  wb_sprite_free(sprite);
 }
 
 static void test_text_explodes_in_its_own_colour(void)

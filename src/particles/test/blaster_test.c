@@ -145,7 +145,8 @@ static void test_reset_repeats_the_same_effect(void)
 
   wb_blaster_reset(blaster);
   TEST_ASSERT_EQUAL_INT(0, wb_blaster_particle_count(blaster));
-  TEST_ASSERT_EQUAL_INT(0, wb_blaster_cannon_count(blaster));
+  wb_blaster_launch(blaster);
+  TEST_ASSERT_EQUAL_INT(0, wb_blaster_particle_count(blaster));
   TEST_ASSERT_TRUE(settings->shrink);
   wb_blaster_add_cannon(blaster, cannon);
   wb_blaster_launch(blaster);
@@ -325,7 +326,8 @@ static void test_invisible_pixels_and_bad_stamps_add_nothing(void)
   TEST_ASSERT_EQUAL_INT(0,
                         wb_blaster_add_image(blaster, (wb_image_t){pair, 2, 1}, wb_rect(0, 0, 0, 1), burst));
   TEST_ASSERT_EQUAL_INT(0, wb_blaster_add_texture(blaster, NULL, unit, burst));
-  TEST_ASSERT_EQUAL_INT(0, wb_blaster_cannon_count(blaster));
+  wb_blaster_launch(blaster);
+  TEST_ASSERT_EQUAL_INT(0, wb_blaster_particle_count(blaster));
 }
 
 static void test_sprite_stamp_covers_the_drawn_pose(void)
@@ -368,7 +370,8 @@ static void test_fading_makes_particles_transparent(void)
   particle(0)->launch_life = particle(0)->life = 2;
   wb_blaster_advance_time(blaster, 1);
   float pixel[4];
-  wb_mesh_render_to_data(wb_blaster_render_to_mesh(blaster), pixel, wb_size(1, 1), NULL);
+  wb_mesh_render_rect_to_data(wb_blaster_render_to_mesh(blaster), wb_rect(0, 0, 1, 1), pixel, wb_size(1, 1),
+                              (wb_image_t){0});
   const float expected[] = {0.25f, 0.125f, 0.0625f, 0.25f};
   TEST_ASSERT_FLOAT_ARRAY_WITHIN(1e-5f, expected, pixel, 4);
 }

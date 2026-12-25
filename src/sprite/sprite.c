@@ -21,11 +21,12 @@
 // 4. Add the triangles to one mesh (mesh.c), lowest render order first. That order
 //    has nothing to do with the tree, so an arm can be behind its own torso.
 //
-// The mesh is plain numbers, so anything can draw it. wb_sprite_render does so with
-// OpenGL, and the web viewer uses WebGL.
+// The mesh is plain numbers, so anything can draw it. wb_sprite_render_at_point does
+// so with OpenGL, and the web viewer uses WebGL.
 
 #include <withbones/sprite.h>
-#include "layer_internal.h"
+#include "layer.h"
+#include "animation.h"
 #ifndef WB_MESH_ONLY
 #include "opengl.h"
 #endif
@@ -71,22 +72,20 @@ wb_sprite_t* wb_sprite_alloc(void)
   return self;
 }
 
-wb_sprite_t* wb_sprite_reset(wb_sprite_t* self)
+static void clear(wb_sprite_t* self)
 {
   free_roots(&self->layers);
-  wb_mesh_reset(self->mesh);
 #ifndef WB_MESH_ONLY
   if (self->texture) self->texture = wb_texture_free(self->texture);
 #endif
   self->scale = 1.0f;
   self->time = 0;
-  return self;
 }
 
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self)
 {
   if (!self) return NULL;
-  wb_sprite_reset(self);
+  clear(self);
   wb_mesh_free(self->mesh);
   free(self);
   return NULL;
@@ -123,7 +122,7 @@ static wb_sprite_t* read_sprite(wb_sprite_t* self, yyjson_val* object)
     free_roots(&layers);
     return NULL;
   }
-  wb_sprite_reset(self);
+  clear(self);
   self->layers = layers;
   if (scale) self->scale = wb_get_float(object, "scale");
   return self;
@@ -212,12 +211,6 @@ wb_layer_t* wb_sprite_add_layer(wb_sprite_t* self, const char* name, const char*
   return layer;
 }
 
-wb_animation_t* wb_sprite_get_animation(wb_sprite_t* self, const char* name, const char* layer_name)
-{
-  wb_layer_t* layer = wb_sprite_get_layer(self, layer_name);
-  return layer && name ? wb_layer_get_animation(layer, name) : NULL;
-}
-
 wb_animation_t* wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name)
 {
   wb_layer_t* layer = wb_sprite_get_layer(self, layer_name);
@@ -256,12 +249,6 @@ void wb_sprite_add_animation_selection(wb_sprite_t* self, const char* name, floa
     wb_layer_add_animation_selection(self->layers.items[i], name, start_offset);
 }
 
-void wb_sprite_remove_animation_selection(wb_sprite_t* self, const char* name)
-{
-  for (int i = 0; i < self->layers.count; ++i)
-    wb_layer_remove_animation_selection(self->layers.items[i], name);
-}
-
 void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name)
 {
   for (int i = 0; i < self->layers.count; ++i)
@@ -270,8 +257,6 @@ void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name)
 
 void wb_sprite_set_time(wb_sprite_t* self, float time) { self->time = time; }
 
-void wb_sprite_advance_time(wb_sprite_t* self, float delta) { self->time += delta; }
-
 void wb_sprite_set_scale(wb_sprite_t* self, float scale) { self->scale = scale; }
 
 wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
@@ -279,9 +264,9 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
   wb_matrix_t transform = wb_matrix_identity();
   transform.m11 = transform.m22 = self->scale;
   for (int i = 0; i < self->layers.count; ++i)
-    wb_layer_internal_set_time(self->layers.items[i], self->time, transform);
+    wb_layer_set_time(self->layers.items[i], self->time, transform);
 
-  wb_mesh_begin_compiling(self->mesh);
+  wb_mesh_clear(self->mesh);
   int order = INT_MIN;
   for (;;)
   {
@@ -291,7 +276,6 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
     if (next == order) break;
     order = next;
   }
-  wb_mesh_end_compiling(self->mesh);
   return self->mesh;
 }
 
@@ -313,13 +297,6 @@ bool wb_sprite_load_texture(wb_sprite_t* self, const char* texture_name)
 
 wb_texture_t* wb_sprite_get_texture(wb_sprite_t* self) { return self->texture; }
 
-void wb_sprite_render_to_data(wb_sprite_t* self, float* data, wb_size_t size)
-{
-  wb_rect_t visible = wb_rect(0, 0, self->scale * size.width / size.height, self->scale);
-  wb_mesh_render_rect_to_data(wb_sprite_render_to_mesh(self), visible, data, size,
-                              wb_texture_get_image(self->texture));
-}
-
 void wb_sprite_render_at_point(wb_sprite_t* self, wb_point_t lower_left)
 {
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(self);
@@ -327,14 +304,5 @@ void wb_sprite_render_at_point(wb_sprite_t* self, wb_point_t lower_left)
   glTranslatef(lower_left.x, lower_left.y, 0);
   wb_mesh_render_with_tex_id(mesh, wb_texture_get_id(self->texture));
   glPopMatrix();
-}
-
-void wb_sprite_render(wb_sprite_t* self) { wb_sprite_render_at_point(self, wb_point(0, 0)); }
-
-void wb_sprite_render_with_center(wb_sprite_t* self, wb_point_t center)
-{
-  center.x -= self->scale / 2;
-  center.y -= self->scale / 2;
-  wb_sprite_render_at_point(self, center);
 }
 #endif
