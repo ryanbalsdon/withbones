@@ -12,8 +12,8 @@ by [viewer/shared/interface.c](viewer/shared/interface.c).
 ## Find your way around
 
 - `include` has the public headers, which are all a program needs.
-- `src` is the library, with a folder for each part and its tests. Its private
-  headers are in `src/include`.
+- `src` is the library, with a folder for each part and its tests. Drawing with
+  OpenGL is in `src/opengl.c`. Private headers are in `src/include`.
 - `viewer` is the demo. It only uses the public headers.
 - `vendor` has other people's code, as submodules.
 

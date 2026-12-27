@@ -7,7 +7,7 @@ else
 LDLIBS += -lGL -lm
 endif
 
-sources := $(wildcard src/*/*.c src/texture/soil/*.c)
+sources := $(wildcard src/*.c src/*/*.c src/texture/soil/*.c)
 objects := $(sources:%.c=build/%.o)
 shared := $(patsubst %.c,build/%.o,$(wildcard viewer/shared/*.c))
 tests := $(patsubst %.c,build/%,$(wildcard src/*/test/*.c viewer/shared/test/*.c))

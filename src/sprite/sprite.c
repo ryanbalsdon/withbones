@@ -21,15 +21,12 @@
 // 4. Add the triangles to one mesh (mesh.c), lowest render order first. That order
 //    has nothing to do with the tree, so an arm can be behind its own torso.
 //
-// The mesh is plain numbers, so anything can draw it. wb_sprite_render_at_point does
-// so with OpenGL, and the web viewer uses WebGL.
+// The mesh is plain numbers, so anything can draw it. opengl.c does so with
+// OpenGL, and the web viewer uses WebGL.
 
 #include <withbones/sprite.h>
 #include "layer.h"
 #include "animation.h"
-#ifndef WB_MESH_ONLY
-#include "opengl.h"
-#endif
 #include "json.h"
 #include "storage.h"
 #include <limits.h>
@@ -296,13 +293,4 @@ bool wb_sprite_load_texture(wb_sprite_t* self, const char* texture_name)
 }
 
 wb_texture_t* wb_sprite_get_texture(wb_sprite_t* self) { return self->texture; }
-
-void wb_sprite_render_at_point(wb_sprite_t* self, wb_point_t lower_left)
-{
-  wb_mesh_t* mesh = wb_sprite_render_to_mesh(self);
-  glPushMatrix();
-  glTranslatef(lower_left.x, lower_left.y, 0);
-  wb_mesh_render_with_tex_id(mesh, wb_texture_get_id(self->texture));
-  glPopMatrix();
-}
 #endif

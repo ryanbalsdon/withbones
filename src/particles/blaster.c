@@ -1,9 +1,6 @@
 // Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #include <withbones/blaster.h>
-#ifndef WB_MESH_ONLY
-#include "opengl.h"
-#endif
 #include "storage.h"
 #include <math.h>
 
@@ -354,13 +351,3 @@ wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self)
   }
   return self->mesh;
 }
-
-#ifndef WB_MESH_ONLY
-void wb_blaster_render(wb_blaster_t* self, wb_texture_t* texture)
-{
-  if (self->count == 0) return;
-  wb_mesh_render_with_tex_id(wb_blaster_render_to_mesh(self), wb_texture_get_id(texture));
-  // Drawing with a colour array leaves the current colour undefined.
-  glColor4f(1, 1, 1, 1);
-}
-#endif

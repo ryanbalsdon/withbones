@@ -1,12 +1,8 @@
 // Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
 #include <withbones/mesh.h>
-#ifndef WB_MESH_ONLY
-#include "opengl.h"
-#endif
 #include <math.h>
 #include <stdlib.h>
-#include <stdio.h>
 #include <string.h>
 
 struct wb_mesh {
@@ -78,25 +74,6 @@ bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* t
   self->count += count;
   return true;
 }
-
-#ifndef WB_MESH_ONLY
-void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
-{
-  int bound_texture = 0;
-  glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound_texture);
-  if (texture_id != bound_texture) glBindTexture(GL_TEXTURE_2D, texture_id);
-
-  glVertexPointer(3, GL_FLOAT, 0, self->positions);
-  glTexCoordPointer(2, GL_FLOAT, 0, self->coordinates);
-  glEnableClientState(GL_COLOR_ARRAY);
-  glColorPointer(4, GL_FLOAT, 0, self->colours);
-  glDrawArrays(GL_TRIANGLES, 0, self->count);
-  glDisableClientState(GL_COLOR_ARRAY);
-
-  int gl_error = glGetError();
-  if (gl_error) printf("GL Error in wb_mesh_render_with_tex_id: 0x%x\n", gl_error);
-}
-#endif
 
 // ---- Software rendering ----
 //
