@@ -17,6 +17,12 @@ WB_DEFINE_ARRAY(wb_layers, wb_layer_t*)
 // Stands for no layer, where a place in the list is expected.
 enum { WB_NO_LAYER = -1 };
 
+typedef struct {
+  wb_vertex_t position; // before anything moves it
+  int follows;          // another layer's place in the list, or WB_NO_LAYER for its own bone
+  bool halfway;         // whether it goes between that bone and its own
+} wb_corner_t;
+
 // Returns the place of the layer with this name, or WB_NO_LAYER if there is none.
 int wb_layers_find(const wb_layers_t* layers, const char* name);
 
@@ -48,7 +54,15 @@ wb_vertex_t wb_layer_no_movement(wb_keyframe_type_t type);
 void wb_layer_follow(wb_layer_t* self, int corner, int other, bool halfway);
 // Returns false and keeps the old name if the new one is missing or too long.
 bool wb_layer_set_name(wb_layer_t* self, const char* name);
+// Lower is drawn first.
+void wb_layer_set_render_order(wb_layer_t* self, int render_order);
+// The children of a hidden layer still show.
+void wb_layer_set_hidden(wb_layer_t* self, bool hidden);
+
 const char* wb_layer_get_name(const wb_layer_t* self);
 int wb_layer_get_parent(const wb_layer_t* self);
+int wb_layer_get_render_order(const wb_layer_t* self);
+bool wb_layer_is_hidden(const wb_layer_t* self);
+wb_corner_t wb_layer_get_corner(const wb_layer_t* self, int corner);
 
 #endif

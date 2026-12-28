@@ -13,7 +13,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "json.h"
 
 struct wb_animation {
   char name[WB_NAME_SIZE];
@@ -31,7 +30,6 @@ struct wb_animation {
 static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, float time);
 static float ease(float amount, bool out, bool in);
 static float lerp(float from, float to, float amount);
-static bool keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object);
 
 // ---- Create and free ----
 
@@ -107,6 +105,11 @@ void wb_animation_deselect(wb_animation_t* self)
 
 // ---- Build ----
 
+int wb_animation_first_keyframe(const wb_animation_t* self)
+{
+  return self->first_keyframe;
+}
+
 int wb_animation_keyframes_end(const wb_animation_t* self)
 {
   return self->first_keyframe + self->keyframe_count;
@@ -127,7 +130,7 @@ bool wb_animation_set_name(wb_animation_t* self, const char* name)
   return wb_copy_name(self->name, name);
 }
 
-const char* wb_animation_get_name(wb_animation_t* self)
+const char* wb_animation_get_name(const wb_animation_t* self)
 {
   return self->name;
 }
@@ -142,7 +145,7 @@ void wb_animation_set_length(wb_animation_t* self, float length)
   self->length = length;
 }
 
-float wb_animation_get_length(wb_animation_t* self)
+float wb_animation_get_length(const wb_animation_t* self)
 {
   return self->length;
 }
@@ -150,6 +153,11 @@ float wb_animation_get_length(wb_animation_t* self)
 void wb_animation_set_looping(wb_animation_t* self, bool do_loop)
 {
   self->do_loop = do_loop;
+}
+
+bool wb_animation_is_looping(const wb_animation_t* self)
+{
+  return self->do_loop;
 }
 
 // ---- Find ----
@@ -167,46 +175,6 @@ wb_animation_t* wb_animations_find(const wb_animations_t* animations, const char
     if (animation->layer == layer && wb_animation_is_named(animation, name)) return animation;
   }
   return NULL;
-}
-
-// ---- Load and save ----
-
-bool wb_animation_to_json(wb_animation_t* self, const wb_keyframes_t* keyframes, yyjson_mut_doc* doc,
-                          yyjson_mut_val* object)
-{
-  if (!yyjson_mut_obj_add_str(doc, object, "name", self->name) ||
-      !yyjson_mut_obj_add_float(doc, object, "length", self->length) ||
-      !yyjson_mut_obj_add_int(doc, object, "doLoop", self->do_loop))
-    return false;
-
-  yyjson_mut_val* list = yyjson_mut_obj_add_arr(doc, object, "keyframes");
-  for (int i = 0; i < self->keyframe_count; i++)
-  {
-    yyjson_mut_val* keyframe = yyjson_mut_arr_add_obj(doc, list);
-    if (keyframe == NULL) return false;
-    if (!keyframe_to_json(wb_keyframes_at(keyframes, self->first_keyframe + i), doc, keyframe)) return false;
-  }
-  return list != NULL;
-}
-
-wb_animation_t* wb_animation_from_json(wb_animation_t* self, yyjson_val* object)
-{
-  const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
-  if (!wb_animation_set_name(self, name)) return NULL;
-  self->length = wb_yyjson_get_float(object, "length");
-  self->do_loop = wb_yyjson_get_int(object, "doLoop");
-  return self;
-}
-
-wb_keyframe_t wb_keyframe_from_json(yyjson_val* object)
-{
-  return (wb_keyframe_t){.type = wb_yyjson_get_int(object, "type"),
-                         .time = wb_yyjson_get_float(object, "time"),
-                         .x = wb_yyjson_get_float(object, "x"),
-                         .y = wb_yyjson_get_float(object, "y"),
-                         .z = wb_yyjson_get_float(object, "z"),
-                         .ease_in = wb_yyjson_get_int(object, "easeIn"),
-                         .ease_out = wb_yyjson_get_int(object, "easeOut")};
 }
 
 // ---- Helpers ----
@@ -235,15 +203,4 @@ static float ease(float amount, bool out, bool in)
 static float lerp(float from, float to, float amount)
 {
   return from + amount * (to - from);
-}
-
-static bool keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object)
-{
-  return yyjson_mut_obj_add_float(doc, object, "x", self->x) &&
-         yyjson_mut_obj_add_float(doc, object, "y", self->y) &&
-         yyjson_mut_obj_add_float(doc, object, "z", self->z) &&
-         yyjson_mut_obj_add_float(doc, object, "time", self->time) &&
-         yyjson_mut_obj_add_int(doc, object, "easeIn", self->ease_in) &&
-         yyjson_mut_obj_add_int(doc, object, "easeOut", self->ease_out) &&
-         yyjson_mut_obj_add_int(doc, object, "type", self->type);
 }

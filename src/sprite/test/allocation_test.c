@@ -48,6 +48,7 @@ static void test_free(void* memory)
 #include "../animation.c"
 #include "../layer.c"
 #include "../sprite.c"
+#include "../json.c"
 #include "../../particles/blaster.c"
 
 void setUp(void)

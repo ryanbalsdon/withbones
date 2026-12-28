@@ -1,0 +1,35 @@
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+
+#ifndef WB_SPRITE_PRIVATE_H
+#define WB_SPRITE_PRIVATE_H
+
+// The parts of a sprite that only the library uses. The rest is in
+// withbones/sprite.h.
+
+#include <withbones/sprite.h>
+#include "animation.h"
+#include "layer.h"
+
+// ---- Look inside ----
+
+const wb_layers_t* wb_sprite_get_layers(const wb_sprite_t* self);
+const wb_animations_t* wb_sprite_get_animations(const wb_sprite_t* self);
+const wb_keyframes_t* wb_sprite_get_keyframes(const wb_sprite_t* self);
+float wb_sprite_get_scale(const wb_sprite_t* self);
+
+// ---- Build ----
+//
+// The public functions find layers and animations by name. These skip the search.
+
+// The parent is a place in the list of layers, or WB_NO_LAYER. Returns NULL if the name is
+// missing, too long or already taken, or if memory runs out.
+wb_layer_t* wb_sprite_new_layer(wb_sprite_t* self, const char* name, int parent);
+// The same, for an animation of the layer at this place. Only that layer's names are taken.
+wb_animation_t* wb_sprite_new_animation(wb_sprite_t* self, const char* name, int layer);
+// Returns false if memory runs out.
+bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_keyframe_t keyframe);
+
+// Swaps everything the two sprites hold, except what they last drew.
+void wb_sprite_swap(wb_sprite_t* self, wb_sprite_t* other);
+
+#endif

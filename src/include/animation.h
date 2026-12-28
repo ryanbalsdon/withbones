@@ -38,9 +38,10 @@ void wb_animation_sample(const wb_animation_t* self, const wb_keyframes_t* keyfr
 void wb_animation_select(wb_animation_t* self, float start_offset);
 void wb_animation_deselect(wb_animation_t* self);
 
-// The place in the list just after the animation's last keyframe.
+// The places in the list of the animation's first keyframe, and just after its last.
+int wb_animation_first_keyframe(const wb_animation_t* self);
 int wb_animation_keyframes_end(const wb_animation_t* self);
-// Call these when a keyframe has been put at that place, for the animation it belongs to and
+// Call these when a keyframe has been put just after its last, for the animation it belongs to and
 // for each one whose keyframes come later.
 void wb_animation_grow_keyframes(wb_animation_t* self);
 void wb_animation_shift_keyframes(wb_animation_t* self);
@@ -48,10 +49,11 @@ void wb_animation_shift_keyframes(wb_animation_t* self);
 bool wb_animation_is_named(const wb_animation_t* self, const char* name);
 // Returns false and keeps the old name if the new one is missing or too long.
 bool wb_animation_set_name(wb_animation_t* self, const char* name);
-const char* wb_animation_get_name(wb_animation_t* self);
+const char* wb_animation_get_name(const wb_animation_t* self);
 int wb_animation_get_layer(const wb_animation_t* self);
 void wb_animation_set_length(wb_animation_t* self, float length);
-float wb_animation_get_length(wb_animation_t* self);
+float wb_animation_get_length(const wb_animation_t* self);
 void wb_animation_set_looping(wb_animation_t* self, bool do_loop);
+bool wb_animation_is_looping(const wb_animation_t* self);
 
 #endif

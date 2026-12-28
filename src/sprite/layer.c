@@ -6,21 +6,15 @@
 // corners. A layer can have a parent, and moves with it.
 //
 // Animations say how a layer moves, and it adds up what they say. From there, drawing
-// takes three steps. wb_layer_move_bone finds where the bone is. Then wb_layer_place_corners stretches the
-// piece, once every bone has moved, because a corner can follow any other layer's. Last, wb_layer_render_pass
-// adds the triangles to a mesh. sprite.c keeps the list of layers and starts each step.
+// takes three steps. wb_layer_move_bone finds where the bone is. Then
+// wb_layer_place_corners stretches the piece, once every bone has moved, because a corner
+// can follow any other layer's. Last, wb_layer_render_pass adds the triangles to a mesh.
+// sprite.c keeps the list of layers and starts each step.
 
 #include "layer.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "json.h"
-
-typedef struct {
-  wb_vertex_t position; // before anything moves it
-  int follows;          // another layer's place in the list, or WB_NO_LAYER for its own bone
-  bool halfway;         // whether it goes between that bone and its own
-} layer_corner_t;
 
 struct wb_layer {
   char name[WB_NAME_SIZE];
@@ -29,7 +23,7 @@ struct wb_layer {
   int render_order; // lower is drawn first
   bool hidden;      // its children still show
 
-  layer_corner_t corners[4];
+  wb_corner_t corners[4];
   wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]; // of the bone, from every selected animation
   wb_matrix_t current_matrix;                    // where the last wb_layer_move_bone put the bone
 
@@ -41,7 +35,7 @@ struct wb_layer {
 };
 
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
-static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const layer_corner_t* corner);
+static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner);
 static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
                               wb_vertex_t triangles[12]);
 static bool is_stretched(const wb_layer_t* self);
@@ -148,6 +142,16 @@ void wb_layer_follow(wb_layer_t* self, int corner, int other, bool halfway)
   update_triangle_uvs(self);
 }
 
+void wb_layer_set_render_order(wb_layer_t* self, int render_order)
+{
+  self->render_order = render_order;
+}
+
+void wb_layer_set_hidden(wb_layer_t* self, bool hidden)
+{
+  self->hidden = hidden;
+}
+
 const char* wb_layer_get_name(const wb_layer_t* self)
 {
   return self->name;
@@ -156,6 +160,21 @@ const char* wb_layer_get_name(const wb_layer_t* self)
 int wb_layer_get_parent(const wb_layer_t* self)
 {
   return self->parent;
+}
+
+int wb_layer_get_render_order(const wb_layer_t* self)
+{
+  return self->render_order;
+}
+
+bool wb_layer_is_hidden(const wb_layer_t* self)
+{
+  return self->hidden;
+}
+
+wb_corner_t wb_layer_get_corner(const wb_layer_t* self, int corner)
+{
+  return self->corners[corner];
 }
 
 // ---- Find ----
@@ -168,72 +187,6 @@ int wb_layers_find(const wb_layers_t* layers, const char* name)
     if (strcmp(wb_layers_get(layers, i)->name, name) == 0) return i;
   }
   return WB_NO_LAYER;
-}
-
-// ---- Load and save ----
-
-bool wb_layer_to_json(wb_layer_t* self, const wb_layers_t* layers, yyjson_mut_doc* doc,
-                      yyjson_mut_val* object)
-{
-  if (!yyjson_mut_obj_add_str(doc, object, "name", self->name) ||
-      !yyjson_mut_obj_add_int(doc, object, "render_order", self->render_order))
-    return false;
-  if (self->hidden && !yyjson_mut_obj_add_int(doc, object, "hidden", 1)) return false;
-
-  yyjson_mut_val* vertices = yyjson_mut_obj_add_arr(doc, object, "vertices");
-  for (int i = 0; i < 4; i++)
-  {
-    const layer_corner_t* corner = &self->corners[i];
-    yyjson_mut_val* vertex = yyjson_mut_arr_add_obj(doc, vertices);
-    if (vertex == NULL) return false;
-    if (!yyjson_mut_obj_add_float(doc, vertex, "x", corner->position.x) ||
-        !yyjson_mut_obj_add_float(doc, vertex, "y", corner->position.y))
-      return false;
-    if (corner->follows == WB_NO_LAYER) continue;
-    const char* name = wb_layers_get(layers, corner->follows)->name;
-    if (!yyjson_mut_obj_add_str(doc, vertex, "follows", name)) return false;
-    if (corner->halfway && !yyjson_mut_obj_add_int(doc, vertex, "halfway", 1)) return false;
-  }
-
-  return true;
-}
-
-wb_layer_t* wb_layer_from_json(wb_layer_t* self, yyjson_val* object)
-{
-  const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
-  // Every file in the old format has these. Ignoring them would lose its animations.
-  if (yyjson_obj_get(object, "animation_controller") != NULL) return NULL;
-  self->hidden = wb_yyjson_get_int(object, "hidden") != 0;
-  if (!wb_layer_set_name(self, name)) return NULL;
-  self->render_order = wb_yyjson_get_int(object, "render_order");
-
-  size_t i, count;
-  yyjson_val* data;
-  yyjson_arr_foreach(yyjson_obj_get(object, "vertices"), i, count, data)
-  {
-    if (i >= 4) break;
-    self->corners[i].position.x = wb_yyjson_get_float(data, "x");
-    self->corners[i].position.y = wb_yyjson_get_float(data, "y");
-  }
-
-  update_triangle_uvs(self);
-  return self;
-}
-
-bool wb_layer_follows_from_json(wb_layer_t* self, const wb_layers_t* layers, yyjson_val* object)
-{
-  size_t i, count;
-  yyjson_val* data;
-  yyjson_arr_foreach(yyjson_obj_get(object, "vertices"), i, count, data)
-  {
-    if (i >= 4) break;
-    yyjson_val* name = yyjson_obj_get(data, "follows");
-    if (name == NULL) continue;
-    int other = wb_layers_find(layers, yyjson_get_str(name));
-    if (other == WB_NO_LAYER) return false;
-    wb_layer_follow(self, i, other, wb_yyjson_get_int(data, "halfway") != 0);
-  }
-  return true;
 }
 
 // ---- Helpers for moving ----
@@ -251,7 +204,7 @@ static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b
 // they all move with one bone, two triangles are enough. When some of them
 // follow other bones, four triangles around a point in the middle, 4, bend smoothly.
 
-static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const layer_corner_t* corner)
+static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner)
 {
   if (corner->follows == WB_NO_LAYER) return self->current_matrix;
   const wb_matrix_t* other = &wb_layers_get(layers, corner->follows)->current_matrix;
