@@ -30,7 +30,6 @@ bool wb_collision_between_particles(wb_collision_t* collision, wb_blaster_t* a,
                                     const wb_matrix_t* placement_a, wb_blaster_t* b,
                                     const wb_matrix_t* placement_b);
 
-#ifndef WB_MESH_ONLY
 bool wb_collision_between_sprites(wb_collision_t* collision, wb_sprite_t* a, wb_texture_t* texture_a,
                                   const wb_matrix_t* placement_a, wb_sprite_t* b, wb_texture_t* texture_b,
                                   const wb_matrix_t* placement_b);
@@ -40,7 +39,6 @@ bool wb_collision_between_textures(wb_collision_t* collision, wb_texture_t* a, c
 bool wb_collision_between_texture_and_sprite(wb_collision_t* collision, wb_texture_t* a,
                                              const wb_matrix_t* placement_a, wb_sprite_t* b,
                                              wb_texture_t* texture_b, const wb_matrix_t* placement_b);
-#endif
 
 typedef struct {
   float bounciness; // 0 slides along the obstacle and 1 keeps all the speed
@@ -61,13 +59,11 @@ int wb_collision_bounce_off_particles(wb_blaster_t* particles, const wb_matrix_t
 // The mesh is an obstacle such as a sprite's pose, wearing the image as its texture.
 int wb_collision_bounce_off_mesh(wb_blaster_t* particles, const wb_matrix_t* placement, wb_mesh_t* obstacle,
                                  wb_image_t image, const wb_matrix_t* obstacle_placement, wb_bounce_t bounce);
-#ifndef WB_MESH_ONLY
 int wb_collision_bounce_off_sprite(wb_blaster_t* particles, const wb_matrix_t* placement,
                                    wb_sprite_t* obstacle, wb_texture_t* texture,
                                    const wb_matrix_t* obstacle_placement, wb_bounce_t bounce);
 int wb_collision_bounce_off_texture(wb_blaster_t* particles, const wb_matrix_t* placement,
                                     wb_texture_t* obstacle, const wb_matrix_t* obstacle_placement,
                                     wb_bounce_t bounce);
-#endif
 
 #endif

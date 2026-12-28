@@ -149,7 +149,7 @@ static void test_invalid_reload_preserves_existing_layers(void)
 
 static void load_dino(void)
 {
-  FILE* input = fopen("viewer/shared/assets/dino.json", "rb");
+  FILE* input = fopen("viewer/assets/dino.json", "rb");
   TEST_ASSERT_NOT_NULL(input);
   size_t bytes = fread(text, 1, sizeof(text) - 1, input);
   text[bytes] = 0;

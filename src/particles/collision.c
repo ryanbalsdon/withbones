@@ -38,7 +38,6 @@ static int bounce_and_free(wb_blaster_t* particles, const wb_matrix_t* placement
                            const wb_matrix_t* stamp_placement, wb_bounce_t bounce);
 static wb_blaster_t* stamp_mesh(wb_mesh_t* mesh, wb_image_t image, int resolution);
 
-#ifndef WB_MESH_ONLY
 static bool collide_and_free(wb_collision_t* collision, wb_blaster_t* a, const wb_matrix_t* placement_a,
                              wb_blaster_t* b, const wb_matrix_t* placement_b);
 static wb_blaster_t* stamp_sprite(wb_sprite_t* sprite, wb_texture_t* texture, int resolution);
@@ -47,7 +46,6 @@ static bounds_t bounds_of_sprite(wb_sprite_t* sprite, const wb_matrix_t* placeme
 static bounds_t bounds_of_texture(wb_texture_t* texture, const wb_matrix_t* placement);
 static bounds_t bounds_of_rect(wb_rect_t rect, const wb_matrix_t* placement);
 static wb_rect_t rect_of_texture(wb_texture_t* texture);
-#endif
 
 static bounds_t bounds_of_particles(wb_blaster_t* blaster, const placement_t* placement);
 static bounds_t bounds_of_circle(circle_t circle);
@@ -134,7 +132,6 @@ int wb_collision_bounce_off_mesh(wb_blaster_t* particles, const wb_matrix_t* pla
                          obstacle_placement, bounce);
 }
 
-#ifndef WB_MESH_ONLY
 int wb_collision_bounce_off_sprite(wb_blaster_t* particles, const wb_matrix_t* placement,
                                    wb_sprite_t* obstacle, wb_texture_t* texture,
                                    const wb_matrix_t* obstacle_placement, wb_bounce_t bounce)
@@ -176,8 +173,6 @@ bool wb_collision_between_texture_and_sprite(wb_collision_t* collision, wb_textu
   return collide_and_free(collision, stamp_texture(a, STAMP_RESOLUTION), placement_a,
                           stamp_sprite(b, texture_b, STAMP_RESOLUTION), placement_b);
 }
-
-#endif
 
 // ---- Helpers for bouncing ----
 
@@ -234,7 +229,6 @@ static wb_blaster_t* stamp_mesh(wb_mesh_t* mesh, wb_image_t image, int resolutio
   return stamp;
 }
 
-#ifndef WB_MESH_ONLY
 static wb_blaster_t* stamp_sprite(wb_sprite_t* sprite, wb_texture_t* texture, int resolution)
 {
   wb_image_t image = wb_texture_get_image(texture);
@@ -261,8 +255,6 @@ static bool collide_and_free(wb_collision_t* collision, wb_blaster_t* a, const w
   return touching;
 }
 
-#endif
-
 // ---- Bounds, to skip the detailed test for things far apart ----
 
 static const bounds_t nothing = {INFINITY, -INFINITY, INFINITY, -INFINITY};
@@ -283,7 +275,6 @@ static bounds_t bounds_of_circle(circle_t circle)
   return bounds;
 }
 
-#ifndef WB_MESH_ONLY
 static bounds_t bounds_of_sprite(wb_sprite_t* sprite, const wb_matrix_t* placement)
 {
   return bounds_of_rect(wb_mesh_bounds(wb_sprite_render_to_mesh(sprite)), placement);
@@ -313,8 +304,6 @@ static wb_rect_t rect_of_texture(wb_texture_t* texture)
   wb_image_t image = wb_texture_get_image(texture);
   return wb_rect(-image.width / 2.0f, -image.height / 2.0f, image.width, image.height);
 }
-
-#endif
 
 static bool bounds_touch(bounds_t a, bounds_t b)
 {

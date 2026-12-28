@@ -4,22 +4,20 @@ A 2D animation library. Now with bones!
 
 WithBones grew out of the animation system in Super Cavemen. Start with
 [sprite.h](include/withbones/sprite.h) for loading, animating and
-drawing a sprite. The demo shows how a program uses it. It runs in a
-[native window](viewer/gl/viewer.c) with OpenGL and in a
-[web page](viewer/web/README.md) with WebGL. Both show the same screen, built
-by [viewer/shared/interface.c](viewer/shared/interface.c).
+drawing a sprite. Then read [demo.c](viewer/demo.c), which shows how a program uses
+the library. A dinosaur walks in the rain, and the drops bounce off it.
 
 ## Find your way around
 
 - `include` has the public headers, which are all a program needs.
 - `src` is the library, with a folder for each part and its tests. Drawing with
   OpenGL is in `src/opengl.c`. Private headers are in `src/include`.
-- `viewer` is the demo. It only uses the public headers.
+- `viewer` has the demo and its assets. It only uses the public headers.
 - `vendor` has other people's code, as submodules.
 
 ## Sample a pose
 
-Given the text of [dino.json](viewer/shared/assets/dino.json), the following code
+Given the text of [dino.json](viewer/assets/dino.json), the following code
 builds a mesh without a graphics context.
 
 ```c
@@ -67,8 +65,7 @@ wb_blaster_render(debris, texture);
 
 [collision.h](include/withbones/collision.h) uses the same stamps to
 find where sprites, textures and particles touch, and to bounce particles off
-them. Both viewers use them for the explosions and rain in
-[viewer/shared/scene.c](viewer/shared/scene.c).
+them. The rain in [demo.c](viewer/demo.c) does this.
 
 ## Write with it
 
@@ -82,7 +79,7 @@ wb_font_t* font = wb_font_bake(memory, sizeof(memory), ttf, 48, NULL);
 wb_texture_load_image(texture, wb_font_get_image(font));
 
 // Every frame
-const float white[4] = {1, 1, 1, 1};
+const wb_colour_t white = {1, 1, 1, 1};
 wb_mesh_remove_vertices(mesh);
 wb_font_add_text(font, mesh, "Hello", 48, baseline, white, NULL);
 wb_mesh_render_with_tex_id(mesh, wb_texture_get_id(texture));
@@ -126,7 +123,7 @@ Run `make format` to format the C code. It needs clang-format 23, which reads th
 style from `.clang-format`.
 
 Each C file in a `test` folder builds as a separate Unity suite. They use the real JSON library and include tests that load, save and
-animate the viewer’s dinosaur.
+animate the demo’s dinosaur.
 
 Run a subset by matching a case-sensitive part of the suite filename.
 
@@ -136,44 +133,34 @@ make test TEST=layer      # Layer tests
 ```
 
 The tests exercise the sprite API, animation, layers, mesh data, software
-rendering, fonts, particles, collision, matrix math, textures and the demo's
-buttons. The texture and drawing tests use stand-ins for OpenGL's functions, so
+rendering, fonts, particles, collision, matrix math and textures. The texture and drawing tests use stand-ins for OpenGL's functions, so
 they need no window. How things look on a real graphics card is not tested.
 The original game's versioned sprite file loader is outside this extraction.
 
-## Run the native viewer
+## Run the demo
+
+In a window, with GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac):
 
 ```sh
-make viewer-gl
+make demo
 ```
 
-This opens the demo in a window, drawn with the library's own OpenGL code. It
-needs GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac).
-
-Click the buttons and drag the timeline, or use the keys. Press 1, 2 or 3 to walk,
-jump or run, 4 for the clock in the rain, X to explode and R for rain. Space plays or
-pauses, Left and Right step a frame, and Esc quits.
-
-## Run the web viewer
+On a web page, with Emscripten (tested with 7.0.5) and Python 3:
 
 ```sh
 make serve
 ```
 
-This builds the web viewer, prints its address and serves it until you press Ctrl-C.
-With Tailscale running, it listens only on this machine's Tailscale address, so
-any device in the tailnet can open it (using `http://`, not `https://`).
-Otherwise it listens on `127.0.0.1`. Override either setting if needed:
+This prints the page's address and serves it until you press Ctrl-C. With Tailscale
+running, any device in the tailnet can open it (using `http://`, not `https://`).
+Otherwise only this machine can. Set `BIND` or `PORT` to choose for yourself, such as
+`make serve BIND=127.0.0.1 PORT=8766`.
 
-```sh
-make serve PORT=8766
-make serve BIND=127.0.0.1  # this machine only
-```
-
-Building needs Emscripten. See the [web viewer README](viewer/web/README.md).
+Both run the same code. On the web, Emscripten turns the library's OpenGL calls into
+WebGL. The page is one file, `build/web/index.html`, so it also opens without a server.
 
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The viewers'
-clock uses Titan One under the [SIL Open Font License](viewer/shared/assets/TitanOne-OFL.txt).
+files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The demo's
+title uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt).

@@ -95,12 +95,10 @@ int wb_blaster_add_image(wb_blaster_t* self, wb_image_t image, wb_rect_t rect, w
 // Stamps a mesh such as a sprite's pose, wearing the image as its texture.
 int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, wb_point_t lower_left,
                         wb_burst_t burst);
-#ifndef WB_MESH_ONLY
 int wb_blaster_add_texture(wb_blaster_t* self, wb_texture_t* texture, wb_rect_t rect, wb_burst_t burst);
 // Stamps the current pose where wb_sprite_render_at_point would draw it.
 int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_texture_t* texture,
                           wb_point_t lower_left, wb_burst_t burst);
-#endif
 // Leaves particles in flight. Use this before stamping a sprite's new pose.
 void wb_blaster_remove_cannons(wb_blaster_t* self);
 
@@ -114,10 +112,8 @@ int wb_blaster_particle_count(const wb_blaster_t* self);
 
 // Rebuilds the blaster-owned mesh, with one square per particle.
 wb_mesh_t* wb_blaster_render_to_mesh(wb_blaster_t* self);
-#ifndef WB_MESH_ONLY
 // Needs the same OpenGL state as wb_sprite_render_at_point. Without a
 // texture the particles are plain squares.
 void wb_blaster_render(wb_blaster_t* self, wb_texture_t* texture);
-#endif
 
 #endif

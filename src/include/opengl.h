@@ -13,7 +13,7 @@
 #include <OpenGLES/ES1/gl.h>
 #elif defined(__APPLE__)
 #include <OpenGL/gl.h>
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__EMSCRIPTEN__)
 #include <GL/gl.h>
 #else
 #include <Windows.h>

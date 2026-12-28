@@ -2,7 +2,7 @@
 
 // Everything the library draws becomes a mesh first. wb_mesh_render_with_tex_id puts
 // a mesh on the screen, and the other functions here use it. A program that draws
-// meshes some other way, such as the web viewer, can leave this file out.
+// meshes some other way can leave this file out.
 
 #include <withbones/blaster.h>
 #include "opengl.h"

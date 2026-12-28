@@ -57,10 +57,8 @@ void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float l
 // Rebuilds the sprite-owned mesh at the current time without an OpenGL context.
 wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self);
 
-#ifndef WB_MESH_ONLY
 // Needs a current OpenGL context. Without a texture the sprite is plain white.
 void wb_sprite_render_at_point(wb_sprite_t* self, wb_texture_t* texture, wb_point_t lower_left);
-#endif
 
 // ---- Build in code: layers ----
 

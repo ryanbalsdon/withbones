@@ -30,6 +30,8 @@
     #endif
     #import "CoreFoundation/CoreFoundation.h"
 	#define APIENTRY
+#elif defined(__EMSCRIPTEN__)
+	#include <GL/gl.h>
 #else
 	#include <GL/gl.h>
 	#include <GL/glx.h>
@@ -1354,7 +1356,7 @@ unsigned int
             #if (TARGET_OS_MAC && !TARGET_OS_IPHONE) || defined _MSC_VER
                 //OSX
                 unsigned int clamp_mode = GL_CLAMP;
-            #elif TARGET_OS_IPHONE || defined(__linux__)
+            #elif TARGET_OS_IPHONE || defined(__linux__) || defined(__EMSCRIPTEN__)
                 //IOS
                 unsigned int clamp_mode = GL_CLAMP_TO_EDGE;
             #endif
@@ -2014,6 +2016,8 @@ int query_DXT_capability( void )
 				CFRelease( bundleURL );
 				CFRelease( extensionName );
 				CFRelease( bundle );
+			#elif defined(__EMSCRIPTEN__)
+				/*	WebGL has no such function	*/
 			#else
 				ext_addr = (P_SOIL_GLCOMPRESSEDTEXIMAGE2DPROC)
 						glXGetProcAddressARB

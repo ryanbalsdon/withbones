@@ -359,7 +359,7 @@ static void test_letters_can_be_baked_in_any_order(void)
 
 int main(void)
 {
-  FILE* file = fopen("viewer/shared/assets/TitanOne-Regular.ttf", "rb");
+  FILE* file = fopen("viewer/assets/TitanOne-Regular.ttf", "rb");
   if (!file || !fread(ttf, 1, sizeof(ttf), file))
   {
     fprintf(stderr, "Cannot read the test font\n");

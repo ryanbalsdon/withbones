@@ -33,10 +33,8 @@ const wb_colour_t* wb_mesh_get_colours(const wb_mesh_t* self);
 // The smallest rectangle around every vertex.
 wb_rect_t wb_mesh_bounds(const wb_mesh_t* self);
 
-#ifndef WB_MESH_ONLY
 // Needs a current OpenGL context.
 void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id);
-#endif
 
 // Draws into width * height RGBA floats without OpenGL. Colours are
 // premultiplied by alpha. The pixel at (x, y) starts at data[4 * (x * height + y)],

@@ -26,7 +26,7 @@
 //    has nothing to do with the tree, so an arm can be behind its own torso.
 //
 // The mesh is plain numbers, so anything can draw it. opengl.c does so with
-// OpenGL, and the web viewer uses WebGL.
+// OpenGL.
 
 #include <withbones/sprite.h>
 #include "layer.h"

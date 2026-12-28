@@ -237,7 +237,6 @@ int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, w
   return cannons_count(&self->cannons) - before;
 }
 
-#ifndef WB_MESH_ONLY
 int wb_blaster_add_texture(wb_blaster_t* self, wb_texture_t* texture, wb_rect_t rect, wb_burst_t burst)
 {
   return wb_blaster_add_image(self, wb_texture_get_image(texture), rect, burst);
@@ -249,8 +248,6 @@ int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_texture_t*
   wb_image_t image = wb_texture_get_image(texture);
   return wb_blaster_add_mesh(self, wb_sprite_render_to_mesh(sprite), image, lower_left, burst);
 }
-
-#endif
 
 // ---- Helpers for moving ----
 
