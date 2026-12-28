@@ -96,7 +96,7 @@ static const triangle_t expected[TRIANGLES] = {
 static void test_dino_at_rest(void)
 {
   wb_mesh_t* mesh = pose_dino(NULL, 0);
-  assert_triangles(expected, wb_mesh_get_vertex_buffer(mesh), 3);
+  assert_triangles(expected, wb_mesh_get_positions(mesh)->data, 3);
 }
 
 int main(void)

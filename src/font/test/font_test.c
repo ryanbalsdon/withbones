@@ -10,7 +10,7 @@ static unsigned char ttf[1 << 17];
 static unsigned char memory[1 << 21];
 static wb_font_t* font;
 static wb_mesh_t* mesh;
-static const float red[4] = {1, 0, 0, 1};
+static const wb_colour_t red = {1, 0, 0, 1};
 
 void setUp(void)
 {
@@ -20,11 +20,14 @@ void setUp(void)
   TEST_ASSERT_NOT_NULL(mesh);
 }
 
-void tearDown(void) { mesh = wb_mesh_free(mesh); }
+void tearDown(void)
+{
+  mesh = wb_mesh_free(mesh);
+}
 
 static float write_text(const char* text, float height, const wb_matrix_t* placement)
 {
-  wb_mesh_clear(mesh);
+  wb_mesh_remove_vertices(mesh);
   float width = wb_font_add_text(font, mesh, text, height, wb_point(0, 0), red, placement);
   return width;
 }
@@ -164,8 +167,8 @@ static void test_text_explodes_in_its_own_colour(void)
                                    (wb_burst_t){.resolution = 60});
   TEST_ASSERT_TRUE(pieces > 200);
   wb_blaster_launch(debris);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 1, wb_blaster_particles(debris)->colour[0]);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0, wb_blaster_particles(debris)->colour[1]);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 1, wb_blaster_particles(debris)->colour.red);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0, wb_blaster_particles(debris)->colour.green);
   wb_blaster_free(debris);
 }
 
@@ -210,7 +213,8 @@ static void test_too_little_memory_fails_at_any_size(void)
   {
     memset(guarded, 0xA5, sizeof(guarded));
     wb_font_t* baked = wb_font_bake(guarded + 1, size, ttf, 50, "0123456789:.");
-    for (int i = 0; i < 15; i++) TEST_ASSERT_EQUAL_HEX8(0xA5, guarded[1 + size + i]);
+    for (int i = 0; i < 15; i++)
+      TEST_ASSERT_EQUAL_HEX8(0xA5, guarded[1 + size + i]);
     if (!enough && baked) enough = size;
     TEST_ASSERT_TRUE(!enough || baked);
   }
@@ -231,6 +235,126 @@ static void test_rejects_bad_input(void)
   TEST_ASSERT_NULL(wb_font_bake(memory, sizeof(memory), ttf, NAN, NULL));
   TEST_ASSERT_NULL(wb_font_bake(memory, sizeof(memory), NULL, 50, NULL));
   TEST_ASSERT_NULL(wb_font_bake(NULL, 0, ttf, 50, NULL));
+}
+
+static void test_text_grows_from_its_baseline(void)
+{
+  write_text("Lg", 50, NULL);
+  wb_rect_t small = wb_mesh_bounds(mesh);
+  wb_mesh_remove_vertices(mesh);
+  wb_font_add_text(font, mesh, "Lg", 100, wb_point(7, 9), red, NULL);
+  assert_rect(
+      wb_rect(7 + 2 * small.origin.x, 9 + 2 * small.origin.y, 2 * small.size.width, 2 * small.size.height),
+      wb_mesh_bounds(mesh));
+}
+
+static void test_bakes_every_printable_letter(void)
+{
+  char text[2] = {0};
+  for (text[0] = '!'; text[0] <= '~'; text[0]++)
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, letters_in(text), text);
+}
+
+static void test_each_letter_is_a_whole_rectangle(void)
+{
+  float pixels[8 * 8 * 4];
+  write_text("H", 50, NULL);
+  wb_mesh_render_rect_to_data(mesh, wb_mesh_bounds(mesh), pixels, wb_size(8, 8), (wb_image_t){0});
+  for (int i = 0; i < 8 * 8; i++)
+    TEST_ASSERT_EQUAL_FLOAT_ARRAY(&red, pixels + 4 * i, 4);
+}
+
+// Finds each letter's box in the image. The boxes must not overlap, and the ink must
+// fill each one except for a clear border. It is one pixel wide, and the next can be faint.
+static void test_letters_are_packed_with_clear_borders(void)
+{
+  const wb_image_t image = wb_font_get_image(font);
+  static unsigned char used[1 << 20];
+  TEST_ASSERT_TRUE(image.width * image.height <= (int)sizeof(used));
+  memset(used, 0, sizeof(used));
+  char text[2] = {0};
+  for (text[0] = '!'; text[0] <= '~'; text[0]++)
+  {
+    write_text(text, 50, NULL);
+    const wb_uv_t* corners = wb_mesh_get_uvs(mesh);
+    int left = lroundf(corners[2].u * image.width), top = lroundf(corners[2].v * image.height);
+    int right = lroundf(corners[1].u * image.width), bottom = lroundf(corners[1].v * image.height);
+    TEST_ASSERT_TRUE(left >= 0 && top >= 0 && right <= image.width && bottom <= image.height);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, right - left, wb_mesh_bounds(mesh).size.width);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, bottom - top, wb_mesh_bounds(mesh).size.height);
+    bool ink_left = false, ink_right = false, ink_top = false, ink_bottom = false;
+    for (int y = top; y < bottom; y++)
+      for (int x = left; x < right; x++)
+      {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, used[y * image.width + x]++, "two letters overlap");
+        bool ink = image.pixels[4 * (y * image.width + x) + 3] > 0;
+        if (x == left || x == right - 1 || y == top || y == bottom - 1) TEST_ASSERT_FALSE(ink);
+        ink_left |= ink && x <= left + 2;
+        ink_right |= ink && x >= right - 3;
+        ink_top |= ink && y <= top + 2;
+        ink_bottom |= ink && y >= bottom - 3;
+      }
+    TEST_ASSERT_TRUE_MESSAGE(ink_left && ink_right && ink_top && ink_bottom, text);
+  }
+}
+
+static float ink_in(const wb_font_t* baked, const char* text)
+{
+  wb_image_t image = wb_font_get_image(baked);
+  wb_mesh_remove_vertices(mesh);
+  wb_font_add_text(baked, mesh, text, 50, wb_point(0, 0), red, NULL);
+  const wb_uv_t* corners = wb_mesh_get_uvs(mesh);
+  float ink = 0;
+  for (int y = lroundf(corners[2].v * image.height); y < lroundf(corners[1].v * image.height); y++)
+    for (int x = lroundf(corners[2].u * image.width); x < lroundf(corners[1].u * image.width); x++)
+      ink += image.pixels[4 * (y * image.width + x) + 3] / 255.0f;
+  return ink;
+}
+
+// A letter baked eight times as large has 64 times as much ink, unless part of it is cut off.
+static void test_letters_are_whole_and_in_place_at_any_size(void)
+{
+  static unsigned char more_memory[1 << 23];
+  const char* letters[] = {"H", "E", "g", "j", "@"};
+  wb_font_t* large = wb_font_bake(more_memory, sizeof(more_memory), ttf, 400, "HEgj@");
+  TEST_ASSERT_NOT_NULL(large);
+  for (int i = 0; i < 5; i++)
+  {
+    float expected = ink_in(large, letters[i]) / 64;
+    wb_rect_t there = wb_mesh_bounds(mesh);
+    TEST_ASSERT_FLOAT_WITHIN(expected * 0.02f, expected, ink_in(font, letters[i]));
+    wb_rect_t here = wb_mesh_bounds(mesh);
+    TEST_ASSERT_FLOAT_WITHIN(1, there.origin.x + there.size.width / 2, here.origin.x + here.size.width / 2);
+    TEST_ASSERT_FLOAT_WITHIN(1, there.origin.y + there.size.height / 2, here.origin.y + here.size.height / 2);
+  }
+}
+
+static void test_reads_the_first_and_last_character_of_each_length(void)
+{
+  // U+0080, U+0800, U+10000 and U+10FFFF. The font has none of them, so each is one blank.
+  const char* characters[] = {"\xC2\x80", "\xE0\xA0\x80", "\xF0\x90\x80\x80", "\xF4\x8F\xBF\xBF"};
+  font = wb_font_bake(memory, sizeof(memory), ttf, 50, "\x01");
+  const float blank = wb_font_text_width(font, "\x01", 50);
+  TEST_ASSERT_TRUE(blank > 0);
+  for (int i = 0; i < 4; i++)
+  {
+    font = wb_font_bake(memory, sizeof(memory), ttf, 50, characters[i]);
+    TEST_ASSERT_EQUAL_FLOAT(blank, wb_font_text_width(font, characters[i], 50));
+    TEST_ASSERT_EQUAL_FLOAT(0, wb_font_text_width(font, "\xF4\x90\x80\x80", 50)); // one past the last
+  }
+}
+
+static void test_letters_can_be_baked_in_any_order(void)
+{
+  static unsigned char more_memory[1 << 20];
+  const char* letters[] = {"z", "a", "m", "Q", "7"};
+  wb_font_t* jumbled = wb_font_bake(more_memory, sizeof(more_memory), ttf, 50, "zamQ7az");
+  for (int i = 0; i < 5; i++)
+  {
+    TEST_ASSERT_EQUAL_FLOAT(ink_in(font, letters[i]), ink_in(jumbled, letters[i]));
+    TEST_ASSERT_EQUAL_FLOAT(wb_font_text_width(font, letters[i], 50),
+                            wb_font_text_width(jumbled, letters[i], 50));
+  }
 }
 
 int main(void)
@@ -257,5 +381,12 @@ int main(void)
   RUN_TEST(test_too_little_memory_fails_at_any_size);
   RUN_TEST(test_suggested_memory_is_enough_when_large);
   RUN_TEST(test_rejects_bad_input);
+  RUN_TEST(test_text_grows_from_its_baseline);
+  RUN_TEST(test_bakes_every_printable_letter);
+  RUN_TEST(test_each_letter_is_a_whole_rectangle);
+  RUN_TEST(test_letters_are_packed_with_clear_borders);
+  RUN_TEST(test_letters_are_whole_and_in_place_at_any_size);
+  RUN_TEST(test_reads_the_first_and_last_character_of_each_length);
+  RUN_TEST(test_letters_can_be_baked_in_any_order);
   return UNITY_END();
 }

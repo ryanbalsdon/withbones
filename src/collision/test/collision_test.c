@@ -2,6 +2,8 @@
 #include <withbones/collision.h>
 #include <math.h>
 
+// Particles, sprites and textures that touch, just miss, or bounce off each other.
+
 static wb_blaster_t *drops, *wall;
 static wb_sprite_t *left, *right;
 
@@ -129,7 +131,8 @@ static void test_bounce_ignores_particles_leaving_or_apart(void)
 static void test_surface_of_many_particles_acts_as_one(void)
 {
   wb_particle_t* drop = add(drops, 0, 1, 2, -4);
-  for (int x = -2; x <= 2; x++) add(wall, x, 0, 0, 0);
+  for (int x = -2; x <= 2; x++)
+    add(wall, x, 0, 0, 0);
   TEST_ASSERT_EQUAL_INT(1, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, (wb_bounce_t){1}));
   assert_point(2, 4, drop->velocity);
 }
@@ -137,7 +140,8 @@ static void test_surface_of_many_particles_acts_as_one(void)
 static void test_particles_deep_inside_pass_through(void)
 {
   wb_particle_t* drop = add(drops, 0, 0, 0, -4);
-  for (int i = 0; i < 4; i++) add(wall, i % 2 - 0.5f, i / 2 - 0.5f, 0, 0);
+  for (int i = 0; i < 4; i++)
+    add(wall, i % 2 - 0.5f, i / 2 - 0.5f, 0, 0);
   TEST_ASSERT_EQUAL_INT(0, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, (wb_bounce_t){1}));
   assert_point(0, -4, drop->velocity);
 }
@@ -206,22 +210,22 @@ static void test_sprites_collide_by_shape_not_bounds(void)
   // Two triangles facing each other across a diagonal gap in the same square.
   add_triangle(left, 0, 0, 0.7f, 0, 0, 0.7f);
   add_triangle(right, 1, 1, 0.3f, 1, 1, 0.3f);
-  TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, NULL, right, NULL));
+  TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, NULL, NULL, right, NULL, NULL));
 
   wb_matrix_t closer = place(0.35f, 0.35f, 1, 0);
   wb_collision_t collision;
-  TEST_ASSERT_TRUE(wb_collision_between_sprites(&collision, left, &closer, right, NULL));
+  TEST_ASSERT_TRUE(wb_collision_between_sprites(&collision, left, NULL, &closer, right, NULL, NULL));
   TEST_ASSERT_FLOAT_WITHIN(0.15f, 1.35f, collision.point.x + collision.point.y);
 
   wb_matrix_t away = place(5, 0, 1, 0);
-  TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, &away, right, NULL));
+  TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, NULL, &away, right, NULL, NULL));
 }
 
 static void test_sprite_collides_with_itself_and_empty_sprite_with_nothing(void)
 {
   add_triangle(left, 0, 0, 1, 0, 0, 1);
-  TEST_ASSERT_TRUE(wb_collision_between_sprites(NULL, left, NULL, left, NULL));
-  TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, NULL, right, NULL));
+  TEST_ASSERT_TRUE(wb_collision_between_sprites(NULL, left, NULL, NULL, left, NULL, NULL));
+  TEST_ASSERT_FALSE(wb_collision_between_sprites(NULL, left, NULL, NULL, right, NULL, NULL));
 }
 
 static void test_particles_bounce_off_the_top_of_a_sprite(void)
@@ -234,10 +238,61 @@ static void test_particles_bounce_off_the_top_of_a_sprite(void)
   wb_sprite_set_scale(left, 40);
   wb_particle_t* drop = add(drops, 20, 40.5f, 2, -6);
   wb_particle_t* miss = add(drops, 20, 60, 0, -6);
-  TEST_ASSERT_EQUAL_INT(1, wb_collision_bounce_off_sprite(drops, NULL, left, NULL, (wb_bounce_t){0.5f}));
+  TEST_ASSERT_EQUAL_INT(1,
+                        wb_collision_bounce_off_sprite(drops, NULL, left, NULL, NULL, (wb_bounce_t){0.5f}));
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 2, drop->velocity.x);
   TEST_ASSERT_FLOAT_WITHIN(0.5f, 3, drop->velocity.y);
   assert_point(0, -6, miss->velocity);
+}
+
+static void test_rising_obstacle_lifts_particles(void)
+{
+  wb_particle_t* drop = add(drops, 0, 1.5f, 0, 0);
+  add(wall, 0, 0, 0, 0);
+  wb_bounce_t lift = {.bounciness = 0, .obstacle_velocity = {0, 5}};
+  TEST_ASSERT_EQUAL_INT(1, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, lift));
+  assert_point(0, 5, drop->velocity);
+}
+
+static void test_particles_that_are_not_approaching_are_left_alone(void)
+{
+  add(drops, 0, 1.5f, 0, 0);
+  add(drops, 0, 1.5f, 3, 0.5f);
+  add(wall, 0, 0, 0, 0);
+  TEST_ASSERT_EQUAL_INT(0, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, (wb_bounce_t){1}));
+}
+
+// The squares around these two circles overlap, but the circles do not.
+static void test_near_misses_do_not_bounce(void)
+{
+  add(drops, 1.6f, 1.6f, -1, -1);
+  add(wall, 0, 0, 0, 0);
+  TEST_ASSERT_EQUAL_INT(0, wb_collision_bounce_off_particles(drops, NULL, wall, NULL, (wb_bounce_t){1}));
+}
+
+static void test_placement_enlarges_the_particles(void)
+{
+  add(drops, 0, 0, 0, 0);
+  add(wall, 0, 0, 0, 0);
+  // Five times as large and turned, so the drop reaches 5 and the wall 1.
+  wb_matrix_t placement = {.m11 = 3, .m12 = 4, .m21 = -4, .m22 = 3, .m41 = 5.9f};
+  TEST_ASSERT_TRUE(wb_collision_between_particles(NULL, drops, &placement, wall, NULL));
+  placement.m41 = 6.1f;
+  TEST_ASSERT_FALSE(wb_collision_between_particles(NULL, drops, &placement, wall, NULL));
+}
+
+static void test_bounce_survives_a_skewed_placement(void)
+{
+  // Drawn moving by (-4, -7), so it should leave by (-4, 7).
+  wb_particle_t* drop = add(drops, 0, 0, 1, -2);
+  add(wall, 0, 0, 0, 0);
+  const wb_matrix_t skewed = {.m11 = 2, .m12 = 1, .m21 = 3, .m22 = 4, .m42 = 1.5f};
+  TEST_ASSERT_EQUAL_INT(1, wb_collision_bounce_off_particles(drops, &skewed, wall, NULL, (wb_bounce_t){1}));
+  assert_point(
+      -4, 7, wb_point(2 * drop->velocity.x + 3 * drop->velocity.y, drop->velocity.x + 4 * drop->velocity.y));
+
+  const wb_matrix_t line = {.m11 = 2, .m12 = 1, .m21 = 4, .m22 = 2, .m42 = 1.5f};
+  TEST_ASSERT_EQUAL_INT(0, wb_collision_bounce_off_particles(drops, &line, wall, NULL, (wb_bounce_t){1}));
 }
 
 int main(void)
@@ -258,5 +313,10 @@ int main(void)
   RUN_TEST(test_sprites_collide_by_shape_not_bounds);
   RUN_TEST(test_sprite_collides_with_itself_and_empty_sprite_with_nothing);
   RUN_TEST(test_particles_bounce_off_the_top_of_a_sprite);
+  RUN_TEST(test_rising_obstacle_lifts_particles);
+  RUN_TEST(test_particles_that_are_not_approaching_are_left_alone);
+  RUN_TEST(test_near_misses_do_not_bounce);
+  RUN_TEST(test_placement_enlarges_the_particles);
+  RUN_TEST(test_bounce_survives_a_skewed_placement);
   return UNITY_END();
 }

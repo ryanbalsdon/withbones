@@ -1,78 +1,155 @@
 // Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
+// How a mesh works
+//
+// A mesh is a list of triangles, stored in three arrays. Every three
+// corners make a triangle, and later ones are drawn on top. Everything the library
+// draws ends up in one through wb_mesh_add_vertices.
+//
+// opengl.c draws meshes on the screen. wb_mesh_render_rect_to_data draws them into
+// memory instead, which is how a sprite is blown into coloured pieces.
+
 #include <withbones/mesh.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 struct wb_mesh {
-  float* positions;   // x, y and z
-  float* coordinates; // u and v in the texture
-  float* colours;     // red, green, blue and alpha, already multiplied by alpha
+  // One of each for every corner. OpenGL reads them straight from here.
+  wb_vertex_t* positions;
+  wb_uv_t* uvs;
+  wb_colour_t* colours; // already multiplied by alpha
   int count, capacity;
 };
 
-wb_mesh_t* wb_mesh_alloc(void) { return calloc(1, sizeof(wb_mesh_t)); }
+// One corner of a triangle, measured in pixels.
+typedef struct {
+  float x, y;
+  wb_uv_t uv;
+  wb_colour_t colour;
+} corner_t;
+
+static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int columns, int rows,
+                          wb_image_t image);
+static void draw_pixel(const corner_t* a, const corner_t* b, const corner_t* c, const float nearness[3],
+                       wb_image_t image, float pixel[4]);
+static float mix(const float nearness[3], float a, float b, float c);
+static float side_of(const corner_t* a, const corner_t* b, float x, float y);
+static bool is_inside(const corner_t* a, const corner_t* b, float side);
+static wb_colour_t sample_image(wb_image_t image, float u, float v);
+static int clamped_index(float position, int count);
+static wb_colour_t premultiplied(wb_colour_t colour);
+
+// ---- Create and free ----
+
+wb_mesh_t* wb_mesh_alloc(void)
+{
+  return calloc(1, sizeof(wb_mesh_t));
+}
 
 wb_mesh_t* wb_mesh_free(wb_mesh_t* self)
 {
+  if (self == NULL) return NULL;
   free(self->positions);
-  free(self->coordinates);
+  free(self->uvs);
   free(self->colours);
   free(self);
   return NULL;
 }
 
-int wb_mesh_vertex_count(const wb_mesh_t* self) { return self->count; }
+// ---- Build ----
 
-const float* wb_mesh_get_tex_coord_buffer(const wb_mesh_t* self) { return self->coordinates; }
-
-const float* wb_mesh_get_colour_buffer(const wb_mesh_t* self) { return self->colours; }
-
-const float* wb_mesh_get_vertex_buffer(const wb_mesh_t* self) { return self->positions; }
-
-static bool grow(float** array, size_t floats)
+bool wb_mesh_add_vertices(wb_mesh_t* self, const wb_vertex_t* positions, const wb_uv_t* uvs,
+                          const wb_colour_t* colours, int count)
 {
-  float* bigger = realloc(*array, floats * sizeof(float));
-  if (bigger) *array = bigger;
-  return bigger != NULL;
+  if (count <= 0) return true;
+  // Doubling the room keeps a mesh that is built in small pieces fast.
+  int needed = self->count + count, doubled = self->capacity * 2;
+  if (needed > self->capacity)
+  {
+    if (!wb_mesh_increase_capacity_to(self, needed > doubled ? needed : doubled)) return false;
+  }
+
+  const wb_colour_t white = {1, 1, 1, 1};
+  memcpy(self->positions + self->count, positions, count * sizeof(*positions));
+  memcpy(self->uvs + self->count, uvs, count * sizeof(*uvs));
+  for (int i = 0; i < count; i++)
+    self->colours[self->count + i] = colours != NULL ? premultiplied(colours[i]) : white;
+  self->count += count;
+  return true;
+}
+
+void wb_mesh_add_rect(wb_mesh_t* self, wb_rect_t rect, wb_colour_t colour)
+{
+  float left = rect.origin.x, right = left + rect.size.width;
+  float bottom = rect.origin.y, top = bottom + rect.size.height;
+  const wb_vertex_t lower_left = wb_vertex_xy(left, bottom), lower_right = wb_vertex_xy(right, bottom);
+  const wb_vertex_t upper_left = wb_vertex_xy(left, top), upper_right = wb_vertex_xy(right, top);
+  const wb_vertex_t positions[6] = {lower_left, lower_right, upper_left,
+                                    upper_left, lower_right, upper_right};
+  // Images are stored from the top down, so v is 1 at the bottom.
+  const wb_uv_t uvs[6] = {{0, 1}, {1, 1}, {0, 0}, {0, 0}, {1, 1}, {1, 0}};
+  const wb_colour_t colours[6] = {colour, colour, colour, colour, colour, colour};
+  wb_mesh_add_vertices(self, positions, uvs, colours, 6);
+}
+
+void wb_mesh_remove_vertices(wb_mesh_t* self)
+{
+  self->count = 0;
 }
 
 bool wb_mesh_increase_capacity_to(wb_mesh_t* self, int new_capacity)
 {
   if (new_capacity <= self->capacity) return true;
-  size_t vertices = new_capacity;
-  if (!grow(&self->positions, 3 * vertices) || !grow(&self->coordinates, 2 * vertices) ||
-      !grow(&self->colours, 4 * vertices))
-    return false;
+  // Each array that does grow is kept, even if a later one cannot.
+  wb_vertex_t* positions = realloc(self->positions, new_capacity * sizeof(*positions));
+  if (positions == NULL) return false;
+  self->positions = positions;
+  wb_uv_t* uvs = realloc(self->uvs, new_capacity * sizeof(*uvs));
+  if (uvs == NULL) return false;
+  self->uvs = uvs;
+  wb_colour_t* colours = realloc(self->colours, new_capacity * sizeof(*colours));
+  if (colours == NULL) return false;
+  self->colours = colours;
   self->capacity = new_capacity;
   return true;
 }
 
-void wb_mesh_clear(wb_mesh_t* self) { self->count = 0; }
+// ---- Read ----
 
-bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* tex, const float* colours,
-                          int count)
+int wb_mesh_vertex_count(const wb_mesh_t* self)
 {
-  if (count <= 0) return true;
-  // Doubling the room keeps a mesh that is built in small pieces fast.
-  int needed = self->count + count, doubled = self->capacity * 2;
-  if (needed > self->capacity && !wb_mesh_increase_capacity_to(self, needed > doubled ? needed : doubled))
-    return false;
+  return self->count;
+}
 
-  memcpy(self->positions + 3 * self->count, vertices, 3 * count * sizeof(float));
-  memcpy(self->coordinates + 2 * self->count, tex, 2 * count * sizeof(float));
-  static const float white[] = {1, 1, 1, 1};
-  for (int i = 0; i < count; i++)
+const wb_vertex_t* wb_mesh_get_positions(const wb_mesh_t* self)
+{
+  return self->positions;
+}
+
+const wb_uv_t* wb_mesh_get_uvs(const wb_mesh_t* self)
+{
+  return self->uvs;
+}
+
+const wb_colour_t* wb_mesh_get_colours(const wb_mesh_t* self)
+{
+  return self->colours;
+}
+
+wb_rect_t wb_mesh_bounds(const wb_mesh_t* self)
+{
+  if (self->count == 0) return wb_rect(0, 0, 0, 0);
+  float left = INFINITY, right = -INFINITY, bottom = INFINITY, top = -INFINITY;
+  for (int i = 0; i < self->count; i++)
   {
-    const float* source = colours ? colours + 4 * i : white;
-    float* target = self->colours + 4 * (self->count + i);
-    float alpha = source[3];
-    for (int j = 0; j < 3; j++) target[j] = source[j] * (alpha < 1 ? alpha : 1);
-    target[3] = alpha;
+    const wb_vertex_t position = self->positions[i];
+    left = fminf(left, position.x);
+    right = fmaxf(right, position.x);
+    bottom = fminf(bottom, position.y);
+    top = fmaxf(top, position.y);
   }
-  self->count += count;
-  return true;
+  return wb_rect(left, bottom, right - left, top - bottom);
 }
 
 // ---- Software rendering ----
@@ -80,39 +157,30 @@ bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* t
 // Draws into a grid of RGBA floats, one column after another from the bottom
 // up. Colours are premultiplied by alpha and blend like the OpenGL path.
 
-typedef struct {
-  float x, y, u, v;
-  const float* colour;
-} corner_t;
-
-// Positive when (x, y) lies to the left of the line from a to b. Always
-// measured from the lower end, so two triangles sharing an edge agree exactly.
-static float side_of(const corner_t* a, const corner_t* b, float x, float y)
+void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, wb_size_t size,
+                                 wb_image_t image)
 {
-  if (b->y < a->y || (b->y == a->y && b->x < a->x)) return -side_of(b, a, x, y);
-  return (b->x - a->x) * (y - a->y) - (b->y - a->y) * (x - a->x);
+  int columns = (int)size.width, rows = (int)size.height;
+  for (int i = 0; i < columns * rows * 4; i++)
+    data[i] = 0;
+  if (rect.size.width <= 0 || rect.size.height <= 0) return;
+
+  for (int first = 0; first + 2 < self->count; first += 3)
+  {
+    corner_t corners[3];
+    for (int i = 0; i < 3; i++)
+    {
+      const wb_vertex_t position = self->positions[first + i];
+      corners[i].x = (position.x - rect.origin.x) * columns / rect.size.width;
+      corners[i].y = (position.y - rect.origin.y) * rows / rect.size.height;
+      corners[i].uv = self->uvs[first + i];
+      corners[i].colour = self->colours[first + i];
+    }
+    draw_triangle(corners[0], corners[1], corners[2], data, columns, rows, image);
+  }
 }
 
-// A point exactly on an edge belongs only to the triangle below or to the
-// right of it, so neighbours never both draw it.
-static bool is_inside(const corner_t* a, const corner_t* b, float side)
-{
-  bool owns_edge = b->y < a->y || (b->y == a->y && b->x < a->x);
-  return side > 0 || (side == 0 && owns_edge);
-}
-
-static int clamped_index(float position, int count)
-{
-  return (int)fminf(fmaxf(position * count, 0), count - 1);
-}
-
-static void sample_image(wb_image_t image, float u, float v, float rgba[4])
-{
-  int column = clamped_index(u, image.width), row = clamped_index(v, image.height);
-  const unsigned char* pixel = image.pixels + 4 * (row * image.width + column);
-  rgba[3] = pixel[3] / 255.0f;
-  for (int i = 0; i < 3; i++) rgba[i] = pixel[i] / 255.0f * rgba[3];
-}
+// ---- Helpers for software rendering ----
 
 static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int columns, int rows,
                           wb_image_t image)
@@ -139,70 +207,72 @@ static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int c
       float side_ab = side_of(&a, &b, x, y), side_bc = side_of(&b, &c, x, y), side_ca = side_of(&c, &a, x, y);
       if (!is_inside(&a, &b, side_ab) || !is_inside(&b, &c, side_bc) || !is_inside(&c, &a, side_ca)) continue;
 
-      // How close the point is to each corner.
-      float near_a = side_bc / area, near_b = side_ca / area, near_c = side_ab / area;
-      float source[4] = {1, 1, 1, 1};
-      if (image.pixels)
-        sample_image(image, near_a * a.u + near_b * b.u + near_c * c.u,
-                     near_a * a.v + near_b * b.v + near_c * c.v, source);
-      for (int i = 0; i < 4; i++)
-        source[i] *= near_a * a.colour[i] + near_b * b.colour[i] + near_c * c.colour[i];
-
-      float* target = data + 4 * (column * rows + row);
-      float show_through = 1 - source[3];
-      for (int i = 0; i < 4; i++) target[i] = source[i] + target[i] * show_through;
+      // How close the point is to each corner. They add up to 1.
+      const float nearness[3] = {side_bc / area, side_ca / area, side_ab / area};
+      draw_pixel(&a, &b, &c, nearness, image, data + 4 * (column * rows + row));
     }
   }
 }
 
-void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, wb_size_t size,
-                                 wb_image_t image)
+// Mixes the three corners, and draws the result over what is already there.
+static void draw_pixel(const corner_t* a, const corner_t* b, const corner_t* c, const float nearness[3],
+                       wb_image_t image, float pixel[4])
 {
-  int columns = (int)size.width, rows = (int)size.height;
-  for (int i = 0; i < columns * rows * 4; i++) data[i] = 0;
-  if (rect.size.width <= 0 || rect.size.height <= 0) return;
+  wb_colour_t colour = {1, 1, 1, 1};
+  if (image.pixels != NULL)
+    colour = sample_image(image, mix(nearness, a->uv.u, b->uv.u, c->uv.u),
+                          mix(nearness, a->uv.v, b->uv.v, c->uv.v));
+  colour.red *= mix(nearness, a->colour.red, b->colour.red, c->colour.red);
+  colour.green *= mix(nearness, a->colour.green, b->colour.green, c->colour.green);
+  colour.blue *= mix(nearness, a->colour.blue, b->colour.blue, c->colour.blue);
+  colour.alpha *= mix(nearness, a->colour.alpha, b->colour.alpha, c->colour.alpha);
 
-  for (int first = 0; first + 2 < self->count; first += 3)
-  {
-    corner_t corners[3];
-    for (int i = 0; i < 3; i++)
-    {
-      const float* position = self->positions + 3 * (first + i);
-      const float* tex = self->coordinates + 2 * (first + i);
-      corners[i] = (corner_t){(position[0] - rect.origin.x) * columns / rect.size.width,
-                              (position[1] - rect.origin.y) * rows / rect.size.height, tex[0], tex[1],
-                              self->colours + 4 * (first + i)};
-    }
-    draw_triangle(corners[0], corners[1], corners[2], data, columns, rows, image);
-  }
+  float show_through = 1 - colour.alpha;
+  pixel[0] = colour.red + pixel[0] * show_through;
+  pixel[1] = colour.green + pixel[1] * show_through;
+  pixel[2] = colour.blue + pixel[2] * show_through;
+  pixel[3] = colour.alpha + pixel[3] * show_through;
 }
 
-wb_rect_t wb_mesh_bounds(const wb_mesh_t* self)
+static float mix(const float nearness[3], float a, float b, float c)
 {
-  if (self->count == 0) return wb_rect(0, 0, 0, 0);
-  float left = INFINITY, right = -INFINITY, bottom = INFINITY, top = -INFINITY;
-  for (int i = 0; i < self->count; i++)
-  {
-    const float* position = self->positions + 3 * i;
-    left = fminf(left, position[0]);
-    right = fmaxf(right, position[0]);
-    bottom = fminf(bottom, position[1]);
-    top = fmaxf(top, position[1]);
-  }
-  return wb_rect(left, bottom, right - left, top - bottom);
+  return nearness[0] * a + nearness[1] * b + nearness[2] * c;
 }
 
-void wb_mesh_add_rect(wb_mesh_t* self, wb_rect_t rect, const float colour[4])
+// Positive when (x, y) lies to the left of the line from a to b. Always
+// measured from the lower end, so two triangles sharing an edge agree exactly.
+static float side_of(const corner_t* a, const corner_t* b, float x, float y)
 {
-  float left = rect.origin.x, right = left + rect.size.width;
-  float bottom = rect.origin.y, top = bottom + rect.size.height;
-  // Images are stored from the top down, so v is 1 at the bottom.
-  // clang-format off
-  float vertices[] = {left,bottom,0, right,bottom,0, left,top,0,  left,top,0, right,bottom,0, right,top,0};
-  float coordinates[] = {0,1, 1,1, 0,0,  0,0, 1,1, 1,0};
-  // clang-format on
-  float colours[6][4];
-  for (int i = 0; i < 6; i++)
-    for (int j = 0; j < 4; j++) colours[i][j] = colour[j];
-  wb_mesh_add_vertices(self, vertices, coordinates, colours[0], 6);
+  if (b->y < a->y || (b->y == a->y && b->x < a->x)) return -side_of(b, a, x, y);
+  return (b->x - a->x) * (y - a->y) - (b->y - a->y) * (x - a->x);
+}
+
+// A point exactly on an edge belongs only to the triangle below or to the
+// right of it, so neighbours never both draw it.
+static bool is_inside(const corner_t* a, const corner_t* b, float side)
+{
+  bool owns_edge = b->y < a->y || (b->y == a->y && b->x < a->x);
+  return side > 0 || (side == 0 && owns_edge);
+}
+
+// Uses the edge for places outside the image. The result is multiplied by alpha.
+static wb_colour_t sample_image(wb_image_t image, float u, float v)
+{
+  int column = clamped_index(u, image.width), row = clamped_index(v, image.height);
+  const unsigned char* pixel = image.pixels + 4 * (row * image.width + column);
+  const wb_colour_t colour = {pixel[0] / 255.0f, pixel[1] / 255.0f, pixel[2] / 255.0f, pixel[3] / 255.0f};
+  return premultiplied(colour);
+}
+
+static int clamped_index(float position, int count)
+{
+  return (int)fminf(fmaxf(position * count, 0), count - 1);
+}
+
+// ---- Other helpers ----
+
+static wb_colour_t premultiplied(wb_colour_t colour)
+{
+  float strength = colour.alpha < 1 ? colour.alpha : 1;
+  return (wb_colour_t){colour.red * strength, colour.green * strength, colour.blue * strength, colour.alpha};
 }

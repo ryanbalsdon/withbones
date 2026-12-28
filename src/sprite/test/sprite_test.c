@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
+// Building, playing, saving and loading whole sprites. The dinosaur is the real one from the demo.
+
 static wb_sprite_t* sprite;
 static char text[65536], saved[65536];
 
@@ -26,7 +28,8 @@ static wb_layer_t* add_quad(const char* name, const char* parent)
 {
   wb_layer_t* layer = wb_sprite_add_layer(sprite, name, parent);
   TEST_ASSERT_NOT_NULL(layer);
-  for (int i = 0; i < 4; i++) wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
+  for (int i = 0; i < 4; i++)
+    wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
   return layer;
 }
 
@@ -84,7 +87,7 @@ static void test_child_inherits_scaled_motion(void)
   wb_sprite_set_scale(sprite, 2);
   wb_sprite_add_animation_selection(sprite, "move", 0.5f);
   wb_sprite_set_time(sprite, 0.5f);
-  const float* vertices = wb_mesh_get_vertex_buffer(render_mesh(12));
+  const float* vertices = wb_mesh_get_positions(render_mesh(12))->data;
   TEST_ASSERT_EQUAL_FLOAT(1, vertices[0]);
   TEST_ASSERT_EQUAL_FLOAT(1, vertices[18]);
   TEST_ASSERT_EQUAL_FLOAT(3, vertices[21]);
@@ -112,7 +115,7 @@ static void test_reload_orders_children_across_roots(void)
   TEST_ASSERT_TRUE(wb_sprite_load(sprite, saved));
   wb_sprite_reset_animation_selection(sprite, "move");
   wb_sprite_set_time(sprite, 1);
-  const float* vertices = wb_mesh_get_vertex_buffer(render_mesh(18));
+  const float* vertices = wb_mesh_get_positions(render_mesh(18))->data;
   // The head adds its local translation to the body's before scaling.
   TEST_ASSERT_EQUAL_FLOAT_MESSAGE(1.5f, vertices[0], "head should draw first");
   TEST_ASSERT_EQUAL_FLOAT_MESSAGE(0, vertices[18], "other root should draw second");
@@ -129,9 +132,13 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "{}",
       "{\"layers\": []}",
       "{layers=[{name='old format'; animation_controller={};};];};",
-      "{\"layers\": [{\"name\": \"no controller\"}]}",
-      "{\"layers\": [{\"name\": 1, \"animation_controller\": {}}]}",
-      "{\"name\": \"bad mode\", \"animation_controller\": {}, \"vertices\": [{\"follow_mode\": 99}]}",
+      "{\"scale\": 1}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"no controller\"}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": 1, \"animation_controller\": {}}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"bad mode\", \"animation_controller\": {}, "
+      "\"vertices\": [{\"follow_mode\": 99}]}]}",
+      "{\"layers\": [{\"name\": \"no scale\", \"animation_controller\": {}}]}",
+      "{\"scale\": 1, \"name\": \"a layer on its own\", \"animation_controller\": {}}",
   };
   for (size_t i = 0; i < sizeof(invalid) / sizeof(*invalid); i++)
   {
@@ -161,13 +168,13 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void)
   wb_sprite_add_animation_selection(sprite, "walk", 0);
   wb_mesh_t* mesh = render_mesh(210);
   float pose[210 * 3], uv[210 * 2];
-  memcpy(pose, wb_mesh_get_vertex_buffer(mesh), sizeof(pose));
-  memcpy(uv, wb_mesh_get_tex_coord_buffer(mesh), sizeof(uv));
+  memcpy(pose, wb_mesh_get_positions(mesh), sizeof(pose));
+  memcpy(uv, wb_mesh_get_uvs(mesh), sizeof(uv));
   wb_sprite_set_time(sprite, 0.5f);
   mesh = render_mesh(210);
-  TEST_ASSERT_TRUE_MESSAGE(memcmp(pose, wb_mesh_get_vertex_buffer(mesh), sizeof(pose)) != 0,
+  TEST_ASSERT_TRUE_MESSAGE(memcmp(pose, wb_mesh_get_positions(mesh), sizeof(pose)) != 0,
                            "Walk pose did not change after half a second");
-  TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, wb_mesh_get_tex_coord_buffer(mesh), 210 * 2);
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, wb_mesh_get_uvs(mesh), 210 * 2);
 }
 
 static void test_layer_growth_preserves_pointers_and_copies_names(void)
@@ -197,14 +204,14 @@ static void test_dino_survives_save_and_reload_exactly(void)
   wb_sprite_reset_animation_selection(sprite, "run");
   wb_sprite_set_time(sprite, 0.7f);
   float pose[210 * 3];
-  memcpy(pose, wb_mesh_get_vertex_buffer(render_mesh(210)), sizeof(pose));
+  memcpy(pose, wb_mesh_get_positions(render_mesh(210)), sizeof(pose));
 
   TEST_ASSERT_TRUE(wb_sprite_load(sprite, text));
   TEST_ASSERT_EQUAL_size_t(length, wb_sprite_save(sprite, saved, sizeof(saved)));
   TEST_ASSERT_EQUAL_STRING(text, saved);
   wb_sprite_reset_animation_selection(sprite, "run");
   wb_sprite_set_time(sprite, 0.7f);
-  TEST_ASSERT_EQUAL_MEMORY(pose, wb_mesh_get_vertex_buffer(render_mesh(210)), sizeof(pose));
+  TEST_ASSERT_EQUAL_MEMORY(pose, wb_mesh_get_positions(render_mesh(210)), sizeof(pose));
 }
 
 // Try every size up to the spare room promised in the header. The document's scratch memory is
@@ -238,9 +245,50 @@ static void test_save_rejects_values_json_cannot_hold(void)
   add_moving_body();
   wb_sprite_set_scale(sprite, NAN);
   TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(sprite, saved, sizeof(saved)));
+  TEST_ASSERT_EQUAL_STRING("", saved);
   wb_sprite_set_scale(sprite, 1);
   wb_layer_set_name(wb_sprite_get_layer(sprite, "head"), "\xff");
   TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(sprite, saved, sizeof(saved)));
+}
+
+static void test_empty_names_are_rejected(void)
+{
+  add_moving_body();
+  TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, NULL, NULL));
+  TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, "", NULL));
+  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, NULL, "body"));
+  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "", "body"));
+}
+
+static void test_animation_length_ignores_impossible_values(void)
+{
+  add_moving_body();
+  const float impossible[] = {0, -1, NAN, INFINITY};
+  wb_sprite_set_animation_length(sprite, "move", 0.5f);
+  for (int i = 0; i < 4; i++)
+    wb_sprite_set_animation_length(sprite, "move", impossible[i]);
+  TEST_ASSERT_EQUAL_FLOAT(0.5f, wb_sprite_get_animation_length(sprite, "move"));
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_sprite_get_animation_length(sprite, "missing"));
+}
+
+static void test_loading_starts_from_the_beginning(void)
+{
+  add_moving_body();
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  wb_sprite_set_time(sprite, 1);
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, saved));
+  wb_sprite_reset_animation_selection(sprite, "move");
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_mesh_bounds(render_mesh(12)).origin.x);
+}
+
+static void test_save_needs_somewhere_to_write(void)
+{
+  add_moving_body();
+  saved[0] = 'x';
+  TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(sprite, NULL, sizeof(saved)));
+  TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(sprite, saved, 0));
+  TEST_ASSERT_EQUAL_CHAR('x', saved[0]);
+  TEST_ASSERT_EQUAL_size_t(0, wb_sprite_save(NULL, saved, sizeof(saved)));
 }
 
 int main(void)
@@ -257,5 +305,9 @@ int main(void)
   RUN_TEST(test_save_needs_only_a_little_spare_room);
   RUN_TEST(test_save_rejects_values_json_cannot_hold);
   RUN_TEST(test_layer_growth_preserves_pointers_and_copies_names);
+  RUN_TEST(test_empty_names_are_rejected);
+  RUN_TEST(test_animation_length_ignores_impossible_values);
+  RUN_TEST(test_loading_starts_from_the_beginning);
+  RUN_TEST(test_save_needs_somewhere_to_write);
   return UNITY_END();
 }

@@ -2,12 +2,14 @@ BasedOnStyle: LLVM
 IndentWidth: 2
 ColumnLimit: 110
 PointerAlignment: Left
-# Opening braces go on their own line, unless the whole function fits on one.
+# Opening braces go on their own line. Functions never fit on one line, because
+# then they look like declarations.
 BreakBeforeBraces: Custom
 BraceWrapping:
   AfterFunction: true
   AfterControlStatement: Always
   BeforeElse: true
 AllowShortIfStatementsOnASingleLine: WithoutElse
-AllowShortLoopsOnASingleLine: true
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
 SortIncludes: Never

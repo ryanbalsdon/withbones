@@ -24,20 +24,22 @@ typedef struct {
 } wb_collision_t;
 
 // These return whether anything touches. The collision may be NULL, and is
-// only filled in when something does.
+// only filled in when something does. A sprite needs its texture to tell which parts
+// are visible. Pass NULL if all of it is.
 bool wb_collision_between_particles(wb_collision_t* collision, wb_blaster_t* a,
                                     const wb_matrix_t* placement_a, wb_blaster_t* b,
                                     const wb_matrix_t* placement_b);
 
 #ifndef WB_MESH_ONLY
-bool wb_collision_between_sprites(wb_collision_t* collision, wb_sprite_t* a, const wb_matrix_t* placement_a,
-                                  wb_sprite_t* b, const wb_matrix_t* placement_b);
+bool wb_collision_between_sprites(wb_collision_t* collision, wb_sprite_t* a, wb_texture_t* texture_a,
+                                  const wb_matrix_t* placement_a, wb_sprite_t* b, wb_texture_t* texture_b,
+                                  const wb_matrix_t* placement_b);
 // Textures are centred on their placement at one unit per pixel.
 bool wb_collision_between_textures(wb_collision_t* collision, wb_texture_t* a, const wb_matrix_t* placement_a,
                                    wb_texture_t* b, const wb_matrix_t* placement_b);
 bool wb_collision_between_texture_and_sprite(wb_collision_t* collision, wb_texture_t* a,
                                              const wb_matrix_t* placement_a, wb_sprite_t* b,
-                                             const wb_matrix_t* placement_b);
+                                             wb_texture_t* texture_b, const wb_matrix_t* placement_b);
 #endif
 
 typedef struct {
@@ -61,8 +63,8 @@ int wb_collision_bounce_off_mesh(wb_blaster_t* particles, const wb_matrix_t* pla
                                  wb_image_t image, const wb_matrix_t* obstacle_placement, wb_bounce_t bounce);
 #ifndef WB_MESH_ONLY
 int wb_collision_bounce_off_sprite(wb_blaster_t* particles, const wb_matrix_t* placement,
-                                   wb_sprite_t* obstacle, const wb_matrix_t* obstacle_placement,
-                                   wb_bounce_t bounce);
+                                   wb_sprite_t* obstacle, wb_texture_t* texture,
+                                   const wb_matrix_t* obstacle_placement, wb_bounce_t bounce);
 int wb_collision_bounce_off_texture(wb_blaster_t* particles, const wb_matrix_t* placement,
                                     wb_texture_t* obstacle, const wb_matrix_t* obstacle_placement,
                                     wb_bounce_t bounce);

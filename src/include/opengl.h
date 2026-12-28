@@ -3,6 +3,8 @@
 #ifndef WB_OPENGL_H
 #define WB_OPENGL_H
 
+// Includes OpenGL from wherever each system keeps it.
+
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif

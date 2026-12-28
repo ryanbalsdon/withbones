@@ -3,6 +3,8 @@
 #ifndef WB_TYPES_H
 #define WB_TYPES_H
 
+// Points, sizes, rectangles and colours, used by every other header.
+
 #include <stdbool.h>
 
 typedef struct {
@@ -18,8 +20,26 @@ typedef struct {
   wb_size_t size;
 } wb_rect_t;
 
-static inline wb_point_t wb_point(float x, float y) { return (wb_point_t){x, y}; }
-static inline wb_size_t wb_size(float width, float height) { return (wb_size_t){width, height}; }
+// A place in an image. It goes from (0, 0) at the top left to (1, 1) at the bottom right.
+typedef struct {
+  float u, v;
+} wb_uv_t;
+
+// Each part goes from 0 to 1.
+typedef struct {
+  float red, green, blue, alpha;
+} wb_colour_t;
+
+static inline wb_point_t wb_point(float x, float y)
+{
+  return (wb_point_t){x, y};
+}
+
+static inline wb_size_t wb_size(float width, float height)
+{
+  return (wb_size_t){width, height};
+}
+
 static inline wb_rect_t wb_rect(float x, float y, float width, float height)
 {
   return (wb_rect_t){{x, y}, {width, height}};

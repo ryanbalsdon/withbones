@@ -1,5 +1,8 @@
 #include "unity.h"
 #include <withbones/sprite.h>
+#include <stdio.h>
+
+// How layers move the layers below them. Each one is a square, so its corners are easy to predict.
 
 static wb_sprite_t* sprite;
 
@@ -19,7 +22,10 @@ void setUp(void)
   add_layer("parent", NULL, 0);
 }
 
-void tearDown(void) { sprite = wb_sprite_free(sprite); }
+void tearDown(void)
+{
+  sprite = wb_sprite_free(sprite);
+}
 
 static void test_layers_are_found_at_any_depth(void)
 {
@@ -47,7 +53,7 @@ static void test_unit_quad_covers_every_pixel(void)
 {
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
   TEST_ASSERT_EQUAL_INT(6, wb_mesh_vertex_count(mesh));
-  assert_quad(wb_mesh_get_vertex_buffer(mesh), 0, 1);
+  assert_quad(wb_mesh_get_positions(mesh)->data, 0, 1);
 
   float pixels[2 * 2 * 4];
   wb_mesh_render_rect_to_data(mesh, wb_rect(0, 0, 1, 1), pixels, wb_size(2, 2), (wb_image_t){0});
@@ -73,7 +79,7 @@ static void assert_pose(float parent_high, float child_low, float child_high)
 {
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
   TEST_ASSERT_EQUAL_INT(12, wb_mesh_vertex_count(mesh));
-  const float* vertices = wb_mesh_get_vertex_buffer(mesh);
+  const float* vertices = wb_mesh_get_positions(mesh)->data;
   assert_quad(vertices, 0, parent_high);
   assert_quad(vertices + 18, child_low, child_high);
 }
@@ -115,7 +121,7 @@ static void test_linked_vertex_uses_immediate_parent_transform(void)
 
   TEST_ASSERT_EQUAL_INT(24, wb_mesh_vertex_count(mesh));
   const float expected[] = {1, 1, 0, 6, 3, 0};
-  TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, wb_mesh_get_vertex_buffer(mesh) + 36, 6);
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(expected, wb_mesh_get_positions(mesh) + 12, 6);
 }
 
 static void test_matrix_places_things_on_the_bone(void)
@@ -142,6 +148,42 @@ static void test_reload_preserves_hierarchy_tracks_and_geometry(void)
   assert_pose(4, 0.2f, 0.4f);
 }
 
+static wb_sprite_t* load_layer(const char* details)
+{
+  char text[1024];
+  snprintf(text, sizeof(text),
+           "{\"scale\": 1, \"layers\": [{\"name\": \"only\", \"animation_controller\": {}, %s}]}", details);
+  return wb_sprite_load(sprite, text);
+}
+
+static void test_hidden_layers_stay_hidden_after_a_reload(void)
+{
+  TEST_ASSERT_NOT_NULL(load_layer("\"hidden\": 1, \"vertices\": [{\"x\": 1}]"));
+  TEST_ASSERT_EQUAL_INT(0, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
+  char text[1024];
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, text, sizeof(text)) > 0);
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, text));
+  TEST_ASSERT_EQUAL_INT(0, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
+}
+
+static void test_extra_corners_are_ignored(void)
+{
+  TEST_ASSERT_NOT_NULL(load_layer("\"vertices\": [{\"x\": 1}, {\"x\": 2}, {\"x\": 3}, {\"x\": 4}, "
+                                  "{\"follow_mode\": 99}]"));
+  wb_rect_t bounds = wb_mesh_bounds(wb_sprite_render_to_mesh(sprite));
+  TEST_ASSERT_EQUAL_FLOAT(1, bounds.origin.x);
+  TEST_ASSERT_EQUAL_FLOAT(3, bounds.size.width);
+}
+
+static void test_the_first_unknown_follow_mode_is_rejected(void)
+{
+  char details[64];
+  snprintf(details, sizeof(details), "\"vertices\": [{\"follow_mode\": %d}]", WB_FOLLOW_MODE_COUNT);
+  TEST_ASSERT_NULL(load_layer(details));
+  snprintf(details, sizeof(details), "\"vertices\": [{\"follow_mode\": %d}]", WB_FOLLOW_MODE_COUNT - 1);
+  TEST_ASSERT_NOT_NULL(load_layer(details));
+}
+
 int main(void)
 {
   UNITY_BEGIN();
@@ -153,5 +195,8 @@ int main(void)
   RUN_TEST(test_linked_vertex_uses_immediate_parent_transform);
   RUN_TEST(test_matrix_places_things_on_the_bone);
   RUN_TEST(test_reload_preserves_hierarchy_tracks_and_geometry);
+  RUN_TEST(test_hidden_layers_stay_hidden_after_a_reload);
+  RUN_TEST(test_extra_corners_are_ignored);
+  RUN_TEST(test_the_first_unknown_follow_mode_is_rejected);
   return UNITY_END();
 }

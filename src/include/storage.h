@@ -1,39 +1,81 @@
 #ifndef WB_STORAGE_H
 #define WB_STORAGE_H
 
+// Arrays that grow, and strings that own their text.
+
 #include <limits.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-// Zero initialization gives an empty array. Store pointers for objects handed
-// out to callers so growing the array never moves those objects.
-// WB_DEFINE_ARRAY(numbers, int) makes numbers_t and numbers_reserve_one.
+// WB_DEFINE_ARRAY(numbers, int) makes an array type, numbers_t, and these:
+//
+//   int numbers_count(&array)
+//   int numbers_get(&array, index)         a copy of one item, below the count
+//   int* numbers_at(&array, index)         a pointer to it, for items too big to copy
+//   bool numbers_add(&array, number)       false if memory runs out
+//   void numbers_shrink_to(&array, count)  drops the items after this many
+//   void numbers_free(&array)              leaves it empty and ready to use again
+//
+// An array starts empty if it is all zeros. Adding can move the items, so don't keep a
+// pointer from numbers_at. If the items are pointers, numbers_free does not free what
+// they point to.
 #define WB_DEFINE_ARRAY(name, item_t)                                                                        \
   typedef struct {                                                                                           \
     item_t* items;                                                                                           \
     int count, capacity;                                                                                     \
   } name##_t;                                                                                                \
-  static inline int name##_reserve_one(name##_t* array)                                                      \
+                                                                                                             \
+  static inline int name##_count(const name##_t* array)                                                      \
   {                                                                                                          \
-    if (array->count < array->capacity) return 1;                                                            \
-    if (array->capacity > INT_MAX / 2) return 0;                                                             \
-    int capacity = array->capacity ? array->capacity * 2 : 4;                                                \
-    if ((size_t)capacity > SIZE_MAX / sizeof(item_t)) return 0;                                              \
-    item_t* items = realloc(array->items, capacity * sizeof(item_t));                                        \
-    if (!items) return 0;                                                                                    \
-    array->items = items;                                                                                    \
-    array->capacity = capacity;                                                                              \
-    return 1;                                                                                                \
+    return array->count;                                                                                     \
+  }                                                                                                          \
+                                                                                                             \
+  static inline item_t name##_get(const name##_t* array, int index)                                          \
+  {                                                                                                          \
+    return array->items[index];                                                                              \
+  }                                                                                                          \
+                                                                                                             \
+  static inline item_t* name##_at(const name##_t* array, int index)                                          \
+  {                                                                                                          \
+    return &array->items[index];                                                                             \
+  }                                                                                                          \
+                                                                                                             \
+  static inline void name##_shrink_to(name##_t* array, int count)                                            \
+  {                                                                                                          \
+    array->count = count;                                                                                    \
+  }                                                                                                          \
+                                                                                                             \
+  static inline bool name##_add(name##_t* array, item_t item)                                                \
+  {                                                                                                          \
+    if (array->count == array->capacity)                                                                     \
+    {                                                                                                        \
+      if (array->capacity > INT_MAX / 2) return false;                                                       \
+      int capacity = array->capacity > 0 ? array->capacity * 2 : 4;                                          \
+      if ((size_t)capacity > SIZE_MAX / sizeof(item_t)) return false;                                        \
+      item_t* items = realloc(array->items, capacity * sizeof(item_t));                                      \
+      if (items == NULL) return false;                                                                       \
+      array->items = items;                                                                                  \
+      array->capacity = capacity;                                                                            \
+    }                                                                                                        \
+    array->items[array->count++] = item;                                                                     \
+    return true;                                                                                             \
+  }                                                                                                          \
+                                                                                                             \
+  static inline void name##_free(name##_t* array)                                                            \
+  {                                                                                                          \
+    free(array->items);                                                                                      \
+    *array = (name##_t){0};                                                                                  \
   }
 
 // Copy first because the supplied text may point into the current string.
 static inline int wb_set_string(char** target, const char* text)
 {
-  if (!text) return 0;
+  if (text == NULL) return 0;
   size_t size = strlen(text) + 1;
   char* copy = malloc(size);
-  if (!copy) return 0;
+  if (copy == NULL) return 0;
   memcpy(copy, text, size);
   free(*target);
   *target = copy;

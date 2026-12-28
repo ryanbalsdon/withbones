@@ -26,13 +26,13 @@ local. To build without serving, run `make -C viewer/web`. That also produces
 
 ## Dinosaur fixture
 
-`../shared/assets/dino.json` is a WithBones layer in JSON. Pass the text to
+`../shared/assets/dino.json` is a WithBones sprite in JSON. Pass the text to
 `wb_sprite_load`. The original positional version 3 file is
 kept in `../shared/fixtures/dino-v3.sand` for comparison. Only the JSON file and
 red texture are used by the viewer. Both source assets came from Super
 Cavemen (`IslandOfBones/Art/sprites`).
 
-The root is `Main Constructor`. The 19 layers include 223 active keyframes
+The only root layer is `Main Constructor`. The 19 layers include 223 active keyframes
 and four tracks per layer. The viewer combines the one-second `Base Layout`
 with `walk` (2 s), `jump` (1 s) or `run` (2 s). Each track stores its own
 length. The viewer handles looping so the end pose can be sampled directly.

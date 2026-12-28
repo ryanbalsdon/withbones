@@ -28,12 +28,12 @@ bool wb_layer_to_json(wb_layer_t* self, yyjson_mut_doc* doc, yyjson_mut_val* obj
 wb_layer_t* wb_layer_from_json(wb_layer_t* self, yyjson_val* object);
 
 // yyjson_get_real returns zero for a number written without a decimal point.
-static inline float wb_get_float(yyjson_val* object, const char* key)
+static inline float wb_yyjson_get_float(yyjson_val* object, const char* key)
 {
   return (float)yyjson_get_num(yyjson_obj_get(object, key));
 }
 
-static inline int wb_get_int(yyjson_val* object, const char* key)
+static inline int wb_yyjson_get_int(yyjson_val* object, const char* key)
 {
   return yyjson_get_int(yyjson_obj_get(object, key));
 }

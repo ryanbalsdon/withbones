@@ -4,15 +4,43 @@
 const canvas = document.querySelector('canvas');
 const IMAGE_NONE=0, IMAGE_SKIN=1, IMAGE_DOT=2;
 
+async function start() {
+  const [wb,rig,font,skin,dot]=await Promise.all([WithBones(),fetch('dino.json').then(r=>r.text()),
+    fetch('TitanOne-Regular.ttf').then(r=>r.arrayBuffer()),loadImage('dino_red.png'),loadImage('particle.png')]);
+  const ttf=wb._new_buffer(font.byteLength);
+  wb.HEAPU8.set(new Uint8Array(font),ttf);
+  if (!wb.ccall('start','number',['string','number'],[rig,ttf])) throw Error('Cannot load the demo');
+  copySkin(wb,skin);
+
+  const screen=startDrawing(wb);
+  screen.loadPixels(IMAGE_NONE,1,1,new Uint8Array([255,255,255,255]));
+  screen.loadPicture(IMAGE_SKIN,skin);
+  screen.loadPicture(IMAGE_DOT,dot);
+  listen(wb);
+
+  let last=performance.now();
+  function tick(now) {
+    // The page is measured in points and the canvas in pixels.
+    const width=canvas.clientWidth, height=canvas.clientHeight, pixels=devicePixelRatio;
+    if (canvas.width!==Math.round(width*pixels)) canvas.width=Math.round(width*pixels);
+    if (canvas.height!==Math.round(height*pixels)) canvas.height=Math.round(height*pixels);
+    wb._resize_interface(width,height,pixels);
+    screen.draw(wb._next_frame((now-last)/1000));
+    last=now;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
 const vertexShader = `#version 300 es
-in vec2 position, coordinate;
+in vec2 position, uv;
 in vec4 colour;
 uniform vec4 view;    // left, bottom, width and height
 uniform vec2 offset;
 out vec2 at;
 out vec4 tint;
 void main() {
-  at = coordinate;
+  at = uv;
   tint = colour;
   gl_Position = vec4((position + offset - view.xy) / view.zw * 2.0 - 1.0, 0, 1);
 }`;
@@ -38,7 +66,7 @@ function startDrawing(wb) {
   const view=gl.getUniformLocation(program,'view'), offset=gl.getUniformLocation(program,'offset');
 
   // Positions have an unused z, so the shader skips every third number.
-  const arrays=[['position',3,wb._positions],['coordinate',2,wb._coordinates],['colour',4,wb._colours]].map(([name,size,read])=>{
+  const arrays=[['position',3,wb._positions],['uv',2,wb._uvs],['colour',4,wb._colours]].map(([name,size,read])=>{
     const buffer=gl.createBuffer(), place=gl.getAttribLocation(program,name);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.enableVertexAttribArray(place);
@@ -92,16 +120,6 @@ function startDrawing(wb) {
   return {draw,loadPixels,loadPicture:(image,picture)=>load(image,gl.RGBA,gl.UNSIGNED_BYTE,picture)};
 }
 
-// The effects need the image's pixels, which only the browser has decoded.
-function copySkin(wb, image) {
-  const {naturalWidth: width, naturalHeight: height} = image;
-  const copy=Object.assign(document.createElement('canvas'),{width,height}).getContext('2d');
-  copy.drawImage(image,0,0);
-  const pixels=wb._new_buffer(width*height*4);
-  wb.HEAPU8.set(copy.getImageData(0,0,width,height).data,pixels);
-  wb._set_skin_pixels(pixels,width,height);
-}
-
 function listen(wb) {
   // Pointer events cover both the mouse and fingers. Only follow the first finger.
   function on(name, react) {
@@ -136,6 +154,16 @@ function listen(wb) {
   });
 }
 
+// The effects need the image's pixels, which only the browser has decoded.
+function copySkin(wb, image) {
+  const {naturalWidth: width, naturalHeight: height} = image;
+  const copy=Object.assign(document.createElement('canvas'),{width,height}).getContext('2d');
+  copy.drawImage(image,0,0);
+  const pixels=wb._new_buffer(width*height*4);
+  wb.HEAPU8.set(copy.getImageData(0,0,width,height).data,pixels);
+  wb._set_skin_pixels(pixels,width,height);
+}
+
 async function loadImage(source) {
   const image=new Image();
   image.src=source;
@@ -143,31 +171,4 @@ async function loadImage(source) {
   return image;
 }
 
-async function start() {
-  const [wb,rig,font,skin,dot]=await Promise.all([WithBones(),fetch('dino.json').then(r=>r.text()),
-    fetch('TitanOne-Regular.ttf').then(r=>r.arrayBuffer()),loadImage('dino_red.png'),loadImage('particle.png')]);
-  const ttf=wb._new_buffer(font.byteLength);
-  wb.HEAPU8.set(new Uint8Array(font),ttf);
-  if (!wb.ccall('start','number',['string','number'],[rig,ttf])) throw Error('Cannot load the demo');
-  copySkin(wb,skin);
-
-  const screen=startDrawing(wb);
-  screen.loadPixels(IMAGE_NONE,1,1,new Uint8Array([255,255,255,255]));
-  screen.loadPicture(IMAGE_SKIN,skin);
-  screen.loadPicture(IMAGE_DOT,dot);
-  listen(wb);
-
-  let last=performance.now();
-  function tick(now) {
-    // The page is measured in points and the canvas in pixels.
-    const width=canvas.clientWidth, height=canvas.clientHeight, pixels=devicePixelRatio;
-    if (canvas.width!==Math.round(width*pixels)) canvas.width=Math.round(width*pixels);
-    if (canvas.height!==Math.round(height*pixels)) canvas.height=Math.round(height*pixels);
-    wb._resize_interface(width,height,pixels);
-    screen.draw(wb._next_frame((now-last)/1000));
-    last=now;
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-}
 start().catch(error=>{document.querySelector('p').textContent=error.message; console.error(error);});

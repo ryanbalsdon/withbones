@@ -43,7 +43,7 @@ int vertex_count(const char* text)
 }
 ```
 
-The sprite evaluates its tracks when drawing or generating a mesh. It owns
+The sprite works out its pose when drawing or generating a mesh. It owns
 the returned mesh and its position and UV buffers. Copy the buffers before
 generating another pose if you need to keep them.
 
@@ -57,7 +57,7 @@ wb_blaster_t* debris = wb_blaster_alloc(5000);
 wb_blaster_settings(debris)->gravity.y = -900;
 
 wb_burst_t burst = {.resolution = 80, .speed = 350, .centre = {0.5f, 0.2f}};
-wb_blaster_add_sprite(debris, sprite, lower_left, burst);
+wb_blaster_add_sprite(debris, sprite, texture, lower_left, burst);
 wb_blaster_launch(debris);
 
 // Every frame
@@ -83,7 +83,7 @@ wb_texture_load_image(texture, wb_font_get_image(font));
 
 // Every frame
 const float white[4] = {1, 1, 1, 1};
-wb_mesh_clear(mesh);
+wb_mesh_remove_vertices(mesh);
 wb_font_add_text(font, mesh, "Hello", 48, baseline, white, NULL);
 wb_mesh_render_with_tex_id(mesh, wb_texture_get_id(texture));
 ```
@@ -136,9 +136,9 @@ make test TEST=layer      # Layer tests
 ```
 
 The tests exercise the sprite API, animation, layers, mesh data, software
-rendering, fonts, particles, collision, matrix math and the demo's buttons. Native texture loading and on-screen drawing need a current desktop
-OpenGL compatibility context with vertex and texture coordinate arrays
-enabled. They are outside the automated test suite.
+rendering, fonts, particles, collision, matrix math, textures and the demo's
+buttons. The texture and drawing tests use stand-ins for OpenGL's functions, so
+they need no window. How things look on a real graphics card is not tested.
 The original game's versioned sprite file loader is outside this extraction.
 
 ## Run the native viewer

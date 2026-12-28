@@ -1,5 +1,9 @@
 // Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
 
+// A texture is an image that OpenGL can draw. wb_texture_load reads one from a file and
+// wb_texture_load_image copies one from memory. Both keep the pixels as well, because
+// stamps and collisions need to look at them.
+
 #include <withbones/texture.h>
 #include "opengl.h"
 #include "SOIL.h"
@@ -12,72 +16,57 @@
 #endif
 
 struct wb_texture {
-  unsigned int id;
-  unsigned char* pixels;
+  unsigned int id;       // OpenGL's name for it, or 0 if nothing is loaded
+  unsigned char* pixels; // RGBA from the top row down, with separate alpha
   int width, height;
 };
 
-wb_texture_t* wb_texture_alloc(void) { return calloc(1, sizeof(wb_texture_t)); }
+static void unload(wb_texture_t* self);
+static void find_file(const char* filename, char* path, size_t size);
 
-static void clear(wb_texture_t* self)
+// ---- Create and free ----
+
+wb_texture_t* wb_texture_alloc(void)
 {
-  if (self->id) glDeleteTextures(1, &self->id);
-  free(self->pixels);
-  *self = (wb_texture_t){0};
+  return calloc(1, sizeof(wb_texture_t));
 }
 
 wb_texture_t* wb_texture_free(wb_texture_t* self)
 {
-  clear(self);
+  if (self == NULL) return NULL;
+  unload(self);
   free(self);
   return NULL;
 }
 
-unsigned int wb_texture_get_id(const wb_texture_t* self) { return self ? self->id : 0; }
+// ---- Load ----
 
-wb_image_t wb_texture_get_image(const wb_texture_t* self)
+bool wb_texture_load(wb_texture_t* self, const char* filename)
 {
-  return self ? (wb_image_t){self->pixels, self->width, self->height} : (wb_image_t){0};
-}
-
-// On a Mac or iPhone, a file that is not at the path may be inside the app.
-static void find_file(const char* filename, char* path, size_t size)
-{
-  snprintf(path, size, "%s", filename);
-#ifdef __APPLE__
-  if (access(filename, R_OK) == 0) return;
-  CFStringRef name = CFStringCreateWithCString(NULL, filename, kCFStringEncodingUTF8);
-  CFBundleRef bundle = CFBundleGetMainBundle();
-  CFURLRef url = name && bundle ? CFBundleCopyResourceURL(bundle, name, NULL, NULL) : NULL;
-  if (url) CFURLGetFileSystemRepresentation(url, true, (UInt8*)path, size);
-  if (url) CFRelease(url);
-  if (name) CFRelease(name);
-#endif
-}
-
-void wb_texture_load(wb_texture_t* self, const char* filename)
-{
-  clear(self);
+  unload(self);
   char path[1024];
   find_file(filename, path, sizeof(path));
   int channels;
   self->pixels = SOIL_load_image(path, &self->width, &self->height, &channels, SOIL_LOAD_RGBA);
-  if (!self->pixels)
+  if (self->pixels == NULL)
   {
     printf("Error loading texture: %s. Reason: %s\n", filename, SOIL_last_result());
-    clear(self);
-    return;
+    unload(self);
+    return false;
   }
   self->id = SOIL_create_OGL_texture(self->pixels, self->width, self->height, 4, 0, SOIL_FLAG_MULTIPLY_ALPHA);
+  if (self->id != 0) return true;
+  unload(self);
+  return false;
 }
 
-void wb_texture_load_image(wb_texture_t* self, wb_image_t image)
+bool wb_texture_load_image(wb_texture_t* self, wb_image_t image)
 {
-  clear(self);
-  if (!image.pixels || image.width <= 0 || image.height <= 0) return;
+  unload(self);
+  if (image.pixels == NULL || image.width <= 0 || image.height <= 0) return false;
   size_t bytes = (size_t)image.width * image.height * 4;
   unsigned char* pixels = malloc(bytes);
-  if (!pixels) return;
+  if (pixels == NULL) return false;
   // OpenGL wants colours multiplied by alpha, but wb_texture_get_image returns them separate.
   for (size_t i = 0; i < bytes; ++i)
     pixels[i] = i % 4 == 3 ? image.pixels[i] : (image.pixels[i] * image.pixels[i | 3] + 127) / 255;
@@ -96,4 +85,42 @@ void wb_texture_load_image(wb_texture_t* self, wb_image_t image)
   self->pixels = memcpy(pixels, image.pixels, bytes);
   self->width = image.width;
   self->height = image.height;
+  return true;
+}
+
+// ---- Read ----
+
+unsigned int wb_texture_get_id(const wb_texture_t* self)
+{
+  return self != NULL ? self->id : 0;
+}
+
+wb_image_t wb_texture_get_image(const wb_texture_t* self)
+{
+  if (self == NULL) return (wb_image_t){0};
+  return (wb_image_t){self->pixels, self->width, self->height};
+}
+
+// ---- Helpers ----
+
+static void unload(wb_texture_t* self)
+{
+  if (self->id != 0) glDeleteTextures(1, &self->id);
+  free(self->pixels);
+  *self = (wb_texture_t){0};
+}
+
+// On a Mac or iPhone, a file that is not at the path may be inside the app.
+static void find_file(const char* filename, char* path, size_t size)
+{
+  snprintf(path, size, "%s", filename);
+#ifdef __APPLE__
+  if (access(filename, R_OK) == 0) return;
+  CFStringRef name = CFStringCreateWithCString(NULL, filename, kCFStringEncodingUTF8);
+  CFBundleRef bundle = CFBundleGetMainBundle();
+  CFURLRef url = name != NULL && bundle != NULL ? CFBundleCopyResourceURL(bundle, name, NULL, NULL) : NULL;
+  if (url != NULL) CFURLGetFileSystemRepresentation(url, true, (UInt8*)path, size);
+  if (url != NULL) CFRelease(url);
+  if (name != NULL) CFRelease(name);
+#endif
 }

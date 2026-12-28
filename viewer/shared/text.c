@@ -1,3 +1,6 @@
+// One font for each style of text. text.h explains when they are baked. add_text
+// turns a line of text into triangles.
+
 #include "text.h"
 #include <math.h>
 
@@ -21,14 +24,11 @@ static struct {
     [TEXT_LABEL] = {NULL, label_memory, sizeof(label_memory), LABEL_PIXELS, 20, 20},
     [TEXT_CLOCK] = {"0123456789:.", clock_memory, sizeof(clock_memory), CLOCK_PIXELS, 250, 250},
 };
+
+// The TrueType file, borrowed from the viewer.
 static const void* file;
 
-static void bake(text_style_t style)
-{
-  styles[style].font = wb_font_bake(styles[style].memory, styles[style].memory_size, file,
-                                    styles[style].pixels, styles[style].characters);
-  ++styles[style].version;
-}
+static void bake(text_style_t style);
 
 bool load_text(const void* ttf)
 {
@@ -42,6 +42,21 @@ bool load_text(const void* ttf)
   return loaded;
 }
 
+float add_text(text_style_t style, wb_mesh_t* mesh, const char* text, wb_point_t baseline, wb_colour_t colour)
+{
+  return wb_font_add_text(styles[style].font, mesh, text, styles[style].height, baseline, colour, NULL);
+}
+
+float text_width(text_style_t style, const char* text)
+{
+  return wb_font_text_width(styles[style].font, text, styles[style].height);
+}
+
+float text_height(text_style_t style)
+{
+  return styles[style].height;
+}
+
 void set_text_size(text_style_t style, float height, float pixels_per_unit)
 {
   styles[style].height = height;
@@ -51,18 +66,19 @@ void set_text_size(text_style_t style, float height, float pixels_per_unit)
   bake(style);
 }
 
-float text_height(text_style_t style) { return styles[style].height; }
-
-float text_width(text_style_t style, const char* text)
+wb_image_t text_image(text_style_t style)
 {
-  return wb_font_text_width(styles[style].font, text, styles[style].height);
+  return wb_font_get_image(styles[style].font);
 }
 
-float add_text(text_style_t style, wb_mesh_t* mesh, const char* text, wb_point_t baseline,
-               const float colour[4])
+int text_version(text_style_t style)
 {
-  return wb_font_add_text(styles[style].font, mesh, text, styles[style].height, baseline, colour, NULL);
+  return styles[style].version;
 }
 
-wb_image_t text_image(text_style_t style) { return wb_font_get_image(styles[style].font); }
-int text_version(text_style_t style) { return styles[style].version; }
+static void bake(text_style_t style)
+{
+  styles[style].font = wb_font_bake(styles[style].memory, styles[style].memory_size, file,
+                                    styles[style].pixels, styles[style].characters);
+  ++styles[style].version;
+}

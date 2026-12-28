@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "../interface.h"
+#include "../scene.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +16,10 @@ void setUp(void)
   resize_interface(WIDTH, HEIGHT, 1);
 }
 
-void tearDown(void) { stop_interface(); }
+void tearDown(void)
+{
+  stop_interface();
+}
 
 static int pictures_of(image_name_t image, picture_t* found)
 {
@@ -35,6 +39,7 @@ static bool is_dino_shown(void)
   picture_t p;
   return pictures_of(IMAGE_SKIN, &p) == 1;
 }
+
 static bool is_clock_shown(void)
 {
   picture_t p;
@@ -47,11 +52,11 @@ static float pose(void)
   picture_t picture;
   float sum = 0;
   TEST_ASSERT_TRUE(pictures_of(is_clock() ? IMAGE_CLOCK : IMAGE_SKIN, &picture));
-  const float* positions = wb_mesh_get_vertex_buffer(picture.mesh);
-  const float* coordinates = wb_mesh_get_tex_coord_buffer(picture.mesh);
+  const wb_vertex_t* positions = wb_mesh_get_positions(picture.mesh);
+  const wb_uv_t* uvs = wb_mesh_get_uvs(picture.mesh);
   int count = wb_mesh_vertex_count(picture.mesh);
   for (int i = 0; i < count; i++)
-    sum += positions[3 * i] + 2 * positions[3 * i + 1] + 1000 * coordinates[2 * i];
+    sum += positions[i].x + 2 * positions[i].y + 1000 * uvs[i].u;
   return sum;
 }
 
@@ -88,8 +93,15 @@ static int find_controls(float width, float height, box_t boxes[16])
 }
 
 static box_t boxes[16];
-static float middle_x(int i) { return (boxes[i].left + boxes[i].right) / 2; }
-static float middle_y(int i) { return (boxes[i].top + boxes[i].bottom) / 2; }
+static float middle_x(int i)
+{
+  return (boxes[i].left + boxes[i].right) / 2;
+}
+
+static float middle_y(int i)
+{
+  return (boxes[i].top + boxes[i].bottom) / 2;
+}
 
 static void click(int i)
 {
@@ -137,7 +149,8 @@ static void test_explode_hides_the_subject_until_it_settles(void)
   find_controls(WIDTH, HEIGHT, boxes);
   click(EXPLODE);
   TEST_ASSERT_FALSE(is_dino_shown());
-  for (int i = 0; i < 40; i++) advance_interface(0.1f);
+  for (int i = 0; i < 40; i++)
+    advance_interface(0.1f);
   TEST_ASSERT_TRUE(is_dino_shown());
 }
 
@@ -234,6 +247,37 @@ static bool read_file(const char* path, char* buffer, size_t size)
   return length > 0 && length < size - 1;
 }
 
+static void run_effects(float seconds)
+{
+  for (float time = 0; time < seconds; time += 0.02f)
+    advance_effects(0, 0.02f);
+}
+
+// The clock hangs too high for drops to bounce up to it from the ground.
+static void test_rain_bounces_off_the_clock(void)
+{
+  press_key('4');
+  run_effects(3);
+  float highest_splash = 0;
+  for (int i = 0; i < wb_blaster_particle_count(scene_rain()); i++)
+  {
+    wb_particle_t drop = wb_blaster_particles(scene_rain())[i];
+    if (drop.velocity.y > 0) highest_splash = fmaxf(highest_splash, drop.position.y);
+  }
+  TEST_ASSERT_TRUE(highest_splash > subject_lower_left().y);
+}
+
+static void test_explosion_leaves_out_invisible_parts_of_the_skin(void)
+{
+  const unsigned char clear[] = {255, 255, 255, 0};
+  set_skin((wb_image_t){clear, 1, 1});
+  explode(0);
+  TEST_ASSERT_FALSE(is_exploding());
+  set_skin((wb_image_t){0});
+  explode(0);
+  TEST_ASSERT_TRUE(is_exploding());
+}
+
 int main(void)
 {
   if (!read_file("viewer/shared/assets/dino.json", json, sizeof(json)) ||
@@ -252,5 +296,7 @@ int main(void)
   RUN_TEST(test_keys_match_the_buttons);
   RUN_TEST(test_text_is_baked_again_only_when_its_size_changes);
   RUN_TEST(test_survives_silly_sizes);
+  RUN_TEST(test_rain_bounces_off_the_clock);
+  RUN_TEST(test_explosion_leaves_out_invisible_parts_of_the_skin);
   return UNITY_END();
 }

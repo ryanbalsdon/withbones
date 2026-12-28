@@ -3,8 +3,10 @@
 #ifndef WB_MESH_H
 #define WB_MESH_H
 
-// A list of triangles to draw, each with positions, a place in the texture and colours.
+// A list of triangles to draw. Each corner has a position, a place in the texture and a
+// colour.
 
+#include <withbones/matrix.h>
 #include <withbones/texture.h>
 
 typedef struct wb_mesh wb_mesh_t;
@@ -12,22 +14,22 @@ typedef struct wb_mesh wb_mesh_t;
 wb_mesh_t* wb_mesh_alloc(void);
 wb_mesh_t* wb_mesh_free(wb_mesh_t* self);
 
-// Borrowed buffers contain XYZ, UV and premultiplied RGBA values, valid until the next mesh update.
-int wb_mesh_vertex_count(const wb_mesh_t* self);
-const float* wb_mesh_get_vertex_buffer(const wb_mesh_t* self);
-const float* wb_mesh_get_tex_coord_buffer(const wb_mesh_t* self);
-const float* wb_mesh_get_colour_buffer(const wb_mesh_t* self);
-
 // Removes every vertex but keeps the memory, so a mesh can be rebuilt every frame.
-void wb_mesh_clear(wb_mesh_t* self);
+void wb_mesh_remove_vertices(wb_mesh_t* self);
 
-// Colours have separate alpha here. The mesh stores them premultiplied. NULL colours
-// mean white. Returns false and adds nothing if memory runs out.
-bool wb_mesh_add_vertices(wb_mesh_t* self, const float* vertices, const float* tex, const float* colours,
-                          int count);
+// Every three vertices make a triangle. Colours have separate alpha here, and the mesh
+// stores them premultiplied. NULL colours mean white. Returns false and adds nothing if
+// memory runs out.
+bool wb_mesh_add_vertices(wb_mesh_t* self, const wb_vertex_t* positions, const wb_uv_t* uvs,
+                          const wb_colour_t* colours, int count);
 // Adds two triangles that show the whole texture.
-void wb_mesh_add_rect(wb_mesh_t* self, wb_rect_t rect, const float colour[4]);
+void wb_mesh_add_rect(wb_mesh_t* self, wb_rect_t rect, wb_colour_t colour);
 
+// What was added, with colours premultiplied. Borrowed until the mesh changes.
+int wb_mesh_vertex_count(const wb_mesh_t* self);
+const wb_vertex_t* wb_mesh_get_positions(const wb_mesh_t* self);
+const wb_uv_t* wb_mesh_get_uvs(const wb_mesh_t* self);
+const wb_colour_t* wb_mesh_get_colours(const wb_mesh_t* self);
 // The smallest rectangle around every vertex.
 wb_rect_t wb_mesh_bounds(const wb_mesh_t* self);
 

@@ -11,6 +11,10 @@
  picture or a posed sprite into one cannon per visible pixel, so launching it
  blows the picture apart in its own colours.
 
+ Add cannons and launch them with wb_blaster_launch. Every frame, move the
+ particles with wb_blaster_advance_time and draw them with
+ wb_blaster_render_to_mesh.
+
  Distances are in the caller's units, y points up and times are in seconds.
  Colours have separate alpha.
  */
@@ -21,7 +25,7 @@
 typedef struct {
   wb_point_t position;
   wb_point_t velocity;
-  float colour[4];
+  wb_colour_t colour;
   float size; // current width
   float life; // time left
   float launch_size;
@@ -32,7 +36,7 @@ typedef struct {
 typedef struct {
   wb_point_t position;
   wb_point_t velocity;
-  float colour[4];
+  wb_colour_t colour;
   float size;
   float spray_angle;      // width of the cone of fire, in radians
   wb_size_t spray_source; // particles start anywhere in this box around the position
@@ -94,7 +98,8 @@ int wb_blaster_add_mesh(wb_blaster_t* self, wb_mesh_t* mesh, wb_image_t image, w
 #ifndef WB_MESH_ONLY
 int wb_blaster_add_texture(wb_blaster_t* self, wb_texture_t* texture, wb_rect_t rect, wb_burst_t burst);
 // Stamps the current pose where wb_sprite_render_at_point would draw it.
-int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_point_t lower_left, wb_burst_t burst);
+int wb_blaster_add_sprite(wb_blaster_t* self, wb_sprite_t* sprite, wb_texture_t* texture,
+                          wb_point_t lower_left, wb_burst_t burst);
 #endif
 // Leaves particles in flight. Use this before stamping a sprite's new pose.
 void wb_blaster_remove_cannons(wb_blaster_t* self);

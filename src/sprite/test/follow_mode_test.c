@@ -16,8 +16,13 @@ static wb_layer_t* add_bone(const char* name, const char* parent, float x, float
   return layer;
 }
 
-void setUp(void) {}
-void tearDown(void) {}
+void setUp(void)
+{
+}
+
+void tearDown(void)
+{
+}
 
 // The bone sits at (100, 0) and its children are above it, at 10, 20, 40 and 80.
 static wb_layer_t* build_bones(int children)
@@ -26,7 +31,8 @@ static wb_layer_t* build_bones(int children)
   sprite = wb_sprite_alloc();
   add_bone("parent", NULL, 0, 0);
   wb_layer_t* bone = add_bone("bone", "parent", 100, 0);
-  for (int i = 0; i < children; i++) add_bone(names[i], "bone", 0, 10 << i);
+  for (int i = 0; i < children; i++)
+    add_bone(names[i], "bone", 0, 10 << i);
   wb_sprite_reset_animation_selection(sprite, "pose");
   return bone;
 }
@@ -46,7 +52,7 @@ static void assert_mode(wb_follow_mode_t mode, int children, float x, float y)
     // around its middle, starting with corners 0, 1, middle, 1, 3, middle, 3, 2.
     const int place[] = {0, 1, 7, 4};
     TEST_ASSERT_EQUAL_INT(6 + 12 + 6 * children, wb_mesh_vertex_count(mesh));
-    const float* position = wb_mesh_get_vertex_buffer(mesh) + 3 * (6 + place[corner]);
+    const float* position = wb_mesh_get_positions(mesh)[6 + place[corner]].data;
     TEST_ASSERT_EQUAL_FLOAT(x + corner % 2, position[0]);
     TEST_ASSERT_EQUAL_FLOAT(y + corner / 2, position[1]);
   }

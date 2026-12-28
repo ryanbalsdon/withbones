@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include "animation_controller.h"
 
+// Finding, selecting and combining the animations of one layer.
+
 static wb_animation_controller_t *controller, *copy;
 static const wb_keyframe_type_t translation = WB_KEYFRAME_TYPE_TRANSLATION;
 
@@ -41,8 +43,8 @@ static void test_lookup(void)
 
 static void assert_translation(float time, float expected)
 {
-  wb_frame_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_controller_update_current_frame(controller, values, time);
+  wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
+  wb_animation_controller_sample(controller, time, values);
   TEST_ASSERT_EQUAL_FLOAT(expected, values[translation].x);
 }
 
@@ -68,8 +70,8 @@ static void test_scales_multiply(void)
   wb_animation_new_keyframe(add_track("run", 2), WB_KEYFRAME_TYPE_SCALE, 0)->x = 0.25f;
   wb_animation_controller_add_selection(controller, "walk", 0);
   wb_animation_controller_add_selection(controller, "run", 0);
-  wb_frame_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_controller_update_current_frame(controller, values, 0);
+  wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
+  wb_animation_controller_sample(controller, 0, values);
   TEST_ASSERT_EQUAL_FLOAT(0.125f, values[WB_KEYFRAME_TYPE_SCALE].x);
 }
 
@@ -111,8 +113,8 @@ static void test_round_trip_preserves_both_named_tracks(void)
     TEST_ASSERT_NOT_NULL(clip);
     for (int j = 0; j < 2; j++)
     {
-      wb_frame_t values[WB_KEYFRAME_TYPE_COUNT];
-      wb_animation_update_current_frame(clip, values, 2 * j);
+      wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
+      wb_animation_sample(clip, 2 * j, values);
       TEST_ASSERT_EQUAL_FLOAT(1 + i + j, values[translation].x);
     }
   }
@@ -133,6 +135,32 @@ static void test_many_tracks_can_play_together(void)
   assert_translation(0, 55);
 }
 
+static void set_every_axis(const char* name, wb_keyframe_type_t type, float x, float y, float z)
+{
+  wb_animation_t* clip = wb_animation_controller_get_animation(controller, name);
+  wb_keyframe_t* key = wb_animation_new_keyframe(clip, type, 0);
+  key->x = x;
+  key->y = y;
+  key->z = z;
+}
+
+static void test_every_axis_is_combined(void)
+{
+  const char* names[] = {"walk", "run"};
+  for (int i = 0; i < 2; i++)
+  {
+    wb_animation_controller_new_animation(controller, names[i]);
+    set_every_axis(names[i], WB_KEYFRAME_TYPE_ROTATION, 1, 2, 3);
+    set_every_axis(names[i], WB_KEYFRAME_TYPE_SCALE, 2, 3, 4);
+    wb_animation_controller_add_selection(controller, names[i], 0);
+  }
+  wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
+  wb_animation_controller_sample(controller, 0, values);
+  const float sums[] = {2, 4, 6}, products[] = {4, 9, 16};
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(sums, values[WB_KEYFRAME_TYPE_ROTATION].data, 3);
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(products, values[WB_KEYFRAME_TYPE_SCALE].data, 3);
+}
+
 int main(void)
 {
   UNITY_BEGIN();
@@ -143,5 +171,6 @@ int main(void)
   RUN_TEST(test_offsets_affect_only_the_selected_track);
   RUN_TEST(test_round_trip_preserves_both_named_tracks);
   RUN_TEST(test_many_tracks_can_play_together);
+  RUN_TEST(test_every_axis_is_combined);
   return UNITY_END();
 }

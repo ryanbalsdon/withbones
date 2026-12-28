@@ -1,26 +1,21 @@
+// Plain shapes for the interface, made of triangles. Each function stands alone.
+
 #include "shapes.h"
 #include <math.h>
-#include <string.h>
 
-colour_t colour_from(unsigned hex, float alpha)
+// A rounded rectangle's outline goes around four corners in small steps.
+enum { CORNER_STEPS = 8, OUTLINE = 4 * (CORNER_STEPS + 1) };
+
+static wb_point_t outline(wb_rect_t rect, float radius, float outwards, int index);
+static void add_triangle(wb_mesh_t* mesh, const wb_point_t points[3], const wb_colour_t colours[3]);
+
+wb_colour_t colour_from(unsigned hex, float alpha)
 {
-  return (colour_t){{(hex >> 16 & 255) / 255.0f, (hex >> 8 & 255) / 255.0f, (hex & 255) / 255.0f, alpha}};
+  return (wb_colour_t){(hex >> 16 & 255) / 255.0f, (hex >> 8 & 255) / 255.0f, (hex & 255) / 255.0f, alpha};
 }
 
-static void add_triangle(wb_mesh_t* mesh, const wb_point_t points[3], const colour_t colours[3])
-{
-  float positions[9] = {0}, coordinates[6] = {0}, rgba[12];
-  for (int i = 0; i < 3; ++i)
-  {
-    positions[3 * i] = points[i].x;
-    positions[3 * i + 1] = points[i].y;
-    memcpy(rgba + 4 * i, colours[i].rgba, sizeof(colours[i].rgba));
-  }
-  wb_mesh_add_vertices(mesh, positions, coordinates, rgba, 3);
-}
-
-void add_ellipse(wb_mesh_t* mesh, wb_point_t centre, float radius_x, float radius_y, colour_t middle,
-                 colour_t edge)
+void add_ellipse(wb_mesh_t* mesh, wb_point_t centre, float radius_x, float radius_y, wb_colour_t middle,
+                 wb_colour_t edge)
 {
   enum { SIDES = 64 };
   wb_point_t previous = {centre.x + radius_x, centre.y};
@@ -28,12 +23,32 @@ void add_ellipse(wb_mesh_t* mesh, wb_point_t centre, float radius_x, float radiu
   {
     float angle = 2 * (float)M_PI * i / SIDES;
     wb_point_t next = {centre.x + radius_x * cosf(angle), centre.y + radius_y * sinf(angle)};
-    add_triangle(mesh, (wb_point_t[]){centre, previous, next}, (colour_t[]){middle, edge, edge});
+    add_triangle(mesh, (wb_point_t[]){centre, previous, next}, (wb_colour_t[]){middle, edge, edge});
     previous = next;
   }
 }
 
-enum { CORNER_STEPS = 8, OUTLINE = 4 * (CORNER_STEPS + 1) };
+void add_rounded_rect(wb_mesh_t* mesh, wb_rect_t rect, float radius, wb_colour_t colour)
+{
+  wb_point_t centre = {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
+  for (int i = 0; i < OUTLINE; ++i)
+    add_triangle(mesh, (wb_point_t[]){centre, outline(rect, radius, 0, i), outline(rect, radius, 0, i + 1)},
+                 (wb_colour_t[]){colour, colour, colour});
+}
+
+void add_frame(wb_mesh_t* mesh, wb_rect_t rect, float radius, float width, wb_colour_t colour)
+{
+  const wb_colour_t colours[] = {colour, colour, colour};
+  for (int i = 0; i < OUTLINE; ++i)
+  {
+    wb_point_t a = outline(rect, radius, 0, i), b = outline(rect, radius, 0, i + 1);
+    wb_point_t c = outline(rect, radius, width, i), d = outline(rect, radius, width, i + 1);
+    add_triangle(mesh, (wb_point_t[]){a, c, b}, colours);
+    add_triangle(mesh, (wb_point_t[]){b, c, d}, colours);
+  }
+}
+
+// ---- Helpers ----
 
 // A point on the edge of a rounded rectangle, or further out along the same corner.
 static wb_point_t outline(wb_rect_t rect, float radius, float outwards, int index)
@@ -47,22 +62,11 @@ static wb_point_t outline(wb_rect_t rect, float radius, float outwards, int inde
       rect.origin.y + (top ? rect.size.height - radius : radius) + (radius + outwards) * sinf(angle));
 }
 
-void add_rounded_rect(wb_mesh_t* mesh, wb_rect_t rect, float radius, colour_t colour)
+static void add_triangle(wb_mesh_t* mesh, const wb_point_t points[3], const wb_colour_t colours[3])
 {
-  wb_point_t centre = {rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2};
-  for (int i = 0; i < OUTLINE; ++i)
-    add_triangle(mesh, (wb_point_t[]){centre, outline(rect, radius, 0, i), outline(rect, radius, 0, i + 1)},
-                 (colour_t[]){colour, colour, colour});
-}
-
-void add_frame(wb_mesh_t* mesh, wb_rect_t rect, float radius, float width, colour_t colour)
-{
-  const colour_t colours[] = {colour, colour, colour};
-  for (int i = 0; i < OUTLINE; ++i)
-  {
-    wb_point_t a = outline(rect, radius, 0, i), b = outline(rect, radius, 0, i + 1);
-    wb_point_t c = outline(rect, radius, width, i), d = outline(rect, radius, width, i + 1);
-    add_triangle(mesh, (wb_point_t[]){a, c, b}, colours);
-    add_triangle(mesh, (wb_point_t[]){b, c, d}, colours);
-  }
+  const wb_vertex_t positions[3] = {wb_vertex_xy(points[0].x, points[0].y),
+                                    wb_vertex_xy(points[1].x, points[1].y),
+                                    wb_vertex_xy(points[2].x, points[2].y)};
+  const wb_uv_t uvs[3] = {0}; // there is no image
+  wb_mesh_add_vertices(mesh, positions, uvs, colours, 3);
 }

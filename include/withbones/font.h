@@ -48,6 +48,6 @@ float wb_font_text_width(const wb_font_t* self, const char* text, float height);
 // text, for example with a bone from wb_layer_get_matrix. It can be
 // NULL. The mesh only allocates when it holds more than it ever has before.
 float wb_font_add_text(const wb_font_t* self, wb_mesh_t* mesh, const char* text, float height,
-                       wb_point_t baseline, const float colour[4], const wb_matrix_t* placement);
+                       wb_point_t baseline, wb_colour_t colour, const wb_matrix_t* placement);
 
 #endif

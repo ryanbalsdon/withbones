@@ -18,10 +18,13 @@ typedef struct wb_texture wb_texture_t;
 wb_texture_t* wb_texture_alloc(void);
 wb_texture_t* wb_texture_free(wb_texture_t* self);
 
-// Loads a PNG or JPEG file. The id is 0 if that fails.
-void wb_texture_load(wb_texture_t* self, const char* filename);
+// These replace what was loaded before, and return whether it worked. If not, the texture
+// is left empty.
+//
+// Loads a PNG or JPEG file.
+bool wb_texture_load(wb_texture_t* self, const char* filename);
 // Copies the pixels, for images made in memory such as a wb_font_t's.
-void wb_texture_load_image(wb_texture_t* self, wb_image_t image);
+bool wb_texture_load_image(wb_texture_t* self, wb_image_t image);
 
 // These accept NULL, which gives 0 and an empty image.
 unsigned int wb_texture_get_id(const wb_texture_t* self);
