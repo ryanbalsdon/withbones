@@ -1,0 +1,405 @@
+// How the document is kept
+//
+// History is a list of whole sprites, saved as text. That is about 25 KB for a dinosaur, so
+// hundreds of steps cost less than one photograph, and undoing cannot miss anything.
+// project_finish_frame adds a step when something changed and the mouse has let go.
+//
+// Each step also remembers what was selected, so undoing shows you what it undid.
+
+#include "project.h"
+#include <GLFW/glfw3.h>
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include "keys.h"
+#include "tidy.h"
+
+enum { MOST_STEPS = 400, STEP_NAME_SIZE = 96 };
+
+typedef struct {
+  char* text;
+  char name[STEP_NAME_SIZE]; // what changed since the step before
+  char layer[WB_NAME_SIZE], animation[WB_NAME_SIZE];
+  editor_mode_t mode;
+  float time;
+} step_t;
+
+project_t project;
+
+static step_t steps[MOST_STEPS];
+static int step_count, current_step;
+static char* saved_text;
+static bool has_changed;
+static char change_name[STEP_NAME_SIZE];
+static char message[200];
+static double message_time;
+
+static void start_history(void);
+static void add_step(char* text);
+static void go_to(int step, const step_t* view);
+static char* to_text(void);
+static bool load_text(const char* text);
+static void forget_picture(void);
+static void find_picture_for(const char* path);
+static void choose_first_animation(void);
+static bool is_animation(const char* name);
+
+bool project_start(void)
+{
+  project.sprite = wb_sprite_alloc();
+  project.texture = wb_texture_alloc();
+  if (project.sprite == NULL || project.texture == NULL) return false;
+  project_new();
+  return true;
+}
+
+bool project_has_picture(void)
+{
+  return wb_texture_get_image(project.texture).pixels != NULL;
+}
+
+float project_picture_width(void)
+{
+  if (!project_has_picture()) return 1;
+  wb_image_t image = wb_texture_get_image(project.texture);
+  return (float)image.width / image.height;
+}
+
+float project_pixels(void)
+{
+  return project_has_picture() ? wb_texture_get_image(project.texture).height : 100;
+}
+
+// ---- Files ----
+
+void project_new(void)
+{
+  wb_sprite_free(project.sprite);
+  wb_texture_free(project.texture);
+  project = (project_t){.sprite = wb_sprite_alloc(),
+                        .texture = wb_texture_alloc(),
+                        .file_scale = 1,
+                        .layer = WB_NO_LAYER,
+                        .shows_ghosts = project.shows_ghosts};
+  wb_sprite_set_scale(project.sprite, 1);
+  message[0] = '\0';
+  start_history();
+}
+
+bool project_open(const char* path)
+{
+  char* text = file_read(path);
+  if (text == NULL) return false;
+  bool had_layers = wb_sprite_layer_count(project.sprite) > 0;
+  bool worked = load_text(text);
+  free(text);
+  if (!worked) return false;
+  if (had_layers) forget_picture();
+  snprintf(project.path, PATH_SIZE, "%s", path);
+  project.layer = WB_NO_LAYER;
+  project.time = 0;
+  project.is_playing = false;
+  project.animation[0] = '\0';
+  choose_first_animation();
+  project.mode = project.animation[0] != '\0' ? MODE_ANIMATE : MODE_LAYOUT;
+  project.tool = project.mode == MODE_ANIMATE ? WB_KEYFRAME_TYPE_ROTATION : WB_KEYFRAME_TYPE_TRANSLATION;
+  message[0] = '\0'; // it was about the sprite before
+  find_picture_for(path);
+  start_history();
+  return true;
+}
+
+bool project_open_picture(const char* path)
+{
+  wb_texture_t* texture = wb_texture_alloc();
+  if (texture == NULL) return false;
+  if (!wb_texture_load(texture, path))
+  {
+    wb_texture_free(texture);
+    return false;
+  }
+  wb_texture_free(project.texture);
+  project.texture = texture;
+  snprintf(project.picture_path, PATH_SIZE, "%s", path);
+  message[0] = '\0'; // it could have been asking for this
+
+  if (wb_sprite_layer_count(project.sprite) == 0) project.mode = MODE_CUT;
+  return true;
+}
+
+bool project_save(const char* path)
+{
+  char* text = to_text();
+  char* tidy = text != NULL ? tidy_json(text) : NULL;
+  bool worked = tidy != NULL && file_write(path, tidy);
+  free(tidy);
+  if (!worked)
+  {
+    free(text);
+    return false;
+  }
+  free(saved_text);
+  saved_text = text;
+  if (path != project.path) snprintf(project.path, PATH_SIZE, "%s", path);
+  return true;
+}
+
+bool project_has_unsaved_changes(void)
+{
+  return has_changed || saved_text == NULL || strcmp(steps[current_step].text, saved_text) != 0;
+}
+
+// It belonged to the sprite before.
+static void forget_picture(void)
+{
+  wb_texture_free(project.texture);
+  project.texture = wb_texture_alloc();
+  project.picture_path[0] = '\0';
+}
+
+// The one in the same folder whose name starts most like the sprite's.
+static void find_picture_for(const char* path)
+{
+  char folder[PATH_SIZE], best_path[PATH_SIZE] = "";
+  file_folder(path, folder);
+  const char* name = file_name(path);
+  int stem = strcspn(name, "."), best = 2;
+  file_entry_t* entries;
+  int count = file_list(folder, ".png.jpg.jpeg", &entries);
+  for (int i = 0; i < count; i++)
+  {
+    if (entries[i].is_folder) continue;
+    int same = 0;
+    while (same < stem && strncasecmp(name, entries[i].name, same + 1) == 0)
+      same++;
+    if (same <= best) continue;
+    best = same;
+    file_join(folder, entries[i].name, best_path);
+  }
+  free(entries);
+  if (best_path[0] != '\0' && project_open_picture(best_path)) return;
+  // One that was opened first must be for these pieces.
+  if (!project_has_picture()) project_say("Now open the picture that %s was cut from", name);
+}
+
+// ---- Changes ----
+
+void project_changed(const char* format, ...)
+{
+  va_list words;
+  va_start(words, format);
+  vsnprintf(change_name, sizeof(change_name), format, words);
+  va_end(words);
+  has_changed = true;
+}
+
+void project_finish_frame(bool is_mouse_held)
+{
+  if (!has_changed || is_mouse_held) return;
+  has_changed = false;
+  char* text = to_text();
+  if (text == NULL)
+  {
+    project_say("That could not be kept for undoing. Is a name or number not valid?");
+    return;
+  }
+  if (strcmp(text, steps[current_step].text) == 0)
+  {
+    free(text);
+    return;
+  }
+  add_step(text);
+}
+
+const char* project_undo_name(void)
+{
+  return current_step > 0 ? steps[current_step].name : NULL;
+}
+
+const char* project_redo_name(void)
+{
+  return current_step + 1 < step_count ? steps[current_step + 1].name : NULL;
+}
+
+void project_restart_change(void)
+{
+  if (!has_changed) return;
+  load_text(steps[current_step].text);
+  has_changed = false;
+}
+
+void project_undo(void)
+{
+  if (current_step == 0) return;
+  project_say("Undid: %s", steps[current_step].name);
+  go_to(current_step - 1, &steps[current_step]);
+}
+
+void project_redo(void)
+{
+  if (current_step + 1 == step_count) return;
+  project_say("Redid: %s", steps[current_step + 1].name);
+  go_to(current_step + 1, &steps[current_step + 1]);
+}
+
+static void go_to(int step, const step_t* view)
+{
+  if (!load_text(steps[step].text)) return;
+  current_step = step;
+  has_changed = false;
+  project.is_playing = false;
+  project.mode = view->mode;
+  project.time = view->time;
+  snprintf(project.animation, WB_NAME_SIZE, "%s", view->animation);
+  if (!is_animation(project.animation)) choose_first_animation();
+  keys_forget_selection();
+  project_select(wb_sprite_find_layer(project.sprite, view->layer));
+}
+
+static void start_history(void)
+{
+  for (int i = 0; i < step_count; i++)
+    free(steps[i].text);
+  step_count = current_step = 0;
+  has_changed = false;
+  keys_forget_selection();
+  add_step(to_text());
+  free(saved_text);
+  saved_text = to_text();
+}
+
+// Anything that was undone is lost.
+static void add_step(char* text)
+{
+  while (step_count > current_step + 1)
+    free(steps[--step_count].text);
+  if (step_count == MOST_STEPS)
+  {
+    free(steps[0].text);
+    memmove(&steps[0], &steps[1], (MOST_STEPS - 1) * sizeof(steps[0]));
+    step_count--;
+  }
+  step_t* step = &steps[step_count];
+  *step = (step_t){.text = text, .mode = project.mode, .time = project.time};
+  snprintf(step->name, sizeof(step->name), "%s", change_name);
+  snprintf(step->layer, sizeof(step->layer), "%s", project_layer_name(project.layer));
+  snprintf(step->animation, sizeof(step->animation), "%s", project.animation);
+  current_step = step_count++;
+}
+
+// Free it. Returns NULL if something in the sprite cannot be saved.
+static char* to_text(void)
+{
+  wb_sprite_set_scale(project.sprite, project.file_scale);
+  char* text = NULL;
+  size_t length = 0;
+  for (size_t size = 64 << 10; length == 0 && size <= 64 << 20; size *= 4)
+  {
+    free(text);
+    text = malloc(size);
+    if (text == NULL) break;
+    length = wb_sprite_save(project.sprite, text, size);
+  }
+  wb_sprite_set_scale(project.sprite, 1);
+  if (length > 0)
+  {
+    char* smaller = realloc(text, length + 1);
+    return smaller != NULL ? smaller : text;
+  }
+  free(text);
+  return NULL;
+}
+
+static bool load_text(const char* text)
+{
+  if (wb_sprite_load(project.sprite, text) == NULL) return false;
+  project.file_scale = wb_sprite_get_scale(project.sprite);
+  wb_sprite_set_scale(project.sprite, 1);
+  return true;
+}
+
+// ---- Selection ----
+
+void project_select(int layer)
+{
+  if (layer >= wb_sprite_layer_count(project.sprite)) layer = WB_NO_LAYER;
+  project.layer = layer;
+}
+
+void project_select_named(const char* name)
+{
+  project_select(wb_sprite_find_layer(project.sprite, name));
+}
+
+const char* project_layer_name(int layer)
+{
+  if (layer < 0 || layer >= wb_sprite_layer_count(project.sprite)) return "";
+  return wb_layer_get_name(wb_sprite_layer_at(project.sprite, layer));
+}
+
+void project_set_mode(editor_mode_t mode)
+{
+  if (mode == project.mode) return;
+  project.mode = mode;
+  project.is_playing = false;
+  keys_forget_selection();
+  if (mode == MODE_ANIMATE && !is_animation(project.animation)) choose_first_animation();
+  if (mode == MODE_ANIMATE) project.tool = WB_KEYFRAME_TYPE_ROTATION;
+  if (mode == MODE_LAYOUT) project.tool = WB_KEYFRAME_TYPE_TRANSLATION;
+}
+
+void project_select_animation(const char* name)
+{
+  if (strcmp(project.animation, name) == 0) return;
+  snprintf(project.animation, WB_NAME_SIZE, "%s", name);
+  project.time = 0;
+  keys_forget_selection();
+}
+
+void project_number_name(const char* name, int number, char numbered[WB_NAME_SIZE])
+{
+  int length = strlen(name), end = length;
+  while (end > 0 && name[end - 1] >= '0' && name[end - 1] <= '9')
+    end--;
+  bool has_number = end < length && end > 1 && name[end - 1] == ' ';
+  if (has_number) length = end - 1;
+  if (length > WB_NAME_SIZE - 7) length = WB_NAME_SIZE - 7;
+  // Do not cut a letter in half.
+  while (length > 0 && (name[length] & 0xC0) == 0x80)
+    length--;
+  snprintf(numbered, WB_NAME_SIZE, "%.*s %d", length, name, number);
+}
+
+static void choose_first_animation(void)
+{
+  project.animation[0] = '\0';
+  if (wb_sprite_animation_count(project.sprite) > 0)
+    snprintf(project.animation, WB_NAME_SIZE, "%s", wb_sprite_animation_name(project.sprite, 0));
+}
+
+static bool is_animation(const char* name)
+{
+  for (int i = 0; i < wb_sprite_animation_count(project.sprite); i++)
+    if (strcmp(wb_sprite_animation_name(project.sprite, i), name) == 0) return true;
+  return false;
+}
+
+// ---- Messages ----
+
+void project_say(const char* format, ...)
+{
+  va_list words;
+  va_start(words, format);
+  vsnprintf(message, sizeof(message), format, words);
+  va_end(words);
+  message_time = glfwGetTime();
+}
+
+const char* project_message(float* age)
+{
+  *age = glfwGetTime() - message_time;
+  return message[0] != '\0' && *age < 5 ? message : NULL;
+}

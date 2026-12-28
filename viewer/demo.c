@@ -64,8 +64,7 @@ static bool load_dino(void)
   free(json);
 
   // The base layout puts the bones in place and the walk moves them from there.
-  wb_sprite_reset_animation_selection(dino, "Base Layout");
-  wb_sprite_add_animation_selection(dino, "walk", 0);
+  wb_sprite_reset_animation_selection(dino, "walk");
   wb_sprite_set_scale(dino, 500);
   return true;
 }

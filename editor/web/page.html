@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>WithBones</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2128 }
+canvas { display: block; outline: none }
+</style>
+<canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+<input id="files" type="file" accept=".json,.png,.jpg,.jpeg" multiple hidden>
+<script>
+const picker = document.getElementById('files');
+var Module = {
+  canvas: document.getElementById('canvas'),
+  askForFiles() { picker.click(); },
+  offerFile(path) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([Module.FS.readFile(path)], {type: 'application/json'}));
+    link.download = path.split('/').pop();
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+};
+picker.onchange = async () => {
+  // Sprites go first, so that a picture chosen with one is for it.
+  const files = [...picker.files].sort((a, b) => b.name.endsWith('.json') - a.name.endsWith('.json'));
+  Module.FS.mkdirTree('/files');
+  for (const file of files)
+    Module.FS.writeFile('/files/' + file.name, new Uint8Array(await file.arrayBuffer()));
+  for (const file of files)
+    Module.ccall('editor_file_arrived', null, ['string'], ['/files/' + file.name]);
+  picker.value = '';
+};
+// The editor asks about unsaved changes itself, but it cannot stop the page from closing.
+addEventListener('beforeunload', event => { if (document.title.startsWith('•')) event.preventDefault(); });
+</script>
+{{{ SCRIPT }}}
+</html>

@@ -7,9 +7,11 @@
 // pieces into triangles.
 //
 // Each piece is called a layer and has its own bone. Layers form a tree, so moving
-// the torso also moves the arms. A sprite can have several trees. Playing "walk"
+// the torso also moves the arms. A sprite can have several trees.
+//
+// Each layer has a layout, which says where it goes when nothing is playing. Playing "walk"
 // plays the animation with that name in every layer that has one. An animation holds
-// keyframes, which say where one layer's bone is at certain times.
+// keyframes, which say how far one layer's bone is from its layout at certain times.
 //
 // All of the layers are in one list, and each one knows its parent's place in it. All of
 // the animations are in another, and each one knows the place of the layer it moves.
@@ -19,8 +21,8 @@
 //
 // 1. Sample the selected animations (animation.c). Each kind of movement, such as
 //    rotation or scale, is blended between the keyframes on each side of the time. When
-//    several animations move one layer, it combines them (layer.c). Movements add up and
-//    scales multiply.
+//    several animations move one layer, it combines them with its layout (layer.c).
+//    Movements add up and scales multiply.
 // 2. Build a matrix for each bone (layer.c). This is its parent's matrix with its
 //    own movement on top. Parents come first in the list, so theirs is ready.
 // 3. Stretch each piece between the bones (layer.c). Each corner can stick to its
@@ -69,9 +71,9 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
   const wb_layers_t* layers = &self->layers;
   int count = wb_layers_count(layers);
 
-  // Add up how the selected animations move each layer.
+  // Start from the layout, and add up how the selected animations move each layer.
   for (int i = 0; i < count; i++)
-    wb_layer_clear_movements(wb_layers_at(layers, i));
+    wb_layer_start_movements(wb_layers_at(layers, i));
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
     wb_animation_move_layer(wb_animations_at(&self->animations, i), &self->keyframes, layers, self->time);
 
@@ -110,7 +112,7 @@ void wb_sprite_set_scale(wb_sprite_t* self, float scale)
   self->scale = scale;
 }
 
-// Plays this animation and no others.
+// Plays this animation and no others, or none at all.
 void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name)
 {
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
@@ -243,7 +245,7 @@ bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_key
   {
     wb_animation_t* later = wb_animations_at(&self->animations, i);
     if (later == animation) break;
-    wb_animation_shift_keyframes(later);
+    wb_animation_shift_keyframes(later, 1);
   }
   return true;
 }

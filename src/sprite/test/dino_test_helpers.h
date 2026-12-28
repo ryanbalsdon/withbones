@@ -35,11 +35,10 @@ void tearDown(void)
   dino = wb_sprite_free(dino);
 }
 
-// Pass NULL as the clip for the rest pose.
+// Pass NULL as the clip for the layout alone.
 static wb_mesh_t* pose_dino(const char* clip, float time)
 {
-  wb_sprite_reset_animation_selection(dino, "Base Layout");
-  if (clip) wb_sprite_add_animation_selection(dino, clip, 0);
+  wb_sprite_reset_animation_selection(dino, clip);
   wb_sprite_set_time(dino, time);
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(dino);
   TEST_ASSERT_EQUAL_INT(3 * TRIANGLES, wb_mesh_vertex_count(mesh));

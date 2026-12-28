@@ -209,8 +209,8 @@ static void test_rotations_add_up(void)
 // Half a turn around a point puts the origin twice as far away as the point.
 static void test_rotation_centres_add_up(void)
 {
-  add_keyframe("first", WB_KEYFRAME_TYPE_ROTATION_CENTRE, 1, 2, 0);
-  add_keyframe("second", WB_KEYFRAME_TYPE_ROTATION_CENTRE, 3, 5, 0);
+  add_keyframe("first", WB_KEYFRAME_TYPE_PIVOT, 1, 2, 0);
+  add_keyframe("second", WB_KEYFRAME_TYPE_PIVOT, 3, 5, 0);
   add_keyframe("turn", WB_KEYFRAME_TYPE_ROTATION, 0, 0, 180);
   select_both();
   wb_sprite_add_animation_selection(sprite, "turn", 0);

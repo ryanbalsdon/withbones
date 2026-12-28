@@ -13,6 +13,7 @@ the library. A dinosaur walks in the rain, and the drops bounce off it.
 - `src` is the library, with a folder for each part and its tests. Drawing with
   OpenGL is in `src/opengl.c`. Private headers are in `src/include`.
 - `viewer` has the demo and its assets. It only uses the public headers.
+- `editor` makes sprites and animations. It only uses the public headers too.
 - `vendor` has other people's code, as submodules.
 
 ## Sample a pose
@@ -31,8 +32,7 @@ int vertex_count(const char* text)
     wb_sprite_free(sprite);
     return 0;
   }
-  wb_sprite_reset_animation_selection(sprite, "Base Layout");
-  wb_sprite_add_animation_selection(sprite, "walk", 0);
+  wb_sprite_reset_animation_selection(sprite, "walk");
   wb_sprite_set_time(sprite, 0.5f);
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
   int count = wb_mesh_vertex_count(mesh);
@@ -40,6 +40,9 @@ int vertex_count(const char* text)
   return count;
 }
 ```
+
+A sprite's layout says where each of its pieces goes, and animations move them from
+there. Pass `NULL` instead of `"walk"` to play nothing and see only the layout.
 
 The sprite works out its pose when drawing or generating a mesh. It owns
 the returned mesh and its position and UV buffers. Copy the buffers before
@@ -96,7 +99,8 @@ ones it sends to browsers. For a variable font, use the files in the download's
 ## Load and save
 
 Sprites are stored as JSON. `wb_sprite_load` parses text from memory and
-leaves the sprite unchanged if the text is invalid. `wb_sprite_save`
+leaves the sprite unchanged if the text is invalid. [json.c](src/sprite/json.c)
+shows what is in a file. `wb_sprite_save`
 writes into a buffer you supply and returns the length, or 0 on failure. See
 [sprite.h](include/withbones/sprite.h) for how much room to allow.
 
@@ -137,6 +141,46 @@ rendering, fonts, particles, collision, matrix math and textures. The texture an
 they need no window. How things look on a real graphics card is not tested.
 The original game's versioned sprite file loader is outside this extraction.
 
+## Make a sprite
+
+The editor cuts a picture into layers and animates them. It needs GLFW 3 and pkg-config,
+like the demo.
+
+```sh
+make editor
+./build/editor/editor viewer/assets/dino.json
+```
+
+Or use it on a web page, with Emscripten (tested with 7.0.5) and Python 3:
+
+```sh
+make serve
+```
+
+There it opens your files and saves by downloading them. This prints the address and
+serves the editor until you press Ctrl-C. With Tailscale running, any device in the tailnet can
+open it (using `http://`, not `https://`). Otherwise only this machine can. Set `BIND` or
+`PORT` to choose for yourself, such as `make serve BIND=127.0.0.1 PORT=8766`. The page is
+one file, `build/web/index.html`, so it also opens without a server.
+
+Both run the same code. On the web, Emscripten turns the library's OpenGL calls into WebGL.
+
+It has three modes, in the order that a sprite is made.
+
+1. **Cut** (1): press New piece, then drag a box around a part of the picture or click a
+   loose one. Drag the corners to fit.
+2. **Layout** (2): put the pieces where they go. In the list, drag an arm onto the torso to
+   make it move with it, then put its pivot on the shoulder. Every animation starts from this.
+3. **Animate** (3): make an animation, pick a time and drag a piece. That makes a keyframe.
+   Drag keyframes along the timeline to change when they happen.
+
+Press F1 for the shortcuts. The panel on the right has the exact numbers, the easing and
+what each corner follows. A sprite opened without its picture looks for one beside it.
+
+The sprite on screen is a `wb_sprite_t` drawn by the library, so it looks the same in your
+program. The buttons and icons are sprites too. See [skin.c](editor/skin.c).
+[edit.h](include/withbones/edit.h) has the functions that change a sprite.
+
 ## Run the demo
 
 In a window, with GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac):
@@ -145,22 +189,12 @@ In a window, with GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac
 make demo
 ```
 
-On a web page, with Emscripten (tested with 7.0.5) and Python 3:
-
-```sh
-make serve
-```
-
-This prints the page's address and serves it until you press Ctrl-C. With Tailscale
-running, any device in the tailnet can open it (using `http://`, not `https://`).
-Otherwise only this machine can. Set `BIND` or `PORT` to choose for yourself, such as
-`make serve BIND=127.0.0.1 PORT=8766`.
-
-Both run the same code. On the web, Emscripten turns the library's OpenGL calls into
-WebGL. The page is one file, `build/web/index.html`, so it also opens without a server.
+It also builds as a web page, `build/viewer/demo.html`, with
+`make build/viewer/demo.html` and Emscripten.
 
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
 files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The demo's
-title uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt).
+title uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
+editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt).

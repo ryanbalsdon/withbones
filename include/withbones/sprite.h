@@ -31,8 +31,8 @@ wb_sprite_t* wb_sprite_free(wb_sprite_t* self);
 // ---- Load and save ----
 
 // Pass JSON text, not a file path. It holds a scale and a list of layers, the way
-// wb_sprite_save writes them. A failed load returns NULL and leaves the sprite
-// unchanged.
+// wb_sprite_save writes them. src/sprite/json.c shows what is in it. A failed load returns
+// NULL and leaves the sprite unchanged.
 wb_sprite_t* wb_sprite_load(wb_sprite_t* self, const char* text);
 // Writes null-terminated JSON and returns its length without the terminator.
 // Writing needs temporary room after the text. Allow an extra 1 KB, plus six
@@ -43,13 +43,15 @@ size_t wb_sprite_save(wb_sprite_t* self, char* buffer, size_t size);
 
 // ---- Choose what to draw. Nothing moves until the next draw ----
 
-// Plays this animation and no others.
+// Plays this animation and no others. Pass NULL to play none, which leaves every layer where
+// its layout puts it.
 void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name);
 // Plays this animation together with the ones already selected.
 // Adding an already selected animation keeps its original offset and applies it only once.
 void wb_sprite_add_animation_selection(wb_sprite_t* self, const char* name, float start_offset);
 void wb_sprite_set_time(wb_sprite_t* self, float time);
 void wb_sprite_set_scale(wb_sprite_t* self, float scale);
+float wb_sprite_get_scale(const wb_sprite_t* self);
 
 // Layers can have different lengths for the same animation. This gets the longest, or
 // zero if there is none, and sets them all. Times are in seconds.
@@ -76,9 +78,12 @@ void wb_sprite_render_at_point(wb_sprite_t* self, wb_texture_t* texture, wb_poin
 wb_layer_t* wb_sprite_add_layer(wb_sprite_t* self, const char* name, const char* parent_layer_name);
 wb_layer_t* wb_sprite_get_layer(wb_sprite_t* self, const char* name);
 
-// Corners 0 and 1 are at the bottom and 2 and 3 are at the top. A corner's position
-// is also its place in the image, from (0, 0) at the lower left to (1, 1).
+// Corners 0 and 1 are at the bottom and 2 and 3 are at the top. This gives one its place in
+// the layer's shape, and the same place in the image. That is all a square image needs.
 void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y);
+// Gives a corner a different place in the image, and leaves the shape alone. Whatever size the
+// image is, it goes from (0, 0) at the lower left to (1, 1).
+void wb_layer_set_uv(wb_layer_t* self, int corner, float u, float v);
 // Corners move with their own layer's bone, but one can follow another layer's instead. A
 // calf whose top corners follow the thigh, for example, stays attached when the knee bends.
 //
@@ -89,6 +94,17 @@ void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y);
 // layer with either name.
 bool wb_sprite_follow(wb_sprite_t* self, const char* layer_name, int corner, const char* other_name,
                       bool halfway);
+
+// Where a layer goes when nothing is playing. Animations move it from there.
+typedef struct {
+  wb_point_t pivot;    // what it turns around, as a place in its shape
+  wb_point_t position; // how far it moves from where its shape is
+  float rotation;      // in degrees counterclockwise
+} wb_layout_t;
+
+// Starts as all zeros, which leaves the shape where it is inside its parent.
+void wb_layer_set_layout(wb_layer_t* self, wb_layout_t layout);
+
 // Where the layer's bone was when the sprite was last drawn, including the sprite's
 // scale. Use it to attach other things to the bone. Borrowed until
 // another layer is added, or the sprite is reloaded or freed.
@@ -96,7 +112,7 @@ const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
 
 // ---- Build in code: animations ----
 //
-// An animation moves one layer. Its keyframes say where the layer is at certain
+// An animation moves one layer away from its layout. Its keyframes say how far at certain
 // times, one kind of movement at a time. Animations with the same name in several
 // layers play together.
 
@@ -106,8 +122,8 @@ bool wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* la
 typedef enum {
   WB_KEYFRAME_TYPE_TRANSLATION, // x and y
   WB_KEYFRAME_TYPE_ROTATION,    // z, in degrees counterclockwise
-  WB_KEYFRAME_TYPE_ROTATION_CENTRE,
-  WB_KEYFRAME_TYPE_SCALE,
+  WB_KEYFRAME_TYPE_PIVOT,       // x and y
+  WB_KEYFRAME_TYPE_SCALE,       // x and y, which multiply
   WB_KEYFRAME_TYPE_COUNT
 } wb_keyframe_type_t;
 

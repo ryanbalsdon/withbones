@@ -6,15 +6,21 @@
 // text. This is the only file that knows what is in that text:
 //
 //   {"scale", "layers": [
-//     {"name", "render_order", "hidden",
-//      "vertices": [{"x", "y", "follows", "halfway"}],
+//     {"name", "hidden", "render_order",
+//      "vertices": [{"x", "y", "u", "v", "follows", "halfway"}],
+//      "layout": {"pivot": {"x", "y"}, "position": {"x", "y"}, "rotation"},
 //      "animations": [
 //        {"name", "length", "doLoop",
-//         "keyframes": [{"type", "time", "x", "y", "z", "easeIn", "easeOut"}]}],
+//         "keyframes": [{"x", "y", "z", "time", "easeIn", "easeOut", "type"}]}],
 //      "children": [more layers]}]}
 //
-// There are four vertices, one for each corner. "follows" is the name of another layer.
-// Missing numbers count as zero.
+// The vertices are what a layer is, the layout is where it goes, and the animations are how
+// it moves from there. There are four vertices, one for each corner. "x" and "y" are its place
+// in the layer's shape. "u" and "v" are its place in the image, from 0 at the lower left to 1.
+// "follows" is the name of another layer.
+//
+// Every vertex needs its "u" and "v". Other numbers count as zero if they are missing. Lists
+// with nothing in them are left out, apart from the first "layers".
 //
 // The functions that read and write each part are in the same order as the text.
 
@@ -26,7 +32,9 @@
 static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object);
 static void count_layers(yyjson_val* layers, wb_sprite_counts_t* counts);
 static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent);
-static void read_vertices(wb_layer_t* layer, yyjson_val* list);
+static bool read_vertices(wb_layer_t* layer, yyjson_val* list);
+static wb_layout_t read_layout(yyjson_val* object);
+static wb_point_t read_point(yyjson_val* object);
 static bool read_animation(wb_sprite_t* sprite, yyjson_val* object, int layer);
 static wb_keyframe_t read_keyframe(yyjson_val* object);
 static bool read_follows(wb_sprite_t* sprite, yyjson_val* object);
@@ -38,9 +46,13 @@ static bool write_sprite(const wb_sprite_t* sprite, yyjson_mut_doc* doc);
 static bool write_layers(const wb_sprite_t* sprite, int parent, yyjson_mut_doc* doc, yyjson_mut_val* list);
 static bool write_vertices(const wb_sprite_t* sprite, const wb_layer_t* layer, yyjson_mut_doc* doc,
                            yyjson_mut_val* list);
+static bool write_layout(wb_layout_t layout, yyjson_mut_doc* doc, yyjson_mut_val* object);
+static bool write_point(wb_point_t point, yyjson_mut_doc* doc, yyjson_mut_val* object);
 static bool write_animations(const wb_sprite_t* sprite, int layer, yyjson_mut_doc* doc, yyjson_mut_val* list);
 static bool write_keyframes(const wb_sprite_t* sprite, const wb_animation_t* animation, yyjson_mut_doc* doc,
                             yyjson_mut_val* list);
+static bool has_animations(const wb_sprite_t* sprite, int layer);
+static bool has_children(const wb_sprite_t* sprite, int layer);
 
 // ---- Load ----
 
@@ -151,7 +163,8 @@ static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent)
   if (layer == NULL) return false;
   wb_layer_set_render_order(layer, get_int(object, "render_order"));
   wb_layer_set_hidden(layer, get_int(object, "hidden") != 0);
-  read_vertices(layer, yyjson_obj_get(object, "vertices"));
+  if (!read_vertices(layer, yyjson_obj_get(object, "vertices"))) return false;
+  wb_layer_set_layout(layer, read_layout(yyjson_obj_get(object, "layout")));
 
   size_t i, count;
   yyjson_val *animation, *child;
@@ -166,15 +179,31 @@ static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent)
   return true;
 }
 
-static void read_vertices(wb_layer_t* layer, yyjson_val* list)
+static bool read_vertices(wb_layer_t* layer, yyjson_val* list)
 {
   size_t i, count;
   yyjson_val* vertex;
   yyjson_arr_foreach(list, i, count, vertex)
   {
     if (i >= 4) break;
+    // Files used to have only x and y. Guessing the rest would draw the wrong picture.
+    if (yyjson_obj_get(vertex, "u") == NULL || yyjson_obj_get(vertex, "v") == NULL) return false;
     wb_layer_set_vertex(layer, i, get_float(vertex, "x"), get_float(vertex, "y"));
+    wb_layer_set_uv(layer, i, get_float(vertex, "u"), get_float(vertex, "v"));
   }
+  return true;
+}
+
+static wb_layout_t read_layout(yyjson_val* object)
+{
+  return (wb_layout_t){.pivot = read_point(yyjson_obj_get(object, "pivot")),
+                       .position = read_point(yyjson_obj_get(object, "position")),
+                       .rotation = get_float(object, "rotation")};
+}
+
+static wb_point_t read_point(yyjson_val* object)
+{
+  return wb_point(get_float(object, "x"), get_float(object, "y"));
 }
 
 static bool read_animation(wb_sprite_t* sprite, yyjson_val* object, int layer)
@@ -268,11 +297,19 @@ static bool write_layers(const wb_sprite_t* sprite, int parent, yyjson_mut_doc* 
     yyjson_mut_val* object = yyjson_mut_arr_add_obj(doc, list);
     if (object == NULL) return false;
     if (!yyjson_mut_obj_add_str(doc, object, "name", wb_layer_get_name(layer))) return false;
-    if (!yyjson_mut_obj_add_int(doc, object, "render_order", wb_layer_get_render_order(layer))) return false;
     if (wb_layer_is_hidden(layer) && !yyjson_mut_obj_add_int(doc, object, "hidden", 1)) return false;
+    if (!yyjson_mut_obj_add_int(doc, object, "render_order", wb_layer_get_render_order(layer))) return false;
     if (!write_vertices(sprite, layer, doc, yyjson_mut_obj_add_arr(doc, object, "vertices"))) return false;
-    if (!write_animations(sprite, i, doc, yyjson_mut_obj_add_arr(doc, object, "animations"))) return false;
-    if (!write_layers(sprite, i, doc, yyjson_mut_obj_add_arr(doc, object, "children"))) return false;
+    if (!write_layout(wb_layer_get_layout(layer), doc, yyjson_mut_obj_add_obj(doc, object, "layout")))
+      return false;
+    if (has_animations(sprite, i))
+    {
+      if (!write_animations(sprite, i, doc, yyjson_mut_obj_add_arr(doc, object, "animations"))) return false;
+    }
+    if (has_children(sprite, i))
+    {
+      if (!write_layers(sprite, i, doc, yyjson_mut_obj_add_arr(doc, object, "children"))) return false;
+    }
   }
   return true;
 }
@@ -288,12 +325,29 @@ static bool write_vertices(const wb_sprite_t* sprite, const wb_layer_t* layer, y
     if (object == NULL) return false;
     if (!yyjson_mut_obj_add_float(doc, object, "x", corner.position.x)) return false;
     if (!yyjson_mut_obj_add_float(doc, object, "y", corner.position.y)) return false;
+    if (!yyjson_mut_obj_add_float(doc, object, "u", corner.uv.u)) return false;
+    if (!yyjson_mut_obj_add_float(doc, object, "v", corner.uv.v)) return false;
     if (corner.follows == WB_NO_LAYER) continue;
     const wb_layer_t* other = wb_layers_at(wb_sprite_get_layers(sprite), corner.follows);
     if (!yyjson_mut_obj_add_str(doc, object, "follows", wb_layer_get_name(other))) return false;
     if (corner.halfway && !yyjson_mut_obj_add_int(doc, object, "halfway", 1)) return false;
   }
   return true;
+}
+
+static bool write_layout(wb_layout_t layout, yyjson_mut_doc* doc, yyjson_mut_val* object)
+{
+  if (object == NULL) return false;
+  if (!write_point(layout.pivot, doc, yyjson_mut_obj_add_obj(doc, object, "pivot"))) return false;
+  if (!write_point(layout.position, doc, yyjson_mut_obj_add_obj(doc, object, "position"))) return false;
+  return yyjson_mut_obj_add_float(doc, object, "rotation", layout.rotation);
+}
+
+static bool write_point(wb_point_t point, yyjson_mut_doc* doc, yyjson_mut_val* object)
+{
+  if (object == NULL) return false;
+  if (!yyjson_mut_obj_add_float(doc, object, "x", point.x)) return false;
+  return yyjson_mut_obj_add_float(doc, object, "y", point.y);
 }
 
 static bool write_animations(const wb_sprite_t* sprite, int layer, yyjson_mut_doc* doc, yyjson_mut_val* list)
@@ -310,6 +364,7 @@ static bool write_animations(const wb_sprite_t* sprite, int layer, yyjson_mut_do
     if (!yyjson_mut_obj_add_str(doc, object, "name", wb_animation_get_name(animation))) return false;
     if (!yyjson_mut_obj_add_float(doc, object, "length", wb_animation_get_length(animation))) return false;
     if (!yyjson_mut_obj_add_int(doc, object, "doLoop", wb_animation_is_looping(animation))) return false;
+    if (wb_animation_keyframes_end(animation) == wb_animation_first_keyframe(animation)) continue;
     if (!write_keyframes(sprite, animation, doc, yyjson_mut_obj_add_arr(doc, object, "keyframes")))
       return false;
   }
@@ -335,4 +390,23 @@ static bool write_keyframes(const wb_sprite_t* sprite, const wb_animation_t* ani
     if (!yyjson_mut_obj_add_int(doc, object, "type", keyframe->type)) return false;
   }
   return true;
+}
+
+static bool has_animations(const wb_sprite_t* sprite, int layer)
+{
+  const wb_animations_t* animations = wb_sprite_get_animations(sprite);
+  for (int i = 0; i < wb_animations_count(animations); i++)
+  {
+    if (wb_animation_get_layer(wb_animations_at(animations, i)) == layer) return true;
+  }
+  return false;
+}
+
+static bool has_children(const wb_sprite_t* sprite, int layer)
+{
+  for (int i = 0; i < wb_sprite_layer_count(sprite); i++)
+  {
+    if (wb_layer_get_parent(wb_sprite_layer_at(sprite, i)) == layer) return true;
+  }
+  return false;
 }

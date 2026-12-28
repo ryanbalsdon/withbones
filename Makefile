@@ -19,7 +19,7 @@ BIND ?= $(or $(shell tailscale ip -4 2>/dev/null | head -n 1),127.0.0.1)
 PORT ?= 8765
 EMCC ?= $(or $(wildcard viewer/web/.emsdk/upstream/emscripten/emcc),emcc)
 
-.PHONY: all test demo serve format clean
+.PHONY: all test demo editor serve format clean
 all: build/libwithbones.a
 
 build/libwithbones.a: $(objects)
@@ -48,15 +48,40 @@ build/viewer/demo.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
 build/viewer/demo: build/viewer/demo.o build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
-# The demo on a web page. It is a single file, so it also opens without a server.
+# Build the editor. Start it with ./build/editor/editor, and any files to open.
+editor: build/editor/editor
+
+editor_objects := $(patsubst %.c,build/%.o,$(wildcard editor/*.c))
+$(editor_objects): CPPFLAGS += $(shell pkg-config --cflags glfw3)
+build/editor/editor: $(editor_objects) build/libwithbones.a
+	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
+
+# The editor on a web page. It is a single file, so it also opens without a server.
 serve: build/web/index.html
-	@echo "Demo: http://$(BIND):$(PORT)/ (Ctrl-C to stop)"
+	@echo "Editor: http://$(BIND):$(PORT)/ (Ctrl-C to stop)"
 	python3 -m http.server $(PORT) --bind $(BIND) --directory build/web
 
-build/web/index.html: viewer/demo.c viewer/web/page.html $(sources) $(wildcard include/withbones/*.h src/include/*.h viewer/assets/*)
+web_link := $(EMCC) -O2 -sUSE_GLFW=3 -sLEGACY_GL_EMULATION -sALLOW_MEMORY_GROWTH -sSINGLE_FILE
+web_library := $(sources:%.c=build/wasm/%.o)
+web_editor := $(patsubst %.c,build/wasm/%.o,$(wildcard editor/*.c))
+
+build/wasm/%.o: %.c
 	@mkdir -p $(@D)
-	$(EMCC) -O2 -Iinclude -Isrc/include viewer/demo.c $(sources) -sUSE_GLFW=3 -sLEGACY_GL_EMULATION \
-	  -sALLOW_MEMORY_GROWTH -sSINGLE_FILE --embed-file viewer/assets --shell-file viewer/web/page.html -o $@
+	$(EMCC) $(CPPFLAGS) -O2 -MMD -MP -c $< -o $@
+
+$(web_library): CPPFLAGS += -Isrc/include
+
+build/web/index.html: $(web_editor) $(web_library) editor/web/page.html $(wildcard editor/assets/* viewer/assets/*)
+	@mkdir -p $(@D)
+	$(web_link) $(filter %.o,$^) -sSTACK_SIZE=1MB -sFORCE_FILESYSTEM \
+	  -sEXPORTED_RUNTIME_METHODS=ccall,FS,UTF8ToString --embed-file viewer/assets \
+	  --embed-file editor/assets/skin.png --embed-file editor/assets/FiraSans-Medium.ttf \
+	  --shell-file editor/web/page.html -o $@
+
+# The demo on a web page. It is not served, but its file can be opened.
+build/viewer/demo.html: build/wasm/viewer/demo.o $(web_library) viewer/web/page.html $(wildcard viewer/assets/*)
+	@mkdir -p $(@D)
+	$(web_link) $(filter %.o,$^) --embed-file viewer/assets --shell-file viewer/web/page.html -o $@
 
 # Other people's code is skipped by .clang-format-ignore.
 format:
@@ -65,4 +90,4 @@ format:
 clean:
 	rm -rf build
 
--include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/demo.d
+-include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/demo.d $(editor_objects:.o=.d) $(web_library:.o=.d) $(web_editor:.o=.d) build/wasm/viewer/demo.d

@@ -18,6 +18,7 @@
 //   bool numbers_reserve(&array, count)    makes room for this many, false if memory runs out
 //   bool numbers_add(&array, number)       makes more room if it needs to, and so can fail too
 //   bool numbers_insert(&array, index, number)  the same, but before the one at the index
+//   void numbers_remove(&array, index)
 //   void numbers_shrink_to(&array, count)  drops the items after this many
 //   void numbers_free(&array)              leaves it empty and ready to use again
 //
@@ -78,6 +79,12 @@
     memmove(&array->items[index + 1], &array->items[index], (array->count - 1 - index) * sizeof(item_t));    \
     array->items[index] = item;                                                                              \
     return true;                                                                                             \
+  }                                                                                                          \
+                                                                                                             \
+  static inline void name##_remove(name##_t* array, int index)                                               \
+  {                                                                                                          \
+    array->count--;                                                                                          \
+    memmove(&array->items[index], &array->items[index + 1], (array->count - index) * sizeof(item_t));        \
   }                                                                                                          \
                                                                                                              \
   static inline void name##_free(name##_t* array)                                                            \

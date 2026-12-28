@@ -168,7 +168,7 @@ static wb_sprite_t* load_layer(const char* details)
 
 static void test_hidden_layers_stay_hidden_after_a_reload(void)
 {
-  TEST_ASSERT_NOT_NULL(load_layer("\"hidden\": 1, \"vertices\": [{\"x\": 1}]"));
+  TEST_ASSERT_NOT_NULL(load_layer("\"hidden\": 1, \"vertices\": [{\"x\": 1, \"u\": 0, \"v\": 0}]"));
   TEST_ASSERT_EQUAL_INT(0, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
   char text[1024];
   TEST_ASSERT_TRUE(wb_sprite_save(sprite, text, sizeof(text)) > 0);
@@ -178,8 +178,9 @@ static void test_hidden_layers_stay_hidden_after_a_reload(void)
 
 static void test_extra_corners_are_ignored(void)
 {
-  TEST_ASSERT_NOT_NULL(load_layer("\"vertices\": [{\"x\": 1}, {\"x\": 2}, {\"x\": 3}, {\"x\": 4}, "
-                                  "{\"follows\": \"nobody\"}]"));
+  TEST_ASSERT_NOT_NULL(load_layer(
+      "\"vertices\": [{\"x\": 1, \"u\": 0, \"v\": 0}, {\"x\": 2, \"u\": 0, \"v\": 0}, "
+      "{\"x\": 3, \"u\": 0, \"v\": 0}, {\"x\": 4, \"u\": 0, \"v\": 0}, {\"follows\": \"nobody\"}]"));
   wb_rect_t bounds = wb_mesh_bounds(wb_sprite_render_to_mesh(sprite));
   TEST_ASSERT_EQUAL_FLOAT(1, bounds.origin.x);
   TEST_ASSERT_EQUAL_FLOAT(3, bounds.size.width);

@@ -3,13 +3,14 @@
 // How a layer works
 //
 // A layer is a bone and a piece of the image that hangs from it. The piece has four
-// corners. A layer can have a parent, and moves with it.
+// corners. Each has a place in the image and another in the layer's shape. A layer can have a
+// parent, and moves with it.
 //
-// Animations say how a layer moves, and it adds up what they say. From there, drawing
-// takes three steps. wb_layer_move_bone finds where the bone is. Then
-// wb_layer_place_corners stretches the piece, once every bone has moved, because a corner
-// can follow any other layer's. Last, wb_layer_render_pass adds the triangles to a mesh.
-// sprite.c keeps the list of layers and starts each step.
+// Its layout says where it goes when nothing is playing. Animations move it from there, and
+// it adds up what they say. From there, drawing takes three steps. wb_layer_move_bone finds
+// where the bone is. Then wb_layer_place_corners stretches the piece, once every bone has
+// moved, because a corner can follow any other layer's. Last, wb_layer_render_pass adds the
+// triangles to a mesh. sprite.c keeps the list of layers and starts each step.
 
 #include "layer.h"
 #include <math.h>
@@ -18,9 +19,9 @@
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner);
 static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
-                              wb_vertex_t triangles[12]);
+                              const wb_vertex_t shape[4], wb_vertex_t triangles[12]);
 static bool is_stretched(const wb_layer_t* self);
-static wb_vertex_t middle_of(const wb_vertex_t corners[4]);
+static wb_vertex_t middle_of(const wb_vertex_t corners[4], const wb_vertex_t shape[4]);
 static float distance(wb_vertex_t a, wb_vertex_t b);
 static void update_triangle_uvs(wb_layer_t* self);
 
@@ -31,16 +32,20 @@ wb_layer_t wb_layer_make(int parent)
   wb_layer_t layer = {.name = "Unnamed Layer", .parent = parent, .current_matrix = wb_matrix_identity()};
   for (int i = 0; i < 4; i++)
     layer.corners[i].follows = WB_NO_LAYER;
+  wb_layer_start_movements(&layer);
   update_triangle_uvs(&layer);
   return layer;
 }
 
 // ---- Move and draw ----
 
-void wb_layer_clear_movements(wb_layer_t* self)
+void wb_layer_start_movements(wb_layer_t* self)
 {
-  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
-    self->movements[type] = wb_layer_no_movement(type);
+  const wb_layout_t* layout = &self->layout;
+  self->movements[WB_KEYFRAME_TYPE_TRANSLATION] = wb_vertex_xy(layout->position.x, layout->position.y);
+  self->movements[WB_KEYFRAME_TYPE_ROTATION] = wb_vertex_z(layout->rotation);
+  self->movements[WB_KEYFRAME_TYPE_PIVOT] = wb_vertex_xy(layout->pivot.x, layout->pivot.y);
+  self->movements[WB_KEYFRAME_TYPE_SCALE] = wb_layer_no_movement(WB_KEYFRAME_TYPE_SCALE);
 }
 
 void wb_layer_add_movements(wb_layer_t* self, const wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
@@ -61,7 +66,7 @@ void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_ma
   self->current_matrix = *sprite;
   if (self->parent != WB_NO_LAYER) self->current_matrix = wb_layers_at(layers, self->parent)->current_matrix;
   wb_matrix_transform(&self->current_matrix, movements[WB_KEYFRAME_TYPE_TRANSLATION],
-                      movements[WB_KEYFRAME_TYPE_ROTATION_CENTRE], movements[WB_KEYFRAME_TYPE_SCALE],
+                      movements[WB_KEYFRAME_TYPE_PIVOT], movements[WB_KEYFRAME_TYPE_SCALE],
                       movements[WB_KEYFRAME_TYPE_ROTATION]);
 }
 
@@ -69,13 +74,18 @@ void wb_layer_place_corners(wb_layer_t* self, const wb_layers_t* layers)
 {
   if (self->hidden) return;
   wb_vertex_t placed[4];
+  wb_layer_get_placed_corners(self, layers, placed);
+  self->triangle_vertex_count = cut_into_triangles(self, placed, placed, self->triangle_positions);
+}
+
+void wb_layer_get_placed_corners(const wb_layer_t* self, const wb_layers_t* layers, wb_vertex_t placed[4])
+{
   for (int i = 0; i < 4; i++)
   {
     const wb_matrix_t bone = bone_for(self, layers, &self->corners[i]);
     placed[i] = self->corners[i].position;
     wb_matrix_transform_vertex(&bone, &placed[i]);
   }
-  self->triangle_vertex_count = cut_into_triangles(self, placed, self->triangle_positions);
 }
 
 int wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, int order)
@@ -103,7 +113,18 @@ bool wb_layer_set_name(wb_layer_t* self, const char* name)
 void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y)
 {
   self->corners[corner].position = wb_vertex_xy(x, y);
+  wb_layer_set_uv(self, corner, x, y);
+}
+
+void wb_layer_set_uv(wb_layer_t* self, int corner, float u, float v)
+{
+  self->corners[corner].uv = (wb_uv_t){u, v};
   update_triangle_uvs(self);
+}
+
+void wb_layer_set_layout(wb_layer_t* self, wb_layout_t layout)
+{
+  self->layout = layout;
 }
 
 void wb_layer_follow(wb_layer_t* self, int corner, int other, bool halfway)
@@ -121,6 +142,23 @@ void wb_layer_set_render_order(wb_layer_t* self, int render_order)
 void wb_layer_set_hidden(wb_layer_t* self, bool hidden)
 {
   self->hidden = hidden;
+}
+
+void wb_layer_set_parent(wb_layer_t* self, int parent)
+{
+  self->parent = parent;
+}
+
+void wb_layer_correct_places(wb_layer_t* self, const int* new_places)
+{
+  if (self->parent != WB_NO_LAYER) self->parent = new_places[self->parent];
+  for (int i = 0; i < 4; i++)
+  {
+    wb_corner_t* corner = &self->corners[i];
+    if (corner->follows != WB_NO_LAYER) corner->follows = new_places[corner->follows];
+    if (corner->follows == WB_NO_LAYER) corner->halfway = false;
+  }
+  update_triangle_uvs(self);
 }
 
 const char* wb_layer_get_name(const wb_layer_t* self)
@@ -141,6 +179,16 @@ int wb_layer_get_render_order(const wb_layer_t* self)
 bool wb_layer_is_hidden(const wb_layer_t* self)
 {
   return self->hidden;
+}
+
+wb_vertex_t wb_layer_get_movement(const wb_layer_t* self, wb_keyframe_type_t type)
+{
+  return self->movements[type];
+}
+
+wb_layout_t wb_layer_get_layout(const wb_layer_t* self)
+{
+  return self->layout;
 }
 
 wb_corner_t wb_layer_get_corner(const wb_layer_t* self, int corner)
@@ -183,8 +231,10 @@ static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, c
   return *other;
 }
 
-// Returns how many corners the triangles have altogether, which is 6 or 12.
-static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4], wb_vertex_t triangles[12])
+// The shape decides where the middle goes. Returns how many corners the triangles have
+// altogether, which is 6 or 12.
+static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
+                              const wb_vertex_t shape[4], wb_vertex_t triangles[12])
 {
   static const int square[6] = {0, 1, 3, 0, 3, 2};
   static const int fan[12] = {0, 1, 4, 1, 3, 4, 3, 2, 4, 2, 0, 4};
@@ -194,7 +244,7 @@ static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[
       triangles[i] = corners[square[i]];
     return 6;
   }
-  wb_vertex_t points[5] = {corners[0], corners[1], corners[2], corners[3], middle_of(corners)};
+  wb_vertex_t points[5] = {corners[0], corners[1], corners[2], corners[3], middle_of(corners, shape)};
   for (int i = 0; i < 12; i++)
     triangles[i] = points[fan[i]];
   return 12;
@@ -207,10 +257,10 @@ static bool is_stretched(const wb_layer_t* self)
   return false;
 }
 
-// Between the middles of the two diagonals, and closer to the shorter one's.
-static wb_vertex_t middle_of(const wb_vertex_t corners[4])
+// Between the middles of the two diagonals, and closer to the one that is shorter in the shape.
+static wb_vertex_t middle_of(const wb_vertex_t corners[4], const wb_vertex_t shape[4])
 {
-  float rising = distance(corners[0], corners[3]), falling = distance(corners[1], corners[2]);
+  float rising = distance(shape[0], shape[3]), falling = distance(shape[1], shape[2]);
   float scale = 0.5f / (rising + falling);
   float a = falling * scale, b = rising * scale;
   return wb_vertex_xy(a * (corners[0].x + corners[3].x) + b * (corners[1].x + corners[2].x),
@@ -223,13 +273,16 @@ static float distance(wb_vertex_t a, wb_vertex_t b)
   return sqrtf(x * x + y * y);
 }
 
-// The layer shows the part of the image that it covers before anything moves it.
+// Cuts the piece of the image into the same triangles as the shape.
 static void update_triangle_uvs(wb_layer_t* self)
 {
-  wb_vertex_t corners[4], triangles[12];
+  wb_vertex_t corners[4], shape[4], triangles[12];
   for (int i = 0; i < 4; i++)
-    corners[i] = self->corners[i].position;
-  int count = cut_into_triangles(self, corners, triangles);
+  {
+    corners[i] = wb_vertex_xy(self->corners[i].uv.u, self->corners[i].uv.v);
+    shape[i] = self->corners[i].position;
+  }
+  int count = cut_into_triangles(self, corners, shape, triangles);
   for (int i = 0; i < count; i++)
-    self->triangle_uvs[i] = (wb_uv_t){triangles[i].x, 1 - triangles[i].y}; // images start at the top
+    self->triangle_uvs[i] = (wb_uv_t){triangles[i].x, 1 - triangles[i].y}; // a mesh starts at the top
 }

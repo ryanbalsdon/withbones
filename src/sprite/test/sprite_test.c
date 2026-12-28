@@ -143,9 +143,11 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "{\"scale\": 1, \"layers\": [{\"name\": \"old format\", \"animation_controller\": {\"animations\": "
       "[]}}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"lost\", "
-      "\"vertices\": [{\"follows\": \"nobody\"}]}]}",
+      "\"vertices\": [{\"u\": 0, \"v\": 0, \"follows\": \"nobody\"}]}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"not a name\", "
-      "\"vertices\": [{\"follows\": 1}]}]}",
+      "\"vertices\": [{\"u\": 0, \"v\": 0, \"follows\": 1}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"no place in the image\", "
+      "\"vertices\": [{\"x\": 1, \"y\": 1}]}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"twin\", "
       "\"children\": [{\"name\": \"twin\"}]}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"a layer name that is far too long\", "
@@ -181,8 +183,7 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void)
   load_dino();
   TEST_ASSERT_EQUAL_FLOAT(2, wb_sprite_get_animation_length(sprite, "walk"));
   TEST_ASSERT_EQUAL_FLOAT(1, wb_sprite_get_animation_length(sprite, "jump"));
-  wb_sprite_reset_animation_selection(sprite, "Base Layout");
-  wb_sprite_add_animation_selection(sprite, "walk", 0);
+  wb_sprite_reset_animation_selection(sprite, "walk");
   wb_mesh_t* mesh = render_mesh(186);
   float pose[186 * 3], uv[186 * 2];
   memcpy(pose, wb_mesh_get_positions(mesh), sizeof(pose));

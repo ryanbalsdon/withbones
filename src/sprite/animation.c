@@ -94,9 +94,14 @@ void wb_animation_grow_keyframes(wb_animation_t* self)
   self->keyframe_count++;
 }
 
-void wb_animation_shift_keyframes(wb_animation_t* self)
+void wb_animation_shrink_keyframes(wb_animation_t* self)
 {
-  self->first_keyframe++;
+  self->keyframe_count--;
+}
+
+void wb_animation_shift_keyframes(wb_animation_t* self, int places)
+{
+  self->first_keyframe += places;
 }
 
 bool wb_animation_set_name(wb_animation_t* self, const char* name)
@@ -112,6 +117,11 @@ const char* wb_animation_get_name(const wb_animation_t* self)
 int wb_animation_get_layer(const wb_animation_t* self)
 {
   return self->layer;
+}
+
+void wb_animation_set_layer(wb_animation_t* self, int layer)
+{
+  self->layer = layer;
 }
 
 void wb_animation_set_length(wb_animation_t* self, float length)

@@ -4,7 +4,7 @@
 #define WB_SPRITE_PRIVATE_H
 
 // The parts of a sprite that only the library uses. The rest is in
-// withbones/sprite.h.
+// withbones/sprite.h and withbones/edit.h.
 
 #include <withbones/sprite.h>
 #include "animation.h"
@@ -28,7 +28,6 @@ struct wb_sprite {
 const wb_layers_t* wb_sprite_get_layers(const wb_sprite_t* self);
 const wb_animations_t* wb_sprite_get_animations(const wb_sprite_t* self);
 const wb_keyframes_t* wb_sprite_get_keyframes(const wb_sprite_t* self);
-float wb_sprite_get_scale(const wb_sprite_t* self);
 
 // ---- Build ----
 //

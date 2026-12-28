@@ -55,13 +55,16 @@ int wb_animation_keyframes_end(const wb_animation_t* self);
 // Call these when a keyframe has been put just after its last, for the animation it belongs to and
 // for each one whose keyframes come later.
 void wb_animation_grow_keyframes(wb_animation_t* self);
-void wb_animation_shift_keyframes(wb_animation_t* self);
+void wb_animation_shift_keyframes(wb_animation_t* self, int places);
+// The same for one that has been removed.
+void wb_animation_shrink_keyframes(wb_animation_t* self);
 
 bool wb_animation_is_named(const wb_animation_t* self, const char* name);
 // Returns false and keeps the old name if the new one is missing or too long.
 bool wb_animation_set_name(wb_animation_t* self, const char* name);
 const char* wb_animation_get_name(const wb_animation_t* self);
 int wb_animation_get_layer(const wb_animation_t* self);
+void wb_animation_set_layer(wb_animation_t* self, int layer);
 void wb_animation_set_length(wb_animation_t* self, float length);
 float wb_animation_get_length(const wb_animation_t* self);
 void wb_animation_set_looping(wb_animation_t* self, bool do_loop);
