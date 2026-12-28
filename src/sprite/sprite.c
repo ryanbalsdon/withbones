@@ -38,18 +38,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-struct wb_sprite {
-  wb_layers_t layers;         // of every tree, with parents before their children
-  wb_animations_t animations; // of every layer
-  wb_keyframes_t keyframes;   // of every animation, in the same order
-  float scale;                // the size of the whole picture
-  float time;                 // in seconds
-
-  // What the last draw made. Callers only borrow it. The sprite keeps it so that the
-  // next draw can use the same memory, and so that wb_sprite_free can free it.
-  wb_mesh_t* mesh;
-};
-
 static bool is_usable_name(const char* name);
 static int min(int a, int b);
 
@@ -68,9 +56,7 @@ wb_sprite_t* wb_sprite_alloc(void)
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self)
 {
   if (self == NULL) return NULL;
-  wb_layers_free(&self->layers);
-  wb_animations_free(&self->animations);
-  wb_keyframes_free(&self->keyframes);
+  wb_sprite_free_contents(self);
   wb_mesh_free(self->mesh);
   free(self);
   return NULL;
@@ -259,6 +245,13 @@ bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_key
     wb_animation_shift_keyframes(later);
   }
   return true;
+}
+
+void wb_sprite_free_contents(wb_sprite_t* self)
+{
+  wb_layers_free(&self->layers);
+  wb_animations_free(&self->animations);
+  wb_keyframes_free(&self->keyframes);
 }
 
 void wb_sprite_swap(wb_sprite_t* self, wb_sprite_t* other)

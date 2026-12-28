@@ -57,11 +57,13 @@ wb_sprite_t* wb_sprite_load(wb_sprite_t* self, const char* text)
   // yyjson leaves the text alone unless asked to parse in place.
   yyjson_doc* doc = yyjson_read_opts((char*)text, length, 0, &pool, NULL);
 
-  // Load into a temporary sprite, so that a failed load leaves the current one alone.
-  wb_sprite_t* loaded = wb_sprite_alloc();
-  bool worked = loaded != NULL && read_sprite(loaded, yyjson_doc_get_root(doc));
-  if (worked) wb_sprite_swap(self, loaded);
-  wb_sprite_free(loaded);
+  // Load into a temporary sprite, so that a failed load leaves the current one alone. It is
+  // never drawn, so it needs no mesh.
+  wb_sprite_t loaded = {0};
+  bool worked = read_sprite(&loaded, yyjson_doc_get_root(doc));
+  if (worked) wb_sprite_swap(self, &loaded);
+  // Free what the swap replaced, or whatever was read before it failed.
+  wb_sprite_free_contents(&loaded);
   free(memory);
   return worked ? self : NULL;
 }

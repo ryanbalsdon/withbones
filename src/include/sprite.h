@@ -10,6 +10,19 @@
 #include "animation.h"
 #include "layer.h"
 
+// Only sprite.c uses what is inside. It is here so that json.c can load into one on the stack.
+struct wb_sprite {
+  wb_layers_t layers;         // of every tree, with parents before their children
+  wb_animations_t animations; // of every layer
+  wb_keyframes_t keyframes;   // of every animation, in the same order
+  float scale;                // the size of the whole picture
+  float time;                 // in seconds
+
+  // What the last draw made. Callers only borrow it. The sprite keeps it so that the
+  // next draw can use the same memory, and so that wb_sprite_free can free it.
+  wb_mesh_t* mesh;
+};
+
 // ---- Look inside ----
 
 const wb_layers_t* wb_sprite_get_layers(const wb_sprite_t* self);
@@ -40,5 +53,7 @@ bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_key
 
 // Swaps everything the two sprites hold, except what they last drew.
 void wb_sprite_swap(wb_sprite_t* self, wb_sprite_t* other);
+// Frees the layers, animations and keyframes, but not the mesh or the sprite.
+void wb_sprite_free_contents(wb_sprite_t* self);
 
 #endif

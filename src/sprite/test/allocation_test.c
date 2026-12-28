@@ -116,7 +116,7 @@ static void test_loading_allocates_each_list_once(void)
       "{\"name\": \"1\", \"keyframes\": [{}, {}, {}]}, {\"name\": \"2\"}, {\"name\": \"3\"}]}, "
       "{\"name\": \"c\", \"children\": [{\"name\": \"d\", \"animations\": ["
       "{\"name\": \"1\", \"keyframes\": [{}, {}, {}]}, {\"name\": \"2\"}]}]}]}, {\"name\": \"e\"}]}";
-  const int needed = 6; // the parsed text, a sprite, its mesh and three lists
+  const int needed = 4; // the parsed text and three lists
   for (int i = 0; i <= needed; i++)
   {
     until_failure = 100;
