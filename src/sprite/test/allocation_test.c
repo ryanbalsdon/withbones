@@ -132,11 +132,30 @@ static void test_loading_allocates_each_list_once(void)
   }
 }
 
+static void test_only_the_first_draw_allocates(void)
+{
+  until_failure = 100;
+  wb_sprite_t* sprite = wb_sprite_alloc();
+  const char* names[] = {"a", "b", "c", "d", "e", "f", "g", "h", "i"};
+  for (int i = 0; i < 9; i++)
+    wb_sprite_add_layer(sprite, names[i], NULL);
+  until_failure = 3; // positions, uvs and colours
+  TEST_ASSERT_EQUAL_INT(9 * 6, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
+  // Stretching the layers doubles their triangles, and there is already room for those.
+  for (int i = 0; i < 9; i++)
+    wb_sprite_follow(sprite, names[i], 0, "a", false);
+  TEST_ASSERT_EQUAL_INT(9 * 12, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
+  TEST_ASSERT_EQUAL_INT(0, until_failure);
+  wb_sprite_free(sprite);
+  TEST_ASSERT_EQUAL_INT(0, in_use);
+}
+
 int main(void)
 {
   UNITY_BEGIN();
   RUN_TEST(test_a_failed_alloc_returns_null_and_leaves_nothing_behind);
   RUN_TEST(test_a_sprite_can_run_out_of_memory_at_any_point);
   RUN_TEST(test_loading_allocates_each_list_once);
+  RUN_TEST(test_only_the_first_draw_allocates);
   return UNITY_END();
 }

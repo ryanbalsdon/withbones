@@ -86,6 +86,7 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
 
   // Each pass adds the layers that share one render order, and finds the next order up.
   wb_mesh_remove_vertices(self->mesh);
+  wb_mesh_increase_capacity_to(self->mesh, count * WB_LAYER_MOST_VERTICES);
   int order = INT_MIN;
   while (order < INT_MAX)
   {

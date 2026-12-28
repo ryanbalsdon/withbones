@@ -18,6 +18,9 @@ typedef struct {
   bool halfway;         // whether it goes between that bone and its own
 } wb_corner_t;
 
+// Two or four triangles, with three corners each.
+enum { WB_LAYER_MOST_VERTICES = 12 };
+
 // Only layer.c uses what is inside. It is here so that a list can hold whole layers.
 struct wb_layer {
   char name[WB_NAME_SIZE];
@@ -31,10 +34,10 @@ struct wb_layer {
   wb_matrix_t current_matrix;                    // where the last wb_layer_move_bone put the bone
 
   // Its two or four triangles, as the mesh takes them.
-  int triangle_vertex_count;           // 6 or 12
-  wb_vertex_t triangle_positions[12];  // worked out again by every draw
-  wb_uv_t triangle_uvs[12];            // only change when the vertices do
-  const wb_colour_t* triangle_colours; // always NULL, which means white
+  int triangle_vertex_count;                              // 6 or 12
+  wb_vertex_t triangle_positions[WB_LAYER_MOST_VERTICES]; // worked out again by every draw
+  wb_uv_t triangle_uvs[WB_LAYER_MOST_VERTICES];           // only change when the vertices do
+  const wb_colour_t* triangle_colours;                    // always NULL, which means white
 };
 
 // A sprite keeps all of its layers in one list, with parents before their children. Layers
