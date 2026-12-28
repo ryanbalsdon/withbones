@@ -17,8 +17,11 @@
 // memory. The document borrows names, so write it out before changing them.
 // Readers fill a new object, treat missing numbers as zero and return NULL for
 // invalid data. sprite.c reads and writes the lists of them, and the tree that layers form.
-bool wb_animation_to_json(wb_animation_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object);
+bool wb_animation_to_json(wb_animation_t* self, const wb_keyframes_t* keyframes, yyjson_mut_doc* doc,
+                          yyjson_mut_val* object);
+// This leaves out the keyframes, because the sprite has to add those.
 wb_animation_t* wb_animation_from_json(wb_animation_t* self, yyjson_val* object);
+wb_keyframe_t wb_keyframe_from_json(yyjson_val* object);
 
 bool wb_layer_to_json(wb_layer_t* self, const wb_layers_t* layers, yyjson_mut_doc* doc,
                       yyjson_mut_val* object);

@@ -2,8 +2,8 @@
 
 // How an animation works
 //
-// An animation says how one layer moves. It is a list of keyframes, and each one
-// holds one kind of movement, such as rotation, at one time.
+// An animation says how one layer moves. It has a run of keyframes in the sprite's
+// list, and each one holds one kind of movement, such as rotation, at one time.
 //
 // wb_animation_move_layer works out every kind of movement at any time, by blending
 // between the keyframes on each side of it. A kind with no keyframes changes nothing.
@@ -15,8 +15,6 @@
 #include <string.h>
 #include "json.h"
 
-WB_DEFINE_ARRAY(keyframes, wb_keyframe_t*)
-
 struct wb_animation {
   char name[WB_NAME_SIZE];
   int layer;    // the one it moves, as a place in the sprite's list
@@ -26,7 +24,8 @@ struct wb_animation {
   bool selected;
   float start_offset; // in seconds, added to the time it is sampled at
 
-  keyframes_t keyframes; // of every kind, in the order they were added
+  // Its run in the sprite's list of keyframes. They are of every kind, in the order added.
+  int first_keyframe, keyframe_count;
 };
 
 static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, float time);
@@ -36,12 +35,13 @@ static bool keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyj
 
 // ---- Create and free ----
 
-wb_animation_t* wb_animation_alloc(int layer)
+wb_animation_t* wb_animation_alloc(int layer, int first_keyframe)
 {
   wb_animation_t* self = calloc(1, sizeof(*self));
   if (self == NULL) return NULL;
   wb_animation_set_name(self, "Unnamed Animation");
   self->layer = layer;
+  self->first_keyframe = first_keyframe;
   self->length = 2.0f;
   return self;
 }
@@ -49,32 +49,31 @@ wb_animation_t* wb_animation_alloc(int layer)
 wb_animation_t* wb_animation_free(wb_animation_t* self)
 {
   if (self == NULL) return NULL;
-  for (int i = 0; i < keyframes_count(&self->keyframes); ++i)
-    free(keyframes_get(&self->keyframes, i));
-  keyframes_free(&self->keyframes);
   free(self);
   return NULL;
 }
 
 // ---- Move ----
 
-void wb_animation_move_layer(wb_animation_t* self, const wb_layers_t* layers, float time)
+void wb_animation_move_layer(const wb_animation_t* self, const wb_keyframes_t* keyframes,
+                             const wb_layers_t* layers, float time)
 {
   if (!self->selected) return;
   wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(self, time + self->start_offset, movements);
+  wb_animation_sample(self, keyframes, time + self->start_offset, movements);
   wb_layer_add_movements(wb_layers_get(layers, self->layer), movements);
 }
 
-void wb_animation_sample(wb_animation_t* self, float time, wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
+void wb_animation_sample(const wb_animation_t* self, const wb_keyframes_t* keyframes, float time,
+                         wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
 {
   if (self->do_loop && self->length > 0 && time >= self->length) time = fmodf(time, self->length);
 
   // Find the keyframes on each side of the time. One exactly on it is both.
   const wb_keyframe_t *before[WB_KEYFRAME_TYPE_COUNT] = {0}, *after[WB_KEYFRAME_TYPE_COUNT] = {0};
-  for (int i = 0; i < keyframes_count(&self->keyframes); i++)
+  for (int i = 0; i < self->keyframe_count; i++)
   {
-    const wb_keyframe_t* keyframe = keyframes_get(&self->keyframes, i);
+    const wb_keyframe_t* keyframe = wb_keyframes_at(keyframes, self->first_keyframe + i);
     int type = keyframe->type;
     if (type < 0 || type >= WB_KEYFRAME_TYPE_COUNT) continue;
     float earliest = before[type] != NULL ? before[type]->time : 0;
@@ -108,20 +107,19 @@ void wb_animation_deselect(wb_animation_t* self)
 
 // ---- Build ----
 
-wb_keyframe_t* wb_animation_new_keyframe(wb_animation_t* self, wb_keyframe_type_t keyframe_type,
-                                         float keyframe_time)
+int wb_animation_keyframes_end(const wb_animation_t* self)
 {
-  wb_keyframe_t* new_keyframe = calloc(1, sizeof(wb_keyframe_t));
-  if (new_keyframe == NULL) return NULL;
-  if (!keyframes_add(&self->keyframes, new_keyframe))
-  {
-    free(new_keyframe);
-    return NULL;
-  }
-  new_keyframe->time = keyframe_time;
-  new_keyframe->type = keyframe_type;
+  return self->first_keyframe + self->keyframe_count;
+}
 
-  return new_keyframe;
+void wb_animation_grow_keyframes(wb_animation_t* self)
+{
+  self->keyframe_count++;
+}
+
+void wb_animation_shift_keyframes(wb_animation_t* self)
+{
+  self->first_keyframe++;
 }
 
 bool wb_animation_set_name(wb_animation_t* self, const char* name)
@@ -173,21 +171,22 @@ wb_animation_t* wb_animations_find(const wb_animations_t* animations, const char
 
 // ---- Load and save ----
 
-bool wb_animation_to_json(wb_animation_t* self, yyjson_mut_doc* doc, yyjson_mut_val* object)
+bool wb_animation_to_json(wb_animation_t* self, const wb_keyframes_t* keyframes, yyjson_mut_doc* doc,
+                          yyjson_mut_val* object)
 {
   if (!yyjson_mut_obj_add_str(doc, object, "name", self->name) ||
       !yyjson_mut_obj_add_float(doc, object, "length", self->length) ||
       !yyjson_mut_obj_add_int(doc, object, "doLoop", self->do_loop))
     return false;
 
-  yyjson_mut_val* keyframes = yyjson_mut_obj_add_arr(doc, object, "keyframes");
-  for (int i = 0; i < keyframes_count(&self->keyframes); i++)
+  yyjson_mut_val* list = yyjson_mut_obj_add_arr(doc, object, "keyframes");
+  for (int i = 0; i < self->keyframe_count; i++)
   {
-    yyjson_mut_val* keyframe = yyjson_mut_arr_add_obj(doc, keyframes);
+    yyjson_mut_val* keyframe = yyjson_mut_arr_add_obj(doc, list);
     if (keyframe == NULL) return false;
-    if (!keyframe_to_json(keyframes_get(&self->keyframes, i), doc, keyframe)) return false;
+    if (!keyframe_to_json(wb_keyframes_at(keyframes, self->first_keyframe + i), doc, keyframe)) return false;
   }
-  return keyframes != NULL;
+  return list != NULL;
 }
 
 wb_animation_t* wb_animation_from_json(wb_animation_t* self, yyjson_val* object)
@@ -196,22 +195,18 @@ wb_animation_t* wb_animation_from_json(wb_animation_t* self, yyjson_val* object)
   if (!wb_animation_set_name(self, name)) return NULL;
   self->length = wb_yyjson_get_float(object, "length");
   self->do_loop = wb_yyjson_get_int(object, "doLoop");
-
-  size_t i, count;
-  yyjson_val* data;
-  yyjson_arr_foreach(yyjson_obj_get(object, "keyframes"), i, count, data)
-  {
-    wb_keyframe_t* keyframe =
-        wb_animation_new_keyframe(self, wb_yyjson_get_int(data, "type"), wb_yyjson_get_float(data, "time"));
-    if (keyframe == NULL) return NULL;
-    keyframe->x = wb_yyjson_get_float(data, "x");
-    keyframe->y = wb_yyjson_get_float(data, "y");
-    keyframe->z = wb_yyjson_get_float(data, "z");
-    keyframe->ease_in = wb_yyjson_get_int(data, "easeIn");
-    keyframe->ease_out = wb_yyjson_get_int(data, "easeOut");
-  }
-
   return self;
+}
+
+wb_keyframe_t wb_keyframe_from_json(yyjson_val* object)
+{
+  return (wb_keyframe_t){.type = wb_yyjson_get_int(object, "type"),
+                         .time = wb_yyjson_get_float(object, "time"),
+                         .x = wb_yyjson_get_float(object, "x"),
+                         .y = wb_yyjson_get_float(object, "y"),
+                         .z = wb_yyjson_get_float(object, "z"),
+                         .ease_in = wb_yyjson_get_int(object, "easeIn"),
+                         .ease_out = wb_yyjson_get_int(object, "easeOut")};
 }
 
 // ---- Helpers ----

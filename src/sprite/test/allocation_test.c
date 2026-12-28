@@ -74,7 +74,7 @@ void tearDown(void)
 static void test_a_failed_alloc_returns_null_and_leaves_nothing_behind(void)
 {
   FAIL_AT_EVERY_POINT(wb_mesh_t, wb_mesh_alloc(), wb_mesh_free, 1);
-  FAIL_AT_EVERY_POINT(wb_animation_t, wb_animation_alloc(0), wb_animation_free, 1);
+  FAIL_AT_EVERY_POINT(wb_animation_t, wb_animation_alloc(0, 0), wb_animation_free, 1);
   FAIL_AT_EVERY_POINT(wb_layer_t, wb_layer_alloc(WB_NO_LAYER), wb_layer_free, 1);
   FAIL_AT_EVERY_POINT(wb_sprite_t, wb_sprite_alloc(), wb_sprite_free, 2);
   FAIL_AT_EVERY_POINT(wb_blaster_t, wb_blaster_alloc(10), wb_blaster_free, 2);
@@ -85,12 +85,11 @@ static bool build_and_draw(wb_sprite_t* sprite)
 {
   wb_layer_t* body = wb_sprite_add_layer(sprite, "body", NULL);
   wb_layer_t* head = wb_sprite_add_layer(sprite, "head", "body");
-  wb_animation_t* walk = wb_sprite_add_animation(sprite, "walk", "body");
-  wb_keyframe_t* key = NULL;
-  if (walk != NULL) key = wb_animation_new_keyframe(walk, WB_KEYFRAME_TYPE_TRANSLATION, 0);
+  bool walks = wb_sprite_add_animation(sprite, "walk", "body");
+  bool moves = wb_sprite_add_keyframe(sprite, "walk", "body", (wb_keyframe_t){0});
   wb_sprite_add_animation_selection(sprite, "walk", 0);
   int count = wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite));
-  return body != NULL && head != NULL && key != NULL && count == 12;
+  return body != NULL && head != NULL && walks && moves && count == 12;
 }
 
 static void test_a_sprite_can_run_out_of_memory_at_any_point(void)

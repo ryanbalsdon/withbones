@@ -144,10 +144,9 @@ static void test_text_can_ride_a_bone(void)
   wb_sprite_t* sprite = wb_sprite_alloc();
   wb_sprite_add_layer(sprite, "arm", NULL);
   wb_layer_t* hand = wb_sprite_add_layer(sprite, "hand", "arm");
-  wb_animation_t* wave = wb_sprite_add_animation(sprite, "wave", "arm");
-  wb_keyframe_t* key = wb_animation_new_keyframe(wave, WB_KEYFRAME_TYPE_TRANSLATION, 0);
-  key->x = 10;
-  key->y = 20;
+  wb_sprite_add_animation(sprite, "wave", "arm");
+  wb_sprite_add_keyframe(sprite, "wave", "arm",
+                         (wb_keyframe_t){.type = WB_KEYFRAME_TYPE_TRANSLATION, .x = 10, .y = 20});
   wb_sprite_add_animation_selection(sprite, "wave", 0);
   wb_sprite_render_to_mesh(sprite);
 

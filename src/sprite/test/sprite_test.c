@@ -33,15 +33,19 @@ static wb_layer_t* add_quad(const char* name, const char* parent)
   return layer;
 }
 
-static wb_animation_t* add_moving_body(void)
+static void add_translation(const char* layer, float time, float x)
+{
+  const wb_keyframe_t keyframe = {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = time, .x = x};
+  TEST_ASSERT_TRUE(wb_sprite_add_keyframe(sprite, "move", layer, keyframe));
+}
+
+static void add_moving_body(void)
 {
   add_quad("body", NULL);
   add_quad("head", "body");
-  wb_animation_t* move = wb_sprite_add_animation(sprite, "move", "body");
-  TEST_ASSERT_NOT_NULL(move);
-  wb_animation_new_keyframe(move, WB_KEYFRAME_TYPE_TRANSLATION, 0)->x = 0;
-  wb_animation_new_keyframe(move, WB_KEYFRAME_TYPE_TRANSLATION, 2)->x = 1;
-  return move;
+  TEST_ASSERT_TRUE(wb_sprite_add_animation(sprite, "move", "body"));
+  add_translation("body", 0, 0);
+  add_translation("body", 2, 1);
 }
 
 static wb_mesh_t* render_mesh(int count)
@@ -63,23 +67,24 @@ static void test_layers_require_existing_parent_and_unique_name(void)
 
 static void test_animation_requires_existing_layer_and_unique_track(void)
 {
-  wb_animation_t* move = add_moving_body();
-  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "missing"));
-  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "body"));
-  wb_sprite_set_animation_length(sprite, "move", 7);
-  TEST_ASSERT_EQUAL_FLOAT(7, wb_animation_get_length(move)); // the first one is still there
+  add_moving_body();
+  TEST_ASSERT_FALSE(wb_sprite_add_animation(sprite, "move", "missing"));
+  TEST_ASSERT_FALSE(wb_sprite_add_animation(sprite, "move", "body"));
 }
 
-static void test_duration_includes_and_updates_descendant_tracks(void)
+static void test_length_is_the_longest_of_every_layer(void)
 {
-  wb_animation_t* body = add_moving_body();
-  wb_animation_t* head = wb_sprite_add_animation(sprite, "move", "head");
-  TEST_ASSERT_NOT_NULL(head);
-  wb_animation_set_length(head, 4);
+  TEST_ASSERT_TRUE(wb_sprite_load(
+      sprite, "{\"scale\": 1, \"layers\": [{\"name\": \"body\", \"animations\": [{\"name\": \"move\", "
+              "\"length\": 2}], \"children\": [{\"name\": \"head\", \"animations\": [{\"name\": \"move\", "
+              "\"length\": 4}]}]}]}"));
   TEST_ASSERT_EQUAL_FLOAT(4, wb_sprite_get_animation_length(sprite, "move"));
   wb_sprite_set_animation_length(sprite, "move", 3);
-  TEST_ASSERT_EQUAL_FLOAT(3, wb_animation_get_length(head));
-  TEST_ASSERT_EQUAL_FLOAT(3, wb_animation_get_length(body));
+  TEST_ASSERT_EQUAL_FLOAT(3, wb_sprite_get_animation_length(sprite, "move"));
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  const char* first = strstr(saved, "\"length\":3");
+  TEST_ASSERT_NOT_NULL(first);
+  TEST_ASSERT_NOT_NULL(strstr(first + 1, "\"length\":3"));
 }
 
 static void test_child_inherits_scaled_motion(void)
@@ -97,9 +102,8 @@ static void test_child_inherits_scaled_motion(void)
 static void test_reload_orders_children_across_roots(void)
 {
   add_moving_body();
-  wb_animation_t* track = wb_sprite_add_animation(sprite, "move", "head");
-  TEST_ASSERT_NOT_NULL(track);
-  wb_animation_new_keyframe(track, WB_KEYFRAME_TYPE_TRANSLATION, 0)->x = 0.25f;
+  TEST_ASSERT_TRUE(wb_sprite_add_animation(sprite, "move", "head"));
+  add_translation("head", 0, 0.25f);
   wb_sprite_set_scale(sprite, 2);
   add_quad("other", NULL);
   size_t length = wb_sprite_save(sprite, saved, sizeof(saved));
@@ -269,8 +273,8 @@ static void test_empty_names_are_rejected(void)
   add_moving_body();
   TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, NULL, NULL));
   TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, "", NULL));
-  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, NULL, "body"));
-  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "", "body"));
+  TEST_ASSERT_FALSE(wb_sprite_add_animation(sprite, NULL, "body"));
+  TEST_ASSERT_FALSE(wb_sprite_add_animation(sprite, "", "body"));
 }
 
 static void test_names_that_are_too_long_are_rejected(void)
@@ -279,10 +283,10 @@ static void test_names_that_are_too_long_are_rejected(void)
   const char* longest = "1234567890123456789012345678901";
   const char* too_long = "12345678901234567890123456789012";
   TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, too_long, NULL));
-  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, too_long, "body"));
+  TEST_ASSERT_FALSE(wb_sprite_add_animation(sprite, too_long, "body"));
   render_mesh(12); // nothing was added
   TEST_ASSERT_NOT_NULL(wb_sprite_add_layer(sprite, longest, NULL));
-  TEST_ASSERT_NOT_NULL(wb_sprite_add_animation(sprite, longest, longest));
+  TEST_ASSERT_TRUE(wb_sprite_add_animation(sprite, longest, longest));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, longest));
 }
 
@@ -322,7 +326,7 @@ int main(void)
   UNITY_BEGIN();
   RUN_TEST(test_layers_require_existing_parent_and_unique_name);
   RUN_TEST(test_animation_requires_existing_layer_and_unique_track);
-  RUN_TEST(test_duration_includes_and_updates_descendant_tracks);
+  RUN_TEST(test_length_is_the_longest_of_every_layer);
   RUN_TEST(test_child_inherits_scaled_motion);
   RUN_TEST(test_reload_orders_children_across_roots);
   RUN_TEST(test_invalid_reload_preserves_existing_layers);

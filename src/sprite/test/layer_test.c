@@ -62,9 +62,9 @@ static void test_unit_quad_covers_every_pixel(void)
 
 static void add_scale(const char* layer, const char* name, float factor)
 {
-  wb_animation_t* clip = wb_sprite_add_animation(sprite, name, layer);
-  wb_keyframe_t* key = wb_animation_new_keyframe(clip, WB_KEYFRAME_TYPE_SCALE, 0);
-  key->x = key->y = factor;
+  wb_sprite_add_animation(sprite, name, layer);
+  wb_sprite_add_keyframe(sprite, name, layer,
+                         (wb_keyframe_t){.type = WB_KEYFRAME_TYPE_SCALE, .x = factor, .y = factor});
 }
 
 static void add_animated_child(void)

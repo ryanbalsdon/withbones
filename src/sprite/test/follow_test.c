@@ -11,10 +11,9 @@ static void add_bone(const char* name, const char* parent, float x, float y)
   wb_layer_t* layer = wb_sprite_add_layer(sprite, name, parent);
   for (int i = 0; i < 4; i++)
     wb_layer_set_vertex(layer, i, i % 2, i / 2);
-  wb_animation_t* pose = wb_sprite_add_animation(sprite, "pose", name);
-  wb_keyframe_t* key = wb_animation_new_keyframe(pose, WB_KEYFRAME_TYPE_TRANSLATION, 0);
-  key->x = x;
-  key->y = y;
+  wb_sprite_add_animation(sprite, "pose", name);
+  wb_sprite_add_keyframe(sprite, "pose", name,
+                         (wb_keyframe_t){.type = WB_KEYFRAME_TYPE_TRANSLATION, .x = x, .y = y});
 }
 
 // Every layer is a unit square. The bone sits at (100, 0), and the others around it are

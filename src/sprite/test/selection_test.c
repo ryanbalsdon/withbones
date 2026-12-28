@@ -18,22 +18,21 @@ void tearDown(void)
   sprite = wb_sprite_free(sprite);
 }
 
-// Each animation takes two seconds to move by one, from its own starting place.
-static wb_animation_t* add_animation(const char* name, float start)
-{
-  wb_animation_t* animation = wb_sprite_add_animation(sprite, name, "body");
-  wb_animation_new_keyframe(animation, WB_KEYFRAME_TYPE_TRANSLATION, 0)->x = start;
-  wb_animation_new_keyframe(animation, WB_KEYFRAME_TYPE_TRANSLATION, 2)->x = start + 1;
-  return animation;
-}
-
+// Makes the animation if it is not there yet.
 static void add_keyframe(const char* name, wb_keyframe_type_t type, float x, float y, float z)
 {
-  wb_animation_t* animation = wb_sprite_add_animation(sprite, name, "body");
-  wb_keyframe_t* key = wb_animation_new_keyframe(animation, type, 0);
-  key->x = x;
-  key->y = y;
-  key->z = z;
+  wb_sprite_add_animation(sprite, name, "body");
+  TEST_ASSERT_TRUE(
+      wb_sprite_add_keyframe(sprite, name, "body", (wb_keyframe_t){.type = type, .x = x, .y = y, .z = z}));
+}
+
+// Each animation takes two seconds to move by one, from its own starting place.
+static void add_animation(const char* name, float start)
+{
+  wb_sprite_add_animation(sprite, name, "body");
+  add_keyframe(name, WB_KEYFRAME_TYPE_TRANSLATION, start, 0, 0);
+  wb_sprite_add_keyframe(sprite, name, "body",
+                         (wb_keyframe_t){.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 2, .x = start + 1});
 }
 
 // Where the layer puts a point at this time.
@@ -134,12 +133,47 @@ static void test_animations_keep_their_names_after_a_reload(void)
 static void test_only_the_layers_that_have_an_animation_move(void)
 {
   wb_sprite_add_layer(sprite, "other", NULL);
-  wb_animation_t* walk = wb_sprite_add_animation(sprite, "walk", "other");
-  wb_animation_new_keyframe(walk, WB_KEYFRAME_TYPE_TRANSLATION, 0)->x = 9;
+  wb_sprite_add_animation(sprite, "walk", "other");
+  wb_sprite_add_keyframe(sprite, "walk", "other",
+                         (wb_keyframe_t){.type = WB_KEYFRAME_TYPE_TRANSLATION, .x = 9});
   add_animation("run", 2);
   wb_sprite_reset_animation_selection(sprite, "walk");
   assert_position(0, 0);
   TEST_ASSERT_EQUAL_FLOAT(9, wb_layer_get_matrix(wb_sprite_get_layer(sprite, "other"))->m41);
+}
+
+// The empty one is between them, so its place in the list has to move as well.
+static void test_keyframes_can_be_added_in_any_order(void)
+{
+  wb_sprite_add_animation(sprite, "walk", "body");
+  wb_sprite_add_animation(sprite, "empty", "body");
+  wb_sprite_add_animation(sprite, "run", "body");
+  for (int i = 0; i < 10; i++)
+  {
+    const wb_keyframe_t step = {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 0.2f * i, .x = i};
+    wb_keyframe_t stride = step;
+    stride.x = 100 * i;
+    TEST_ASSERT_TRUE(wb_sprite_add_keyframe(sprite, "run", "body", stride));
+    TEST_ASSERT_TRUE(wb_sprite_add_keyframe(sprite, "walk", "body", step));
+  }
+  add_keyframe("empty", WB_KEYFRAME_TYPE_TRANSLATION, 7, 0, 0);
+  for (int i = 0; i < 10; i++)
+  {
+    wb_sprite_reset_animation_selection(sprite, "walk");
+    assert_position(0.2f * i, i);
+    wb_sprite_reset_animation_selection(sprite, "empty");
+    assert_position(0.2f * i, 7);
+    wb_sprite_reset_animation_selection(sprite, "run");
+    assert_position(0.2f * i, 100 * i);
+  }
+}
+
+static void test_keyframes_need_an_animation_that_exists(void)
+{
+  add_animation("walk", 1);
+  TEST_ASSERT_FALSE(wb_sprite_add_keyframe(sprite, "missing", "body", (wb_keyframe_t){0}));
+  TEST_ASSERT_FALSE(wb_sprite_add_keyframe(sprite, "walk", "missing", (wb_keyframe_t){0}));
+  TEST_ASSERT_FALSE(wb_sprite_add_keyframe(sprite, NULL, NULL, (wb_keyframe_t){0}));
 }
 
 static void select_both(void)
@@ -193,6 +227,8 @@ int main(void)
   RUN_TEST(test_many_animations_can_play_together);
   RUN_TEST(test_animations_keep_their_names_after_a_reload);
   RUN_TEST(test_only_the_layers_that_have_an_animation_move);
+  RUN_TEST(test_keyframes_can_be_added_in_any_order);
+  RUN_TEST(test_keyframes_need_an_animation_that_exists);
   RUN_TEST(test_scales_multiply);
   RUN_TEST(test_translations_add_up);
   RUN_TEST(test_rotations_add_up);

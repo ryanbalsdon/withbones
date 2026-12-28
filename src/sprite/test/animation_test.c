@@ -1,25 +1,37 @@
 #include "unity.h"
-#include "json_test_helpers.h"
 #include "animation.h"
+#include <math.h>
+#include <string.h>
 
 // What one animation gives at different times, and how it is saved.
 
-static wb_animation_t *clip, *copy;
+static wb_animation_t* clip;
+static wb_keyframes_t keyframes; // all of them are the clip's
+static wb_sprite_t* sprite;      // for the tests of saving
 static const wb_keyframe_type_t translation = WB_KEYFRAME_TYPE_TRANSLATION;
 
 void setUp(void)
 {
-  clip = wb_animation_alloc(0);
-  copy = wb_animation_alloc(0);
+  clip = wb_animation_alloc(0, 0);
+  sprite = wb_sprite_alloc();
   TEST_ASSERT_NOT_NULL(clip);
-  TEST_ASSERT_NOT_NULL(copy);
+  wb_sprite_add_layer(sprite, "body", NULL);
 }
 
 void tearDown(void)
 {
-  copy = wb_animation_free(copy);
+  sprite = wb_sprite_free(sprite);
+  wb_keyframes_free(&keyframes);
   clip = wb_animation_free(clip);
   TEST_ASSERT_NULL(clip);
+}
+
+// The pointer only lasts until the next few are added.
+static wb_keyframe_t* add_keyframe(int type, float time)
+{
+  TEST_ASSERT_TRUE(wb_keyframes_add(&keyframes, (wb_keyframe_t){.type = type, .time = time}));
+  wb_animation_grow_keyframes(clip);
+  return wb_keyframes_at(&keyframes, wb_keyframes_count(&keyframes) - 1);
 }
 
 static void test_name_and_length_can_be_changed(void)
@@ -39,15 +51,15 @@ static void add_tracks(void)
 {
   for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT; i++)
   {
-    wb_animation_new_keyframe(clip, i, 0)->x = 10 * i;
-    wb_animation_new_keyframe(clip, i, 2)->x = 10 * i + 1;
+    add_keyframe(i, 0)->x = 10 * i;
+    add_keyframe(i, 2)->x = 10 * i + 1;
   }
 }
 
 static void assert_tracks(wb_animation_t* animation, float time, float fraction)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(animation, time, values);
+  wb_animation_sample(animation, &keyframes, time, values);
   for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT; i++)
     TEST_ASSERT_EQUAL_FLOAT(10 * i + fraction, values[i].x);
 }
@@ -55,7 +67,7 @@ static void assert_tracks(wb_animation_t* animation, float time, float fraction)
 static void assert_x(float expected, float time)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, time, values);
+  wb_animation_sample(clip, &keyframes, time, values);
   TEST_ASSERT_FLOAT_WITHIN(1e-5f, expected, values[translation].x);
 }
 
@@ -83,7 +95,7 @@ static void test_loop_wraps_at_duration_and_after_multiple_cycles(void)
 static float progress_at(float time)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, time, values);
+  wb_animation_sample(clip, &keyframes, time, values);
   wb_vertex_t position = values[translation];
   TEST_ASSERT_EQUAL_FLOAT(-2 * position.x, position.y);
   TEST_ASSERT_EQUAL_FLOAT(4 * position.x, position.z);
@@ -92,8 +104,8 @@ static float progress_at(float time)
 
 static void test_easing_changes_progress_on_all_axes(void)
 {
-  wb_keyframe_t* first = wb_animation_new_keyframe(clip, translation, 0);
-  wb_keyframe_t* last = wb_animation_new_keyframe(clip, translation, 1);
+  wb_keyframe_t* first = add_keyframe(translation, 0);
+  wb_keyframe_t* last = add_keyframe(translation, 1);
   last->x = 1;
   last->y = -2;
   last->z = 4;
@@ -114,39 +126,58 @@ static void test_easing_changes_progress_on_all_axes(void)
 // Old files can have colour and alpha keyframes, which were kinds 4 and 5.
 static void test_unknown_kinds_of_keyframe_are_ignored(void)
 {
-  wb_animation_new_keyframe(clip, WB_KEYFRAME_TYPE_COUNT, 0)->x = 5;
-  wb_animation_new_keyframe(clip, -1, 0)->x = 5;
+  add_keyframe(WB_KEYFRAME_TYPE_COUNT, 0)->x = 5;
+  add_keyframe(-1, 0)->x = 5;
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, 0, values);
+  wb_animation_sample(clip, &keyframes, 0, values);
   TEST_ASSERT_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_TRANSLATION].x);
   TEST_ASSERT_EQUAL_FLOAT(1, values[WB_KEYFRAME_TYPE_SCALE].x);
 }
 
-static void test_easing_survives_a_round_trip(void)
+static float body_x(float time)
 {
-  wb_animation_new_keyframe(clip, translation, 0)->ease_out = true;
-  wb_keyframe_t* last = wb_animation_new_keyframe(clip, translation, 1);
-  last->x = 1;
-  wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT], copied[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, 0.25f, values);
-  ROUND_TRIP(wb_animation, clip, copy);
-  wb_animation_sample(copy, 0.25f, copied);
-  TEST_ASSERT_LESS_THAN_FLOAT(0.25f, values[translation].x);
-  TEST_ASSERT_EQUAL_FLOAT(values[translation].x, copied[translation].x);
+  wb_sprite_set_time(sprite, time);
+  wb_sprite_render_to_mesh(sprite);
+  return wb_layer_get_matrix(wb_sprite_get_layer(sprite, "body"))->m41;
 }
 
-static void test_round_trip_preserves_metadata_and_channel_values(void)
+static void reload(char text[4096])
 {
-  add_tracks();
-  wb_animation_set_name(clip, "walk");
-  wb_animation_set_length(clip, 3);
-  wb_animation_set_looping(clip, true);
-  ROUND_TRIP(wb_animation, clip, copy);
-  TEST_ASSERT_EQUAL_STRING("walk", wb_animation_get_name(copy));
-  TEST_ASSERT_EQUAL_FLOAT(3, wb_animation_get_length(copy));
-  assert_tracks(copy, 0, 0);
-  assert_tracks(copy, 2, 1);
-  assert_tracks(copy, 3, 0); // it still loops
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, text, 4096) > 0);
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, text));
+  wb_sprite_reset_animation_selection(sprite, "walk");
+}
+
+static void test_easing_survives_a_reload(void)
+{
+  wb_sprite_add_animation(sprite, "walk", "body");
+  wb_sprite_add_keyframe(sprite, "walk", "body", (wb_keyframe_t){.type = translation, .ease_out = true});
+  wb_sprite_add_keyframe(sprite, "walk", "body", (wb_keyframe_t){.type = translation, .time = 1, .x = 1});
+  wb_sprite_reset_animation_selection(sprite, "walk");
+  float before = body_x(0.25f);
+  TEST_ASSERT_LESS_THAN_FLOAT(0.25f, before);
+  char text[4096];
+  reload(text);
+  TEST_ASSERT_EQUAL_FLOAT(before, body_x(0.25f));
+}
+
+static void test_everything_about_an_animation_survives_a_reload(void)
+{
+  wb_sprite_add_animation(sprite, "walk", "body");
+  wb_sprite_set_animation_length(sprite, "walk", 3);
+  wb_sprite_set_animation_looping(sprite, "walk", true);
+  for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT; i++)
+  {
+    wb_keyframe_t keyframe = {.type = i, .time = 0.5f * i, .x = 1 + i, .y = 10 + i, .z = 20 + i};
+    TEST_ASSERT_TRUE(wb_sprite_add_keyframe(sprite, "walk", "body", keyframe));
+  }
+  char first[4096], second[4096];
+  reload(first);
+  TEST_ASSERT_NOT_NULL(strstr(first, "{\"x\":4.0,\"y\":13.0,\"z\":23.0,\"time\":1.5,"));
+  TEST_ASSERT_EQUAL_FLOAT(3, wb_sprite_get_animation_length(sprite, "walk"));
+  TEST_ASSERT_EQUAL_FLOAT(body_x(1), body_x(4)); // it still loops
+  reload(second);
+  TEST_ASSERT_EQUAL_STRING(first, second);
 }
 
 static void test_name_can_be_replaced_with_part_of_itself(void)
@@ -156,29 +187,19 @@ static void test_name_can_be_replaced_with_part_of_itself(void)
   TEST_ASSERT_EQUAL_STRING("walk", wb_animation_get_name(clip));
 }
 
-static void test_adding_keyframes_keeps_pointers_to_others(void)
+static void test_long_animations_use_every_keyframe(void)
 {
   wb_animation_set_length(clip, 20);
-  wb_keyframe_t* keys[20];
   for (int i = 0; i < 20; i++)
-  {
-    keys[i] = wb_animation_new_keyframe(clip, translation, i);
-    TEST_ASSERT_NOT_NULL(keys[i]);
-  }
+    add_keyframe(translation, i)->x = 3 * i;
   for (int i = 0; i < 20; i++)
-    keys[i]->x = 3 * i;
-  for (int i = 0; i < 20; i++)
-  {
-    wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-    wb_animation_sample(clip, i, values);
-    TEST_ASSERT_EQUAL_FLOAT(3 * i, values[translation].x);
-  }
+    assert_x(3 * i, i);
 }
 
 static void test_missing_kinds_change_nothing_on_any_axis(void)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, 0, values);
+  wb_animation_sample(clip, &keyframes, 0, values);
   TEST_ASSERT_EACH_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_TRANSLATION].data, 3);
   TEST_ASSERT_EACH_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_ROTATION].data, 3);
   TEST_ASSERT_EACH_EQUAL_FLOAT(1, values[WB_KEYFRAME_TYPE_SCALE].data, 3);
@@ -187,8 +208,8 @@ static void test_missing_kinds_change_nothing_on_any_axis(void)
 static void test_moves_can_start_late(void)
 {
   wb_animation_set_length(clip, 4);
-  wb_animation_new_keyframe(clip, translation, 1)->x = 10;
-  wb_animation_new_keyframe(clip, translation, 3)->x = 20;
+  add_keyframe(translation, 1)->x = 10;
+  add_keyframe(translation, 3)->x = 20;
   assert_x(10, 0.5f);
   assert_x(12.5f, 1.5f);
   assert_x(20, 3.5f);
@@ -196,8 +217,8 @@ static void test_moves_can_start_late(void)
 
 static void test_easing_follows_a_circle(void)
 {
-  wb_keyframe_t* first = wb_animation_new_keyframe(clip, translation, 0);
-  wb_keyframe_t* last = wb_animation_new_keyframe(clip, translation, 1);
+  wb_keyframe_t* first = add_keyframe(translation, 0);
+  wb_keyframe_t* last = add_keyframe(translation, 1);
   last->x = 1;
   first->ease_out = true;
   assert_x(1 - sqrtf(3) / 2, 1 / 3.0f);
@@ -209,8 +230,8 @@ static void test_easing_follows_a_circle(void)
 
 static void test_loops_can_be_short_or_empty(void)
 {
-  wb_animation_new_keyframe(clip, translation, 0)->x = 0;
-  wb_animation_new_keyframe(clip, translation, 0.5f)->x = 1;
+  add_keyframe(translation, 0)->x = 0;
+  add_keyframe(translation, 0.5f)->x = 1;
   wb_animation_set_looping(clip, true);
   wb_animation_set_length(clip, 0.5f);
   assert_x(0.5f, 0.75f);
@@ -226,10 +247,10 @@ int main(void)
   RUN_TEST(test_loop_wraps_at_duration_and_after_multiple_cycles);
   RUN_TEST(test_easing_changes_progress_on_all_axes);
   RUN_TEST(test_unknown_kinds_of_keyframe_are_ignored);
-  RUN_TEST(test_easing_survives_a_round_trip);
-  RUN_TEST(test_round_trip_preserves_metadata_and_channel_values);
+  RUN_TEST(test_easing_survives_a_reload);
+  RUN_TEST(test_everything_about_an_animation_survives_a_reload);
   RUN_TEST(test_name_can_be_replaced_with_part_of_itself);
-  RUN_TEST(test_adding_keyframes_keeps_pointers_to_others);
+  RUN_TEST(test_long_animations_use_every_keyframe);
   RUN_TEST(test_missing_kinds_change_nothing_on_any_axis);
   RUN_TEST(test_moves_can_start_late);
   RUN_TEST(test_easing_follows_a_circle);

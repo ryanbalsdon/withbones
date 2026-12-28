@@ -19,7 +19,6 @@
 // Pointers returned by the accessors are borrowed until reload or free.
 typedef struct wb_sprite wb_sprite_t;
 typedef struct wb_layer wb_layer_t;
-typedef struct wb_animation wb_animation_t;
 
 // The room for the name of a layer or an animation, including the zero at its end. Longer
 // names are rejected, not cut short.
@@ -95,7 +94,7 @@ const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
 // times, one kind of movement at a time. Animations with the same name in several
 // layers play together.
 
-wb_animation_t* wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name);
+bool wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name);
 
 // Files store these numbers, so keep the order.
 typedef enum {
@@ -113,8 +112,12 @@ typedef struct {
   bool ease_in, ease_out; // arrive gently, leave gently
 } wb_keyframe_t;
 
-// Set the rest of the keyframe through the pointer. Returns NULL if memory runs out.
-wb_keyframe_t* wb_animation_new_keyframe(wb_animation_t* self, wb_keyframe_type_t type, float time);
-void wb_animation_set_looping(wb_animation_t* self, bool do_loop);
+// Adds to the animation of one layer. Returns false if that layer has no such animation, or
+// if memory runs out.
+bool wb_sprite_add_keyframe(wb_sprite_t* self, const char* animation_name, const char* layer_name,
+                            wb_keyframe_t keyframe);
+// Whether it starts again when it ends, instead of holding its last pose. Like the length,
+// this is for every layer that has the animation.
+void wb_sprite_set_animation_looping(wb_sprite_t* self, const char* name, bool do_loop);
 
 #endif

@@ -16,6 +16,7 @@
 //   int numbers_get(&array, index)         a copy of one item, below the count
 //   int* numbers_at(&array, index)         a pointer to it, for items too big to copy
 //   bool numbers_add(&array, number)       false if memory runs out
+//   bool numbers_insert(&array, index, number)  the same, but before the one at the index
 //   void numbers_shrink_to(&array, count)  drops the items after this many
 //   void numbers_free(&array)              leaves it empty and ready to use again
 //
@@ -61,6 +62,14 @@
       array->capacity = capacity;                                                                            \
     }                                                                                                        \
     array->items[array->count++] = item;                                                                     \
+    return true;                                                                                             \
+  }                                                                                                          \
+                                                                                                             \
+  static inline bool name##_insert(name##_t* array, int index, item_t item)                                  \
+  {                                                                                                          \
+    if (!name##_add(array, item)) return false;                                                              \
+    memmove(&array->items[index + 1], &array->items[index], (array->count - 1 - index) * sizeof(item_t));    \
+    array->items[index] = item;                                                                              \
     return true;                                                                                             \
   }                                                                                                          \
                                                                                                              \
