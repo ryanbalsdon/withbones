@@ -32,6 +32,7 @@ typedef struct {
 // Particles along the longer side of a stamp, unless a bounce asks for another number.
 enum { STAMP_RESOLUTION = 20, FINEST_STAMP = 100 };
 
+static bool touches_any(circle_t circle, wb_blaster_t* obstacle, const placement_t* placement);
 static wb_point_t way_out(circle_t circle, wb_blaster_t* obstacle, const placement_t* placement);
 static int stamp_resolution(wb_bounce_t bounce);
 static int bounce_and_free(wb_blaster_t* particles, const wb_matrix_t* placement, wb_blaster_t* stamp,
@@ -103,6 +104,8 @@ int wb_collision_bounce_off_particles(wb_blaster_t* blaster, const wb_matrix_t* 
     wb_particle_t* particle = &particles[i];
     circle_t circle = place_particle(&place, particle);
     if (!bounds_touch(bounds_of_circle(circle), obstacle_bounds)) continue;
+    // Most particles stop here, which saves finding the way out for them.
+    if (!touches_any(circle, obstacle, &obstacle_place)) continue;
     wb_point_t out = way_out(circle, obstacle, &obstacle_place);
     if (out.x == 0 && out.y == 0) continue;
     if (bounce.only_up) out = wb_point(0, 1);
@@ -176,29 +179,37 @@ bool wb_collision_between_texture_and_sprite(wb_collision_t* collision, wb_textu
 
 // ---- Helpers for bouncing ----
 
-// Points out of the obstacle, or is zero if the circle does not touch it. The few
-// particles a small circle touches say little about the surface, so this looks
-// at all those nearby. They lie to one side of a circle at the surface, but
-// surround one deep inside, which also gives zero.
+static bool touches_any(circle_t circle, wb_blaster_t* obstacle, const placement_t* placement)
+{
+  const wb_particle_t* particles = wb_blaster_particles(obstacle);
+  for (int i = 0; i < wb_blaster_particle_count(obstacle); ++i)
+  {
+    if (circles_touch(circle, place_particle(placement, &particles[i]))) return true;
+  }
+  return false;
+}
+
+// Points out of the obstacle, for a circle that touches it. The few particles a small
+// circle touches say little about the surface, so this looks at all those nearby. They
+// lie to one side of a circle at the surface, but surround one deep inside, which gives
+// zero.
 static wb_point_t way_out(circle_t circle, wb_blaster_t* obstacle, const placement_t* placement)
 {
   const wb_particle_t* particles = wb_blaster_particles(obstacle);
   wb_point_t out = {0, 0};
   float total = 0;
-  bool touches = false;
   for (int i = 0; i < wb_blaster_particle_count(obstacle); ++i)
   {
     circle_t other = place_particle(placement, &particles[i]);
     float x = circle.centre.x - other.centre.x, y = circle.centre.y - other.centre.y;
     float distance = sqrtf(x * x + y * y);
     if (distance > circle.radius + 6 * other.radius) continue;
-    touches = touches || circles_touch(circle, other);
     out.x += x;
     out.y += y;
     total += distance;
   }
   float length = sqrtf(out.x * out.x + out.y * out.y);
-  if (!touches || length <= total * 0.25f) return wb_point(0, 0);
+  if (length <= total * 0.25f) return wb_point(0, 0);
   return wb_point(out.x / length, out.y / length);
 }
 

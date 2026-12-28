@@ -29,13 +29,23 @@ typedef struct {
   wb_colour_t colour;
 } corner_t;
 
+// One side of a triangle. It is always measured from its lower end, so two triangles that
+// share one agree exactly.
+typedef struct {
+  float x, y;           // the lower end
+  float width, height;  // from there to the upper end
+  float inwards;        // 1 if the triangle is to the left of it, or -1 if to the right
+  bool owns_its_pixels; // whether a point exactly on it belongs to the triangle
+} edge_t;
+
 static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int columns, int rows,
                           wb_image_t image);
 static void draw_pixel(const corner_t* a, const corner_t* b, const corner_t* c, const float nearness[3],
                        wb_image_t image, float pixel[4]);
 static float mix(const float nearness[3], float a, float b, float c);
-static float side_of(const corner_t* a, const corner_t* b, float x, float y);
-static bool is_inside(const corner_t* a, const corner_t* b, float side);
+static edge_t edge_between(const corner_t* a, const corner_t* b);
+static float distance_inside(const edge_t* edge, float x, float y);
+static bool is_inside(const edge_t* edge, float distance);
 static wb_colour_t sample_image(wb_image_t image, float u, float v);
 static int clamped_index(float position, int count);
 static wb_colour_t premultiplied(wb_colour_t colour);
@@ -185,7 +195,8 @@ void wb_mesh_render_rect_to_data(wb_mesh_t* self, wb_rect_t rect, float* data, w
 static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int columns, int rows,
                           wb_image_t image)
 {
-  float area = side_of(&a, &b, c.x, c.y);
+  const edge_t base = edge_between(&a, &b);
+  float area = distance_inside(&base, c.x, c.y);
   if (area == 0) return;
   if (area < 0)
   {
@@ -194,6 +205,8 @@ static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int c
     c = swap;
     area = -area;
   }
+  // Work out the edges once, not for every pixel.
+  const edge_t ab = edge_between(&a, &b), bc = edge_between(&b, &c), ca = edge_between(&c, &a);
   int left = (int)fmaxf(floorf(fminf(a.x, fminf(b.x, c.x))), 0);
   int bottom = (int)fmaxf(floorf(fminf(a.y, fminf(b.y, c.y))), 0);
   int right = (int)fminf(ceilf(fmaxf(a.x, fmaxf(b.x, c.x))), columns);
@@ -204,11 +217,15 @@ static void draw_triangle(corner_t a, corner_t b, corner_t c, float* data, int c
     for (int row = bottom; row < top; row++)
     {
       float x = column + 0.5f, y = row + 0.5f;
-      float side_ab = side_of(&a, &b, x, y), side_bc = side_of(&b, &c, x, y), side_ca = side_of(&c, &a, x, y);
-      if (!is_inside(&a, &b, side_ab) || !is_inside(&b, &c, side_bc) || !is_inside(&c, &a, side_ca)) continue;
+      float from_ab = distance_inside(&ab, x, y);
+      if (!is_inside(&ab, from_ab)) continue;
+      float from_bc = distance_inside(&bc, x, y);
+      if (!is_inside(&bc, from_bc)) continue;
+      float from_ca = distance_inside(&ca, x, y);
+      if (!is_inside(&ca, from_ca)) continue;
 
       // How close the point is to each corner. They add up to 1.
-      const float nearness[3] = {side_bc / area, side_ca / area, side_ab / area};
+      const float nearness[3] = {from_bc / area, from_ca / area, from_ab / area};
       draw_pixel(&a, &b, &c, nearness, image, data + 4 * (column * rows + row));
     }
   }
@@ -239,20 +256,31 @@ static float mix(const float nearness[3], float a, float b, float c)
   return nearness[0] * a + nearness[1] * b + nearness[2] * c;
 }
 
-// Positive when (x, y) lies to the left of the line from a to b. Always
-// measured from the lower end, so two triangles sharing an edge agree exactly.
-static float side_of(const corner_t* a, const corner_t* b, float x, float y)
+// The triangle is to the left when going from a to b.
+static edge_t edge_between(const corner_t* a, const corner_t* b)
 {
-  if (b->y < a->y || (b->y == a->y && b->x < a->x)) return -side_of(b, a, x, y);
-  return (b->x - a->x) * (y - a->y) - (b->y - a->y) * (x - a->x);
+  // A point exactly on an edge belongs only to the triangle below or to the right of it, so
+  // neighbours never both draw it.
+  bool goes_down = b->y < a->y || (b->y == a->y && b->x < a->x);
+  const corner_t *lower = goes_down ? b : a, *upper = goes_down ? a : b;
+  return (edge_t){.x = lower->x,
+                  .y = lower->y,
+                  .width = upper->x - lower->x,
+                  .height = upper->y - lower->y,
+                  .inwards = goes_down ? -1 : 1,
+                  .owns_its_pixels = goes_down};
 }
 
-// A point exactly on an edge belongs only to the triangle below or to the
-// right of it, so neighbours never both draw it.
-static bool is_inside(const corner_t* a, const corner_t* b, float side)
+// Negative when the point is outside. It is multiplied by the edge's length, so it is also
+// twice the area of the triangle between the edge and the point.
+static float distance_inside(const edge_t* edge, float x, float y)
 {
-  bool owns_edge = b->y < a->y || (b->y == a->y && b->x < a->x);
-  return side > 0 || (side == 0 && owns_edge);
+  return edge->inwards * (edge->width * (y - edge->y) - edge->height * (x - edge->x));
+}
+
+static bool is_inside(const edge_t* edge, float distance)
+{
+  return distance > 0 || (distance == 0 && edge->owns_its_pixels);
 }
 
 // Uses the edge for places outside the image. The result is multiplied by alpha.
