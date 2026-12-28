@@ -1,13 +1,14 @@
 #ifndef WB_STORAGE_H
 #define WB_STORAGE_H
 
-// Arrays that grow, and strings that own their text.
+// Arrays that grow, and names that fit inside a struct.
 
 #include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <withbones/sprite.h>
 
 // WB_DEFINE_ARRAY(numbers, int) makes an array type, numbers_t, and these:
 //
@@ -69,17 +70,15 @@
     *array = (name##_t){0};                                                                                  \
   }
 
-// Copy first because the supplied text may point into the current string.
-static inline int wb_set_string(char** target, const char* text)
+// Returns false and changes nothing if the name is missing or too long. It may be part
+// of the current name.
+static inline bool wb_copy_name(char target[WB_NAME_SIZE], const char* name)
 {
-  if (text == NULL) return 0;
-  size_t size = strlen(text) + 1;
-  char* copy = malloc(size);
-  if (copy == NULL) return 0;
-  memcpy(copy, text, size);
-  free(*target);
-  *target = copy;
-  return 1;
+  if (name == NULL) return false;
+  size_t size = strlen(name) + 1;
+  if (size > WB_NAME_SIZE) return false;
+  memmove(target, name, size);
+  return true;
 }
 
 #endif

@@ -19,7 +19,8 @@ void wb_layer_move_bones(wb_layer_t* self, float time, wb_matrix_t parent);
 // layer whose own render order is INT_MAX is never drawn.
 int wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, wb_matrix_t parent, int order);
 
-void wb_layer_set_name(wb_layer_t* self, const char* name);
+// Returns false and keeps the old name if the new one is missing or too long.
+bool wb_layer_set_name(wb_layer_t* self, const char* name);
 wb_layer_t* wb_layer_new_child(wb_layer_t* self);
 wb_layer_t* wb_layer_find_layer_with_name(wb_layer_t* self, const char* search_name);
 

@@ -137,6 +137,10 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "{\"scale\": 1, \"layers\": [{\"name\": 1, \"animation_controller\": {}}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"bad mode\", \"animation_controller\": {}, "
       "\"vertices\": [{\"follow_mode\": 99}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"a layer name that is far too long\", "
+      "\"animation_controller\": {}}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animation_controller\": {\"animations\": "
+      "[{\"name\": \"an animation name that is too long\"}]}}]}",
       "{\"layers\": [{\"name\": \"no scale\", \"animation_controller\": {}}]}",
       "{\"scale\": 1, \"name\": \"a layer on its own\", \"animation_controller\": {}}",
   };
@@ -260,6 +264,19 @@ static void test_empty_names_are_rejected(void)
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "", "body"));
 }
 
+static void test_names_that_are_too_long_are_rejected(void)
+{
+  add_moving_body();
+  const char* longest = "1234567890123456789012345678901";
+  const char* too_long = "12345678901234567890123456789012";
+  TEST_ASSERT_NULL(wb_sprite_add_layer(sprite, too_long, NULL));
+  TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, too_long, "body"));
+  render_mesh(12); // nothing was added
+  TEST_ASSERT_NOT_NULL(wb_sprite_add_layer(sprite, longest, NULL));
+  TEST_ASSERT_NOT_NULL(wb_sprite_add_animation(sprite, longest, longest));
+  TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, longest));
+}
+
 static void test_animation_length_ignores_impossible_values(void)
 {
   add_moving_body();
@@ -306,6 +323,7 @@ int main(void)
   RUN_TEST(test_save_rejects_values_json_cannot_hold);
   RUN_TEST(test_layer_growth_preserves_pointers_and_copies_names);
   RUN_TEST(test_empty_names_are_rejected);
+  RUN_TEST(test_names_that_are_too_long_are_rejected);
   RUN_TEST(test_animation_length_ignores_impossible_values);
   RUN_TEST(test_loading_starts_from_the_beginning);
   RUN_TEST(test_save_needs_somewhere_to_write);

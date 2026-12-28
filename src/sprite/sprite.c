@@ -50,6 +50,7 @@ struct wb_sprite {
 
 static wb_sprite_t* read_sprite(wb_sprite_t* self, yyjson_val* object);
 static bool write_sprite(wb_sprite_t* self, yyjson_mut_doc* doc);
+static bool is_usable_name(const char* name);
 static wb_layer_t* new_root_layer(wb_sprite_t* self);
 static void free_root_layers(wb_sprite_t* self);
 static int min(int a, int b);
@@ -130,7 +131,7 @@ void wb_sprite_add_animation_selection(wb_sprite_t* self, const char* name, floa
 
 wb_layer_t* wb_sprite_add_layer(wb_sprite_t* self, const char* name, const char* parent_layer_name)
 {
-  if (name == NULL || name[0] == '\0') return NULL;
+  if (!is_usable_name(name)) return NULL;
   if (wb_sprite_get_layer(self, name) != NULL) return NULL;
 
   wb_layer_t* layer;
@@ -162,7 +163,7 @@ wb_layer_t* wb_sprite_get_layer(wb_sprite_t* self, const char* name)
 
 wb_animation_t* wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name)
 {
-  if (name == NULL || name[0] == '\0') return NULL;
+  if (!is_usable_name(name)) return NULL;
   wb_layer_t* layer = wb_sprite_get_layer(self, layer_name);
   if (layer == NULL) return NULL;
   if (wb_layer_get_animation(layer, name) != NULL) return NULL;
@@ -266,6 +267,12 @@ static bool write_sprite(wb_sprite_t* self, yyjson_mut_doc* doc)
     if (!wb_layer_to_json(root_layers_get(&self->root_layers, i), doc, layer)) return false;
   }
   return list != NULL;
+}
+
+static bool is_usable_name(const char* name)
+{
+  if (name == NULL || name[0] == '\0') return false;
+  return strlen(name) < WB_NAME_SIZE;
 }
 
 static wb_layer_t* new_root_layer(wb_sprite_t* self)

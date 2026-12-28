@@ -19,11 +19,11 @@
 WB_DEFINE_ARRAY(keyframes, wb_keyframe_t*)
 
 struct wb_animation {
+  char name[WB_NAME_SIZE];
   float length; // in seconds
   bool do_loop;
 
   keyframes_t keyframes; // of every kind, in the order they were added
-  char* name;
 };
 
 static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, float time);
@@ -37,7 +37,7 @@ wb_animation_t* wb_animation_alloc(void)
 {
   wb_animation_t* self = calloc(1, sizeof(*self));
   if (self == NULL) return NULL;
-  if (!wb_set_string(&self->name, "Unnamed Animation")) return wb_animation_free(self);
+  wb_animation_set_name(self, "Unnamed Animation");
   self->length = 2.0f;
   return self;
 }
@@ -48,7 +48,6 @@ wb_animation_t* wb_animation_free(wb_animation_t* self)
   for (int i = 0; i < keyframes_count(&self->keyframes); ++i)
     free(keyframes_get(&self->keyframes, i));
   keyframes_free(&self->keyframes);
-  free(self->name);
   free(self);
   return NULL;
 }
@@ -105,9 +104,9 @@ wb_keyframe_t* wb_animation_new_keyframe(wb_animation_t* self, wb_keyframe_type_
   return new_keyframe;
 }
 
-void wb_animation_set_name(wb_animation_t* self, const char* name)
+bool wb_animation_set_name(wb_animation_t* self, const char* name)
 {
-  wb_set_string(&self->name, name);
+  return wb_copy_name(self->name, name);
 }
 
 const char* wb_animation_get_name(wb_animation_t* self)
@@ -152,8 +151,7 @@ bool wb_animation_to_json(wb_animation_t* self, yyjson_mut_doc* doc, yyjson_mut_
 wb_animation_t* wb_animation_from_json(wb_animation_t* self, yyjson_val* object)
 {
   const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
-  if (name == NULL) return NULL;
-  wb_animation_set_name(self, name);
+  if (!wb_animation_set_name(self, name)) return NULL;
   self->length = wb_yyjson_get_float(object, "length");
   self->do_loop = wb_yyjson_get_int(object, "doLoop");
 

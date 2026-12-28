@@ -21,10 +21,10 @@
 WB_DEFINE_ARRAY(child_layers, wb_layer_t*)
 
 struct wb_layer {
+  char name[WB_NAME_SIZE];
   child_layers_t children;
   wb_animation_controller_t* animation_controller;
 
-  char* name;
   int render_order; // lower is drawn first
   bool hidden;      // its children still show
 
@@ -58,7 +58,7 @@ wb_layer_t* wb_layer_alloc(void)
 {
   wb_layer_t* self = calloc(1, sizeof(*self));
   if (self == NULL) return NULL;
-  if (!wb_set_string(&self->name, "Unnamed Layer")) return wb_layer_free(self);
+  wb_layer_set_name(self, "Unnamed Layer");
   self->animation_controller = wb_animation_controller_alloc();
   if (self->animation_controller == NULL) return wb_layer_free(self);
   self->current_matrix = wb_matrix_identity();
@@ -71,7 +71,6 @@ wb_layer_t* wb_layer_free(wb_layer_t* self)
   if (self == NULL) return NULL;
   free_child_layers(self);
   wb_animation_controller_free(self->animation_controller);
-  free(self->name);
   free(self);
   return NULL;
 }
@@ -136,9 +135,9 @@ void wb_layer_add_animation_selection(wb_layer_t* self, const char* animation_na
 
 // ---- Build ----
 
-void wb_layer_set_name(wb_layer_t* self, const char* name)
+bool wb_layer_set_name(wb_layer_t* self, const char* name)
 {
-  wb_set_string(&self->name, name);
+  return wb_copy_name(self->name, name);
 }
 
 void wb_layer_set_vertex(wb_layer_t* self, int vertex_index, float x, float y, wb_follow_mode_t follow_mode)
@@ -239,10 +238,9 @@ wb_layer_t* wb_layer_from_json(wb_layer_t* self, yyjson_val* object)
 {
   const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
   yyjson_val* controller = yyjson_obj_get(object, "animation_controller");
-  if (name == NULL) return NULL;
   if (!yyjson_is_obj(controller)) return NULL;
   self->hidden = wb_yyjson_get_int(object, "hidden") != 0;
-  wb_layer_set_name(self, name);
+  if (!wb_layer_set_name(self, name)) return NULL;
   self->render_order = wb_yyjson_get_int(object, "render_order");
   if (wb_animation_controller_from_json(self->animation_controller, controller) == NULL) return NULL;
 

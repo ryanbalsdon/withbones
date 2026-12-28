@@ -17,7 +17,8 @@ void wb_animation_sample(wb_animation_t* self, float time, wb_vertex_t movements
 // The entry for a kind that does not move at all.
 wb_vertex_t wb_animation_no_movement(wb_keyframe_type_t type);
 
-void wb_animation_set_name(wb_animation_t* self, const char* name);
+// Returns false and keeps the old name if the new one is missing or too long.
+bool wb_animation_set_name(wb_animation_t* self, const char* name);
 const char* wb_animation_get_name(wb_animation_t* self);
 void wb_animation_set_length(wb_animation_t* self, float length);
 float wb_animation_get_length(wb_animation_t* self);

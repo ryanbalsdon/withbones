@@ -21,6 +21,10 @@ typedef struct wb_sprite wb_sprite_t;
 typedef struct wb_layer wb_layer_t;
 typedef struct wb_animation wb_animation_t;
 
+// The room for the name of a layer or an animation, including the zero at its end. Longer
+// names are rejected, not cut short.
+enum { WB_NAME_SIZE = 32 };
+
 wb_sprite_t* wb_sprite_alloc(void);
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self);
 
@@ -62,7 +66,8 @@ void wb_sprite_render_at_point(wb_sprite_t* self, wb_texture_t* texture, wb_poin
 
 // ---- Build in code: layers ----
 
-// Pass NULL for parent_layer_name to create a top-level layer.
+// Pass NULL for parent_layer_name to create a top-level layer. Returns NULL if the parent
+// is missing, if the name is empty, too long or already used, or if memory runs out.
 wb_layer_t* wb_sprite_add_layer(wb_sprite_t* self, const char* name, const char* parent_layer_name);
 wb_layer_t* wb_sprite_get_layer(wb_sprite_t* self, const char* name);
 
