@@ -8,7 +8,7 @@
 // Each dino test compares the dinosaur's mesh with a recording of it, to catch
 // changes to its shape or to the order it is drawn in.
 
-enum { TRIANGLES = 70 };
+enum { TRIANGLES = 62 };
 
 // The part of the body and the x and y of each corner.
 typedef struct {

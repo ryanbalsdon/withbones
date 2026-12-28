@@ -29,7 +29,7 @@ static wb_layer_t* add_quad(const char* name, const char* parent)
   wb_layer_t* layer = wb_sprite_add_layer(sprite, name, parent);
   TEST_ASSERT_NOT_NULL(layer);
   for (int i = 0; i < 4; i++)
-    wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
+    wb_layer_set_vertex(layer, i, i % 2, i / 2);
   return layer;
 }
 
@@ -66,7 +66,8 @@ static void test_animation_requires_existing_layer_and_unique_track(void)
   wb_animation_t* move = add_moving_body();
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "missing"));
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "body"));
-  TEST_ASSERT_EQUAL_PTR(move, wb_layer_get_animation(wb_sprite_get_layer(sprite, "body"), "move"));
+  wb_animation_controller_t* controller = wb_layer_get_controller(wb_sprite_get_layer(sprite, "body"));
+  TEST_ASSERT_EQUAL_PTR(move, wb_animation_controller_get_animation(controller, "move"));
 }
 
 static void test_duration_includes_and_updates_descendant_tracks(void)
@@ -135,8 +136,14 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "{\"scale\": 1}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"no controller\"}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": 1, \"animation_controller\": {}}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"bad mode\", \"animation_controller\": {}, "
-      "\"vertices\": [{\"follow_mode\": 99}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"old format\", \"animation_controller\": {}, "
+      "\"vertices\": [{\"follow_mode\": 0}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"lost\", \"animation_controller\": {}, "
+      "\"vertices\": [{\"follows\": \"nobody\"}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"not a name\", \"animation_controller\": {}, "
+      "\"vertices\": [{\"follows\": 1}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"twin\", \"animation_controller\": {}, "
+      "\"children\": [{\"name\": \"twin\", \"animation_controller\": {}}]}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"a layer name that is far too long\", "
       "\"animation_controller\": {}}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animation_controller\": {\"animations\": "
@@ -170,15 +177,15 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void)
   TEST_ASSERT_EQUAL_FLOAT(1, wb_sprite_get_animation_length(sprite, "jump"));
   wb_sprite_reset_animation_selection(sprite, "Base Layout");
   wb_sprite_add_animation_selection(sprite, "walk", 0);
-  wb_mesh_t* mesh = render_mesh(210);
-  float pose[210 * 3], uv[210 * 2];
+  wb_mesh_t* mesh = render_mesh(186);
+  float pose[186 * 3], uv[186 * 2];
   memcpy(pose, wb_mesh_get_positions(mesh), sizeof(pose));
   memcpy(uv, wb_mesh_get_uvs(mesh), sizeof(uv));
   wb_sprite_set_time(sprite, 0.5f);
-  mesh = render_mesh(210);
+  mesh = render_mesh(186);
   TEST_ASSERT_TRUE_MESSAGE(memcmp(pose, wb_mesh_get_positions(mesh), sizeof(pose)) != 0,
                            "Walk pose did not change after half a second");
-  TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, wb_mesh_get_uvs(mesh), 210 * 2);
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, wb_mesh_get_uvs(mesh), 186 * 2);
 }
 
 static void test_layer_growth_preserves_pointers_and_copies_names(void)
@@ -207,15 +214,15 @@ static void test_dino_survives_save_and_reload_exactly(void)
   TEST_ASSERT_EQUAL_size_t(strlen(text), length);
   wb_sprite_reset_animation_selection(sprite, "run");
   wb_sprite_set_time(sprite, 0.7f);
-  float pose[210 * 3];
-  memcpy(pose, wb_mesh_get_positions(render_mesh(210)), sizeof(pose));
+  float pose[186 * 3];
+  memcpy(pose, wb_mesh_get_positions(render_mesh(186)), sizeof(pose));
 
   TEST_ASSERT_TRUE(wb_sprite_load(sprite, text));
   TEST_ASSERT_EQUAL_size_t(length, wb_sprite_save(sprite, saved, sizeof(saved)));
   TEST_ASSERT_EQUAL_STRING(text, saved);
   wb_sprite_reset_animation_selection(sprite, "run");
   wb_sprite_set_time(sprite, 0.7f);
-  TEST_ASSERT_EQUAL_MEMORY(pose, wb_mesh_get_positions(render_mesh(210)), sizeof(pose));
+  TEST_ASSERT_EQUAL_MEMORY(pose, wb_mesh_get_positions(render_mesh(186)), sizeof(pose));
 }
 
 // Try every size up to the spare room promised in the header. The document's scratch memory is

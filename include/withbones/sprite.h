@@ -66,40 +66,25 @@ void wb_sprite_render_at_point(wb_sprite_t* self, wb_texture_t* texture, wb_poin
 
 // ---- Build in code: layers ----
 
+// Layers are drawn in the order they are added, whatever their parents.
 // Pass NULL for parent_layer_name to create a top-level layer. Returns NULL if the parent
 // is missing, if the name is empty, too long or already used, or if memory runs out.
 wb_layer_t* wb_sprite_add_layer(wb_sprite_t* self, const char* name, const char* parent_layer_name);
 wb_layer_t* wb_sprite_get_layer(wb_sprite_t* self, const char* name);
 
-// Which bone moves a corner of the layer.
-//
-// Independent corners move with the layer's own bone. Linked corners stick to its
-// parent's bone or to a child's. A calf whose top corners are linked to the thigh,
-// for example, stays attached to it when the knee bends.
-//
-// Corners that follow another bone go halfway between that and their own, which
-// spreads a bend over both layers.
-//
-// Children are numbered in the order they were added. A corner that is linked to a
-// missing child moves with its own bone. Files store these numbers, so keep the order.
-typedef enum {
-  WB_FOLLOW_MODE_INDEPENDENT = 0,
-  WB_FOLLOW_MODE_LINK_PARENT,
-  WB_FOLLOW_MODE_LINK_CHILD0,
-  WB_FOLLOW_MODE_LINK_CHILD1,
-  WB_FOLLOW_MODE_LINK_CHILD2,
-  WB_FOLLOW_MODE_LINK_CHILD3,
-  WB_FOLLOW_MODE_FOLLOW_PARENT,
-  WB_FOLLOW_MODE_FOLLOW_CHILD0,
-  WB_FOLLOW_MODE_FOLLOW_CHILD1,
-  WB_FOLLOW_MODE_FOLLOW_CHILD2,
-  WB_FOLLOW_MODE_FOLLOW_CHILD3,
-  WB_FOLLOW_MODE_COUNT
-} wb_follow_mode_t;
-
 // Corners 0 and 1 are at the bottom and 2 and 3 are at the top. A corner's position
 // is also its place in the image, from (0, 0) at the lower left to (1, 1).
-void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y, wb_follow_mode_t follow_mode);
+void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y);
+// Corners move with their own layer's bone, but one can follow another layer's instead. A
+// calf whose top corners follow the thigh, for example, stays attached when the knee bends.
+//
+// Halfway puts the corner between that bone and its own. If the thigh's corners also go
+// halfway to the calf, both layers share the bend.
+//
+// Pass NULL for other_name to go back to the corner's own bone. Returns false if there is no
+// layer with either name.
+bool wb_sprite_follow(wb_sprite_t* self, const char* layer_name, int corner, const char* other_name,
+                      bool halfway);
 // Where the layer's bone was when the sprite was last drawn, including the sprite's
 // scale. Use it to attach other things to the bone. Borrowed until the layer is freed.
 const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);

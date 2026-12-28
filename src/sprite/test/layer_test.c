@@ -11,7 +11,7 @@ static wb_layer_t* add_layer(const char* name, const char* parent, float low)
   wb_layer_t* layer = wb_sprite_add_layer(sprite, name, parent);
   TEST_ASSERT_NOT_NULL(layer);
   for (int i = 0; i < 4; i++)
-    wb_layer_set_vertex(layer, i, i % 2 ? 1 : low, i / 2 ? 1 : low, WB_FOLLOW_MODE_INDEPENDENT);
+    wb_layer_set_vertex(layer, i, i % 2 ? 1 : low, i / 2 ? 1 : low);
   return layer;
 }
 
@@ -92,6 +92,16 @@ static void test_child_inherits_parent_scale(void)
   assert_pose(2, 1, 2);
 }
 
+static void test_layers_are_drawn_in_the_order_they_are_added(void)
+{
+  add_layer("second", NULL, 0.25f);
+  add_layer("third", "parent", 0.5f);
+  const float* vertices = wb_mesh_get_positions(wb_sprite_render_to_mesh(sprite))->data;
+  assert_quad(vertices, 0, 1);
+  assert_quad(vertices + 18, 0.25f, 1);
+  assert_quad(vertices + 36, 0.5f, 1);
+}
+
 static void test_replacing_selection_clears_child_scale(void)
 {
   add_animated_child();
@@ -109,13 +119,13 @@ static void test_selections_combine_on_every_layer(void)
   assert_pose(4, 0.2f, 0.4f);
 }
 
-static void test_linked_vertex_uses_immediate_parent_transform(void)
+static void test_a_corner_can_follow_the_parent(void)
 {
   add_layer("child", "parent", 0.5f);
-  wb_layer_t* tip = add_layer("tip", "child", 0.5f);
+  add_layer("tip", "child", 0.5f);
   add_scale("child", "grow", 2);
   add_scale("tip", "grow", 3);
-  wb_layer_set_vertex(tip, 0, 0.5f, 0.5f, WB_FOLLOW_MODE_LINK_PARENT);
+  wb_sprite_follow(sprite, "tip", 0, "child", false);
   wb_sprite_reset_animation_selection(sprite, "grow");
   wb_mesh_t* mesh = wb_sprite_render_to_mesh(sprite);
 
@@ -169,19 +179,10 @@ static void test_hidden_layers_stay_hidden_after_a_reload(void)
 static void test_extra_corners_are_ignored(void)
 {
   TEST_ASSERT_NOT_NULL(load_layer("\"vertices\": [{\"x\": 1}, {\"x\": 2}, {\"x\": 3}, {\"x\": 4}, "
-                                  "{\"follow_mode\": 99}]"));
+                                  "{\"follows\": \"nobody\"}]"));
   wb_rect_t bounds = wb_mesh_bounds(wb_sprite_render_to_mesh(sprite));
   TEST_ASSERT_EQUAL_FLOAT(1, bounds.origin.x);
   TEST_ASSERT_EQUAL_FLOAT(3, bounds.size.width);
-}
-
-static void test_the_first_unknown_follow_mode_is_rejected(void)
-{
-  char details[64];
-  snprintf(details, sizeof(details), "\"vertices\": [{\"follow_mode\": %d}]", WB_FOLLOW_MODE_COUNT);
-  TEST_ASSERT_NULL(load_layer(details));
-  snprintf(details, sizeof(details), "\"vertices\": [{\"follow_mode\": %d}]", WB_FOLLOW_MODE_COUNT - 1);
-  TEST_ASSERT_NOT_NULL(load_layer(details));
 }
 
 int main(void)
@@ -190,13 +191,13 @@ int main(void)
   RUN_TEST(test_layers_are_found_at_any_depth);
   RUN_TEST(test_unit_quad_covers_every_pixel);
   RUN_TEST(test_child_inherits_parent_scale);
+  RUN_TEST(test_layers_are_drawn_in_the_order_they_are_added);
   RUN_TEST(test_replacing_selection_clears_child_scale);
   RUN_TEST(test_selections_combine_on_every_layer);
-  RUN_TEST(test_linked_vertex_uses_immediate_parent_transform);
+  RUN_TEST(test_a_corner_can_follow_the_parent);
   RUN_TEST(test_matrix_places_things_on_the_bone);
   RUN_TEST(test_reload_preserves_hierarchy_tracks_and_geometry);
   RUN_TEST(test_hidden_layers_stay_hidden_after_a_reload);
   RUN_TEST(test_extra_corners_are_ignored);
-  RUN_TEST(test_the_first_unknown_follow_mode_is_rejected);
   return UNITY_END();
 }

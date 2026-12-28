@@ -348,7 +348,7 @@ static void test_sprite_stamp_covers_the_drawn_pose(void)
   // Reaches from 1 to 2, outside the unit square.
   wb_layer_t* layer = wb_sprite_add_layer(sprite, "body", NULL);
   for (int i = 0; i < 4; i++)
-    wb_layer_set_vertex(layer, i, 1 + i % 2, 1 + i / 2, WB_FOLLOW_MODE_INDEPENDENT);
+    wb_layer_set_vertex(layer, i, 1 + i % 2, 1 + i / 2);
   wb_sprite_set_scale(sprite, 8);
   TEST_ASSERT_EQUAL_INT(16, wb_blaster_add_sprite(blaster, sprite, NULL, wb_point(100, 200), fine));
   wb_sprite_free(sprite);

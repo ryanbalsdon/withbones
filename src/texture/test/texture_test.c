@@ -289,7 +289,7 @@ static void test_textures_collide_with_sprites_where_both_are_visible(void)
   wb_sprite_t* sprite = wb_sprite_alloc();
   wb_layer_t* layer = wb_sprite_add_layer(sprite, "body", NULL);
   for (int i = 0; i < 4; i++)
-    wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
+    wb_layer_set_vertex(layer, i, i % 2, i / 2);
   wb_matrix_t left = wb_matrix_move(wb_point(-1.5f, 0)), right = wb_matrix_move(wb_point(0.5f, 0));
   TEST_ASSERT_TRUE(wb_collision_between_texture_and_sprite(NULL, texture, NULL, sprite, NULL, &left));
   TEST_ASSERT_FALSE(wb_collision_between_texture_and_sprite(NULL, texture, NULL, sprite, NULL, &right));

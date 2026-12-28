@@ -51,7 +51,7 @@ static void add_triangle(wb_sprite_t* sprite, float x0, float y0, float x1, floa
   TEST_ASSERT_NOT_NULL(layer);
   const float corners[4][2] = {{x0, y0}, {x1, y1}, {x2, y2}, {x2, y2}};
   for (int i = 0; i < 4; i++)
-    wb_layer_set_vertex(layer, i, corners[i][0], corners[i][1], WB_FOLLOW_MODE_INDEPENDENT);
+    wb_layer_set_vertex(layer, i, corners[i][0], corners[i][1]);
 }
 
 static void assert_point(float x, float y, wb_point_t actual)
@@ -233,7 +233,7 @@ static void test_particles_bounce_off_the_top_of_a_sprite(void)
   for (int i = 0; i < 4; i++)
   {
     wb_layer_t* layer = i ? wb_sprite_get_layer(left, "box") : wb_sprite_add_layer(left, "box", NULL);
-    wb_layer_set_vertex(layer, i, i % 2, i / 2, WB_FOLLOW_MODE_INDEPENDENT);
+    wb_layer_set_vertex(layer, i, i % 2, i / 2);
   }
   wb_sprite_set_scale(left, 40);
   wb_particle_t* drop = add(drops, 20, 40.5f, 2, -6);
