@@ -11,44 +11,18 @@
 
 #include "animation.h"
 #include <math.h>
-#include <stdlib.h>
 #include <string.h>
-
-struct wb_animation {
-  char name[WB_NAME_SIZE];
-  int layer;    // the one it moves, as a place in the sprite's list
-  float length; // in seconds
-  bool do_loop;
-
-  bool selected;
-  float start_offset; // in seconds, added to the time it is sampled at
-
-  // Its run in the sprite's list of keyframes. They are of every kind, in the order added.
-  int first_keyframe, keyframe_count;
-};
 
 static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, float time);
 static float ease(float amount, bool out, bool in);
 static float lerp(float from, float to, float amount);
 
-// ---- Create and free ----
+// ---- Create ----
 
-wb_animation_t* wb_animation_alloc(int layer, int first_keyframe)
+wb_animation_t wb_animation_make(int layer, int first_keyframe)
 {
-  wb_animation_t* self = calloc(1, sizeof(*self));
-  if (self == NULL) return NULL;
-  wb_animation_set_name(self, "Unnamed Animation");
-  self->layer = layer;
-  self->first_keyframe = first_keyframe;
-  self->length = 2.0f;
-  return self;
-}
-
-wb_animation_t* wb_animation_free(wb_animation_t* self)
-{
-  if (self == NULL) return NULL;
-  free(self);
-  return NULL;
+  return (wb_animation_t){
+      .name = "Unnamed Animation", .layer = layer, .length = 2, .first_keyframe = first_keyframe};
 }
 
 // ---- Move ----
@@ -59,7 +33,7 @@ void wb_animation_move_layer(const wb_animation_t* self, const wb_keyframes_t* k
   if (!self->selected) return;
   wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT];
   wb_animation_sample(self, keyframes, time + self->start_offset, movements);
-  wb_layer_add_movements(wb_layers_get(layers, self->layer), movements);
+  wb_layer_add_movements(wb_layers_at(layers, self->layer), movements);
 }
 
 void wb_animation_sample(const wb_animation_t* self, const wb_keyframes_t* keyframes, float time,
@@ -171,7 +145,7 @@ wb_animation_t* wb_animations_find(const wb_animations_t* animations, const char
 {
   for (int i = 0; i < wb_animations_count(animations); i++)
   {
-    wb_animation_t* animation = wb_animations_get(animations, i);
+    wb_animation_t* animation = wb_animations_at(animations, i);
     if (animation->layer == layer && wb_animation_is_named(animation, name)) return animation;
   }
   return NULL;

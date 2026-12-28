@@ -13,26 +13,7 @@
 
 #include "layer.h"
 #include <math.h>
-#include <stdlib.h>
 #include <string.h>
-
-struct wb_layer {
-  char name[WB_NAME_SIZE];
-  int parent; // its place in the list, or WB_NO_LAYER
-
-  int render_order; // lower is drawn first
-  bool hidden;      // its children still show
-
-  wb_corner_t corners[4];
-  wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]; // of the bone, from every selected animation
-  wb_matrix_t current_matrix;                    // where the last wb_layer_move_bone put the bone
-
-  // Its two or four triangles, as the mesh takes them.
-  int triangle_vertex_count;           // 6 or 12
-  wb_vertex_t triangle_positions[12];  // worked out again by every draw
-  wb_uv_t triangle_uvs[12];            // only change when the vertices do
-  const wb_colour_t* triangle_colours; // always NULL, which means white
-};
 
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner);
@@ -43,25 +24,15 @@ static wb_vertex_t middle_of(const wb_vertex_t corners[4]);
 static float distance(wb_vertex_t a, wb_vertex_t b);
 static void update_triangle_uvs(wb_layer_t* self);
 
-// ---- Create and free ----
+// ---- Create ----
 
-wb_layer_t* wb_layer_alloc(int parent)
+wb_layer_t wb_layer_make(int parent)
 {
-  wb_layer_t* self = calloc(1, sizeof(*self));
-  if (self == NULL) return NULL;
-  wb_layer_set_name(self, "Unnamed Layer");
-  self->parent = parent;
+  wb_layer_t layer = {.name = "Unnamed Layer", .parent = parent, .current_matrix = wb_matrix_identity()};
   for (int i = 0; i < 4; i++)
-    self->corners[i].follows = WB_NO_LAYER;
-  self->current_matrix = wb_matrix_identity();
-  update_triangle_uvs(self);
-  return self;
-}
-
-wb_layer_t* wb_layer_free(wb_layer_t* self)
-{
-  free(self);
-  return NULL;
+    layer.corners[i].follows = WB_NO_LAYER;
+  update_triangle_uvs(&layer);
+  return layer;
 }
 
 // ---- Move and draw ----
@@ -88,7 +59,7 @@ void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_ma
 {
   const wb_vertex_t* movements = self->movements;
   self->current_matrix = *sprite;
-  if (self->parent != WB_NO_LAYER) self->current_matrix = wb_layers_get(layers, self->parent)->current_matrix;
+  if (self->parent != WB_NO_LAYER) self->current_matrix = wb_layers_at(layers, self->parent)->current_matrix;
   wb_matrix_transform(&self->current_matrix, movements[WB_KEYFRAME_TYPE_TRANSLATION],
                       movements[WB_KEYFRAME_TYPE_ROTATION_CENTRE], movements[WB_KEYFRAME_TYPE_SCALE],
                       movements[WB_KEYFRAME_TYPE_ROTATION]);
@@ -184,7 +155,7 @@ int wb_layers_find(const wb_layers_t* layers, const char* name)
   if (name == NULL) return WB_NO_LAYER;
   for (int i = 0; i < wb_layers_count(layers); i++)
   {
-    if (strcmp(wb_layers_get(layers, i)->name, name) == 0) return i;
+    if (strcmp(wb_layers_at(layers, i)->name, name) == 0) return i;
   }
   return WB_NO_LAYER;
 }
@@ -207,7 +178,7 @@ static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner)
 {
   if (corner->follows == WB_NO_LAYER) return self->current_matrix;
-  const wb_matrix_t* other = &wb_layers_get(layers, corner->follows)->current_matrix;
+  const wb_matrix_t* other = &wb_layers_at(layers, corner->follows)->current_matrix;
   if (corner->halfway) return wb_matrix_halfway(&self->current_matrix, other);
   return *other;
 }

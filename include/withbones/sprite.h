@@ -16,7 +16,8 @@
 #include <stddef.h>
 
 // The sprite owns its layers, animations and mesh, but not the texture it is drawn with.
-// Pointers returned by the accessors are borrowed until reload or free.
+// Pointers returned by the accessors are borrowed until reload or free. Those to layers
+// also end when another layer is added.
 typedef struct wb_sprite wb_sprite_t;
 typedef struct wb_layer wb_layer_t;
 
@@ -64,6 +65,10 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self);
 void wb_sprite_render_at_point(wb_sprite_t* self, wb_texture_t* texture, wb_point_t lower_left);
 
 // ---- Build in code: layers ----
+//
+// Only keep a wb_layer_t* while you build that layer. The sprite stores its layers side by
+// side, so adding another can move them all and leave the pointer aimed at the old place.
+// Use wb_sprite_get_layer to get it again.
 
 // Layers are drawn in the order they are added, whatever their parents.
 // Pass NULL for parent_layer_name to create a top-level layer. Returns NULL if the parent
@@ -85,7 +90,8 @@ void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y);
 bool wb_sprite_follow(wb_sprite_t* self, const char* layer_name, int corner, const char* other_name,
                       bool halfway);
 // Where the layer's bone was when the sprite was last drawn, including the sprite's
-// scale. Use it to attach other things to the bone. Borrowed until the layer is freed.
+// scale. Use it to attach other things to the bone. Borrowed until
+// another layer is added, or the sprite is reloaded or freed.
 const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
 
 // ---- Build in code: animations ----

@@ -234,7 +234,7 @@ static bool write_layers(const wb_sprite_t* sprite, int parent, yyjson_mut_doc* 
   const wb_layers_t* layers = wb_sprite_get_layers(sprite);
   for (int i = 0; i < wb_layers_count(layers); i++)
   {
-    const wb_layer_t* layer = wb_layers_get(layers, i);
+    const wb_layer_t* layer = wb_layers_at(layers, i);
     if (wb_layer_get_parent(layer) != parent) continue;
 
     yyjson_mut_val* object = yyjson_mut_arr_add_obj(doc, list);
@@ -261,7 +261,7 @@ static bool write_vertices(const wb_sprite_t* sprite, const wb_layer_t* layer, y
     if (!yyjson_mut_obj_add_float(doc, object, "x", corner.position.x)) return false;
     if (!yyjson_mut_obj_add_float(doc, object, "y", corner.position.y)) return false;
     if (corner.follows == WB_NO_LAYER) continue;
-    const wb_layer_t* other = wb_layers_get(wb_sprite_get_layers(sprite), corner.follows);
+    const wb_layer_t* other = wb_layers_at(wb_sprite_get_layers(sprite), corner.follows);
     if (!yyjson_mut_obj_add_str(doc, object, "follows", wb_layer_get_name(other))) return false;
     if (corner.halfway && !yyjson_mut_obj_add_int(doc, object, "halfway", 1)) return false;
   }
@@ -274,7 +274,7 @@ static bool write_animations(const wb_sprite_t* sprite, int layer, yyjson_mut_do
   const wb_animations_t* animations = wb_sprite_get_animations(sprite);
   for (int i = 0; i < wb_animations_count(animations); i++)
   {
-    const wb_animation_t* animation = wb_animations_get(animations, i);
+    const wb_animation_t* animation = wb_animations_at(animations, i);
     if (wb_animation_get_layer(animation) != layer) continue;
 
     yyjson_mut_val* object = yyjson_mut_arr_add_obj(doc, list);

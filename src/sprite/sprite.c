@@ -68,10 +68,6 @@ wb_sprite_t* wb_sprite_alloc(void)
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self)
 {
   if (self == NULL) return NULL;
-  for (int i = 0; i < wb_layers_count(&self->layers); ++i)
-    wb_layer_free(wb_layers_get(&self->layers, i));
-  for (int i = 0; i < wb_animations_count(&self->animations); ++i)
-    wb_animation_free(wb_animations_get(&self->animations, i));
   wb_layers_free(&self->layers);
   wb_animations_free(&self->animations);
   wb_keyframes_free(&self->keyframes);
@@ -89,18 +85,18 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
 
   // Add up how the selected animations move each layer.
   for (int i = 0; i < count; i++)
-    wb_layer_clear_movements(wb_layers_get(layers, i));
+    wb_layer_clear_movements(wb_layers_at(layers, i));
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
-    wb_animation_move_layer(wb_animations_get(&self->animations, i), &self->keyframes, layers, self->time);
+    wb_animation_move_layer(wb_animations_at(&self->animations, i), &self->keyframes, layers, self->time);
 
   // Move every bone to where it should be.
   const wb_matrix_t transform = wb_matrix_scale(self->scale);
   for (int i = 0; i < count; i++)
-    wb_layer_move_bone(wb_layers_get(layers, i), layers, &transform);
+    wb_layer_move_bone(wb_layers_at(layers, i), layers, &transform);
 
   // Stretch each piece between the bones.
   for (int i = 0; i < count; i++)
-    wb_layer_place_corners(wb_layers_get(layers, i), layers);
+    wb_layer_place_corners(wb_layers_at(layers, i), layers);
 
   // Each pass adds the layers that share one render order, and finds the next order up.
   wb_mesh_remove_vertices(self->mesh);
@@ -109,7 +105,7 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
   {
     int next_order = INT_MAX;
     for (int i = 0; i < count; i++)
-      next_order = min(next_order, wb_layer_render_pass(wb_layers_get(layers, i), self->mesh, order));
+      next_order = min(next_order, wb_layer_render_pass(wb_layers_at(layers, i), self->mesh, order));
     order = next_order;
   }
   return self->mesh;
@@ -131,7 +127,7 @@ void wb_sprite_set_scale(wb_sprite_t* self, float scale)
 void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name)
 {
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
-    wb_animation_deselect(wb_animations_get(&self->animations, i));
+    wb_animation_deselect(wb_animations_at(&self->animations, i));
   wb_sprite_add_animation_selection(self, name, 0);
 }
 
@@ -140,7 +136,7 @@ void wb_sprite_add_animation_selection(wb_sprite_t* self, const char* name, floa
 {
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
   {
-    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    wb_animation_t* animation = wb_animations_at(&self->animations, i);
     if (wb_animation_is_named(animation, name)) wb_animation_select(animation, start_offset);
   }
 }
@@ -163,7 +159,7 @@ wb_layer_t* wb_sprite_get_layer(wb_sprite_t* self, const char* name)
 {
   int index = wb_layers_find(&self->layers, name);
   if (index == WB_NO_LAYER) return NULL;
-  return wb_layers_get(&self->layers, index);
+  return wb_layers_at(&self->layers, index);
 }
 
 bool wb_sprite_follow(wb_sprite_t* self, const char* layer_name, int corner, const char* other_name,
@@ -198,7 +194,7 @@ void wb_sprite_set_animation_looping(wb_sprite_t* self, const char* name, bool d
 {
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
   {
-    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    wb_animation_t* animation = wb_animations_at(&self->animations, i);
     if (wb_animation_is_named(animation, name)) wb_animation_set_looping(animation, do_loop);
   }
 }
@@ -208,7 +204,7 @@ float wb_sprite_get_animation_length(wb_sprite_t* self, const char* name)
   float length = 0;
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
   {
-    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    wb_animation_t* animation = wb_animations_at(&self->animations, i);
     if (wb_animation_is_named(animation, name)) length = fmaxf(length, wb_animation_get_length(animation));
   }
   return length;
@@ -219,7 +215,7 @@ void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float l
   if (!isfinite(length) || length <= 0) return;
   for (int i = 0; i < wb_animations_count(&self->animations); i++)
   {
-    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    wb_animation_t* animation = wb_animations_at(&self->animations, i);
     if (wb_animation_is_named(animation, name)) wb_animation_set_length(animation, length);
   }
 }
@@ -229,21 +225,19 @@ void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float l
 wb_layer_t* wb_sprite_new_layer(wb_sprite_t* self, const char* name, int parent)
 {
   if (wb_layers_find(&self->layers, name) != WB_NO_LAYER) return NULL;
-  wb_layer_t* layer = wb_layer_alloc(parent);
-  if (layer == NULL) return NULL;
-  if (!wb_layer_set_name(layer, name)) return wb_layer_free(layer);
-  if (!wb_layers_add(&self->layers, layer)) return wb_layer_free(layer);
-  return layer;
+  wb_layer_t layer = wb_layer_make(parent);
+  if (!wb_layer_set_name(&layer, name)) return NULL;
+  if (!wb_layers_add(&self->layers, layer)) return NULL;
+  return wb_layers_at(&self->layers, wb_layers_count(&self->layers) - 1);
 }
 
 wb_animation_t* wb_sprite_new_animation(wb_sprite_t* self, const char* name, int layer)
 {
   if (wb_animations_find(&self->animations, name, layer) != NULL) return NULL;
-  wb_animation_t* animation = wb_animation_alloc(layer, wb_keyframes_count(&self->keyframes));
-  if (animation == NULL) return NULL;
-  if (!wb_animation_set_name(animation, name)) return wb_animation_free(animation);
-  if (!wb_animations_add(&self->animations, animation)) return wb_animation_free(animation);
-  return animation;
+  wb_animation_t animation = wb_animation_make(layer, wb_keyframes_count(&self->keyframes));
+  if (!wb_animation_set_name(&animation, name)) return NULL;
+  if (!wb_animations_add(&self->animations, animation)) return NULL;
+  return wb_animations_at(&self->animations, wb_animations_count(&self->animations) - 1);
 }
 
 // Puts it after the animation's others, which moves along the keyframes of later animations.
@@ -253,7 +247,7 @@ bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_key
   wb_animation_grow_keyframes(animation);
   for (int i = wb_animations_count(&self->animations) - 1; i >= 0; i--)
   {
-    wb_animation_t* later = wb_animations_get(&self->animations, i);
+    wb_animation_t* later = wb_animations_at(&self->animations, i);
     if (later == animation) break;
     wb_animation_shift_keyframes(later);
   }

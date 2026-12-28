@@ -9,11 +9,6 @@
 #include <withbones/sprite.h>
 #include "storage.h"
 
-// A sprite keeps all of its layers in one list, with parents before their children. Layers
-// know each other by their place in it, so most functions here need the list as well. Only
-// the sprite adds to it.
-WB_DEFINE_ARRAY(wb_layers, wb_layer_t*)
-
 // Stands for no layer, where a place in the list is expected.
 enum { WB_NO_LAYER = -1 };
 
@@ -23,11 +18,35 @@ typedef struct {
   bool halfway;         // whether it goes between that bone and its own
 } wb_corner_t;
 
+// Only layer.c uses what is inside. It is here so that a list can hold whole layers.
+struct wb_layer {
+  char name[WB_NAME_SIZE];
+  int parent; // its place in the list, or WB_NO_LAYER
+
+  int render_order; // lower is drawn first
+  bool hidden;      // its children still show
+
+  wb_corner_t corners[4];
+  wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]; // of the bone, from every selected animation
+  wb_matrix_t current_matrix;                    // where the last wb_layer_move_bone put the bone
+
+  // Its two or four triangles, as the mesh takes them.
+  int triangle_vertex_count;           // 6 or 12
+  wb_vertex_t triangle_positions[12];  // worked out again by every draw
+  wb_uv_t triangle_uvs[12];            // only change when the vertices do
+  const wb_colour_t* triangle_colours; // always NULL, which means white
+};
+
+// A sprite keeps all of its layers in one list, with parents before their children. Layers
+// know each other by their place in it, so most functions here need the list as well. Only
+// the sprite adds to it.
+WB_DEFINE_ARRAY(wb_layers, wb_layer_t)
+
 // Returns the place of the layer with this name, or WB_NO_LAYER if there is none.
 int wb_layers_find(const wb_layers_t* layers, const char* name);
 
-wb_layer_t* wb_layer_alloc(int parent);
-wb_layer_t* wb_layer_free(wb_layer_t* self);
+// The parent is a place in the list, or WB_NO_LAYER.
+wb_layer_t wb_layer_make(int parent);
 
 // ---- The steps of a draw. Every layer finishes one before any starts the next ----
 

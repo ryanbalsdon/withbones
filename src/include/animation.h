@@ -9,10 +9,22 @@
 #include "layer.h"
 #include "storage.h"
 
-typedef struct wb_animation wb_animation_t;
+// Only animation.c uses what is inside. It is here so that a list can hold whole animations.
+typedef struct {
+  char name[WB_NAME_SIZE];
+  int layer;    // the one it moves, as a place in the sprite's list
+  float length; // in seconds
+  bool do_loop;
+
+  bool selected;
+  float start_offset; // in seconds, added to the time it is sampled at
+
+  // Its run in the sprite's list of keyframes. They are of every kind, in the order added.
+  int first_keyframe, keyframe_count;
+} wb_animation_t;
 
 // A sprite keeps the animations of all its layers in one list. Only the sprite adds to it.
-WB_DEFINE_ARRAY(wb_animations, wb_animation_t*)
+WB_DEFINE_ARRAY(wb_animations, wb_animation_t)
 
 // The keyframes of all the animations are in one list too, in the same order. Each animation
 // knows which part of it is its own.
@@ -23,8 +35,7 @@ wb_animation_t* wb_animations_find(const wb_animations_t* animations, const char
 
 // The layer is a place in the sprite's list of layers. The first keyframe is the place in
 // its list where this animation's will go.
-wb_animation_t* wb_animation_alloc(int layer, int first_keyframe);
-wb_animation_t* wb_animation_free(wb_animation_t* self);
+wb_animation_t wb_animation_make(int layer, int first_keyframe);
 
 // Moves its layer to where it is at this time. Does nothing unless it is selected.
 void wb_animation_move_layer(const wb_animation_t* self, const wb_keyframes_t* keyframes,

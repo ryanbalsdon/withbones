@@ -75,8 +75,6 @@ void tearDown(void)
 static void test_a_failed_alloc_returns_null_and_leaves_nothing_behind(void)
 {
   FAIL_AT_EVERY_POINT(wb_mesh_t, wb_mesh_alloc(), wb_mesh_free, 1);
-  FAIL_AT_EVERY_POINT(wb_animation_t, wb_animation_alloc(0, 0), wb_animation_free, 1);
-  FAIL_AT_EVERY_POINT(wb_layer_t, wb_layer_alloc(WB_NO_LAYER), wb_layer_free, 1);
   FAIL_AT_EVERY_POINT(wb_sprite_t, wb_sprite_alloc(), wb_sprite_free, 2);
   FAIL_AT_EVERY_POINT(wb_blaster_t, wb_blaster_alloc(10), wb_blaster_free, 2);
 }
@@ -107,7 +105,7 @@ static void test_a_sprite_can_run_out_of_memory_at_any_point(void)
     wb_sprite_free(sprite);
     TEST_ASSERT_EQUAL_INT(0, in_use);
   }
-  TEST_ASSERT_TRUE(worked && failures > 10);
+  TEST_ASSERT_TRUE(worked && failures >= 6);
 }
 
 int main(void)

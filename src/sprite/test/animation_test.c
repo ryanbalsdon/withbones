@@ -5,16 +5,15 @@
 
 // What one animation gives at different times, and how it is saved.
 
-static wb_animation_t* clip;
+static wb_animation_t clip;
 static wb_keyframes_t keyframes; // all of them are the clip's
 static wb_sprite_t* sprite;      // for the tests of saving
 static const wb_keyframe_type_t translation = WB_KEYFRAME_TYPE_TRANSLATION;
 
 void setUp(void)
 {
-  clip = wb_animation_alloc(0, 0);
+  clip = wb_animation_make(0, 0);
   sprite = wb_sprite_alloc();
-  TEST_ASSERT_NOT_NULL(clip);
   wb_sprite_add_layer(sprite, "body", NULL);
 }
 
@@ -22,28 +21,26 @@ void tearDown(void)
 {
   sprite = wb_sprite_free(sprite);
   wb_keyframes_free(&keyframes);
-  clip = wb_animation_free(clip);
-  TEST_ASSERT_NULL(clip);
 }
 
 // The pointer only lasts until the next few are added.
 static wb_keyframe_t* add_keyframe(int type, float time)
 {
   TEST_ASSERT_TRUE(wb_keyframes_add(&keyframes, (wb_keyframe_t){.type = type, .time = time}));
-  wb_animation_grow_keyframes(clip);
+  wb_animation_grow_keyframes(&clip);
   return wb_keyframes_at(&keyframes, wb_keyframes_count(&keyframes) - 1);
 }
 
 static void test_name_and_length_can_be_changed(void)
 {
-  TEST_ASSERT_EQUAL_STRING("Unnamed Animation", wb_animation_get_name(clip));
-  wb_animation_set_name(clip, "Name 1");
-  TEST_ASSERT_EQUAL_STRING("Name 1", wb_animation_get_name(clip));
-  wb_animation_set_name(clip, "The Second Name");
-  TEST_ASSERT_EQUAL_STRING("The Second Name", wb_animation_get_name(clip));
-  TEST_ASSERT_EQUAL_FLOAT(2, wb_animation_get_length(clip));
-  wb_animation_set_length(clip, 23.54f);
-  TEST_ASSERT_EQUAL_FLOAT(23.54f, wb_animation_get_length(clip));
+  TEST_ASSERT_EQUAL_STRING("Unnamed Animation", wb_animation_get_name(&clip));
+  wb_animation_set_name(&clip, "Name 1");
+  TEST_ASSERT_EQUAL_STRING("Name 1", wb_animation_get_name(&clip));
+  wb_animation_set_name(&clip, "The Second Name");
+  TEST_ASSERT_EQUAL_STRING("The Second Name", wb_animation_get_name(&clip));
+  TEST_ASSERT_EQUAL_FLOAT(2, wb_animation_get_length(&clip));
+  wb_animation_set_length(&clip, 23.54f);
+  TEST_ASSERT_EQUAL_FLOAT(23.54f, wb_animation_get_length(&clip));
 }
 
 // Give every channel a distinct range to catch swapped or mixed tracks.
@@ -67,35 +64,35 @@ static void assert_tracks(wb_animation_t* animation, float time, float fraction)
 static void assert_x(float expected, float time)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, &keyframes, time, values);
+  wb_animation_sample(&clip, &keyframes, time, values);
   TEST_ASSERT_FLOAT_WITHIN(1e-5f, expected, values[translation].x);
 }
 
 static void test_nonlooping_tracks_hold_their_endpoints(void)
 {
   add_tracks();
-  wb_animation_set_looping(clip, false);
-  assert_tracks(clip, -1, 0);
-  assert_tracks(clip, 0, 0);
-  assert_tracks(clip, 1, 0.5f);
-  assert_tracks(clip, 2, 1);
-  assert_tracks(clip, 3, 1);
+  wb_animation_set_looping(&clip, false);
+  assert_tracks(&clip, -1, 0);
+  assert_tracks(&clip, 0, 0);
+  assert_tracks(&clip, 1, 0.5f);
+  assert_tracks(&clip, 2, 1);
+  assert_tracks(&clip, 3, 1);
 }
 
 static void test_loop_wraps_at_duration_and_after_multiple_cycles(void)
 {
   add_tracks();
-  wb_animation_set_looping(clip, true);
-  assert_tracks(clip, 2, 0);
-  assert_tracks(clip, 3, 0.5f);
-  assert_tracks(clip, 7, 0.5f);
+  wb_animation_set_looping(&clip, true);
+  assert_tracks(&clip, 2, 0);
+  assert_tracks(&clip, 3, 0.5f);
+  assert_tracks(&clip, 7, 0.5f);
 }
 
 // X travels from 0 to 1, so its value is the fraction of the move completed.
 static float progress_at(float time)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, &keyframes, time, values);
+  wb_animation_sample(&clip, &keyframes, time, values);
   wb_vertex_t position = values[translation];
   TEST_ASSERT_EQUAL_FLOAT(-2 * position.x, position.y);
   TEST_ASSERT_EQUAL_FLOAT(4 * position.x, position.z);
@@ -129,7 +126,7 @@ static void test_unknown_kinds_of_keyframe_are_ignored(void)
   add_keyframe(WB_KEYFRAME_TYPE_COUNT, 0)->x = 5;
   add_keyframe(-1, 0)->x = 5;
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, &keyframes, 0, values);
+  wb_animation_sample(&clip, &keyframes, 0, values);
   TEST_ASSERT_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_TRANSLATION].x);
   TEST_ASSERT_EQUAL_FLOAT(1, values[WB_KEYFRAME_TYPE_SCALE].x);
 }
@@ -182,14 +179,14 @@ static void test_everything_about_an_animation_survives_a_reload(void)
 
 static void test_name_can_be_replaced_with_part_of_itself(void)
 {
-  wb_animation_set_name(clip, "dino walk");
-  wb_animation_set_name(clip, wb_animation_get_name(clip) + 5);
-  TEST_ASSERT_EQUAL_STRING("walk", wb_animation_get_name(clip));
+  wb_animation_set_name(&clip, "dino walk");
+  wb_animation_set_name(&clip, wb_animation_get_name(&clip) + 5);
+  TEST_ASSERT_EQUAL_STRING("walk", wb_animation_get_name(&clip));
 }
 
 static void test_long_animations_use_every_keyframe(void)
 {
-  wb_animation_set_length(clip, 20);
+  wb_animation_set_length(&clip, 20);
   for (int i = 0; i < 20; i++)
     add_keyframe(translation, i)->x = 3 * i;
   for (int i = 0; i < 20; i++)
@@ -199,7 +196,7 @@ static void test_long_animations_use_every_keyframe(void)
 static void test_missing_kinds_change_nothing_on_any_axis(void)
 {
   wb_vertex_t values[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(clip, &keyframes, 0, values);
+  wb_animation_sample(&clip, &keyframes, 0, values);
   TEST_ASSERT_EACH_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_TRANSLATION].data, 3);
   TEST_ASSERT_EACH_EQUAL_FLOAT(0, values[WB_KEYFRAME_TYPE_ROTATION].data, 3);
   TEST_ASSERT_EACH_EQUAL_FLOAT(1, values[WB_KEYFRAME_TYPE_SCALE].data, 3);
@@ -207,7 +204,7 @@ static void test_missing_kinds_change_nothing_on_any_axis(void)
 
 static void test_moves_can_start_late(void)
 {
-  wb_animation_set_length(clip, 4);
+  wb_animation_set_length(&clip, 4);
   add_keyframe(translation, 1)->x = 10;
   add_keyframe(translation, 3)->x = 20;
   assert_x(10, 0.5f);
@@ -232,10 +229,10 @@ static void test_loops_can_be_short_or_empty(void)
 {
   add_keyframe(translation, 0)->x = 0;
   add_keyframe(translation, 0.5f)->x = 1;
-  wb_animation_set_looping(clip, true);
-  wb_animation_set_length(clip, 0.5f);
+  wb_animation_set_looping(&clip, true);
+  wb_animation_set_length(&clip, 0.5f);
   assert_x(0.5f, 0.75f);
-  wb_animation_set_length(clip, 0);
+  wb_animation_set_length(&clip, 0);
   assert_x(1, 2);
 }
 

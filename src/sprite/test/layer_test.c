@@ -1,5 +1,6 @@
 #include "unity.h"
 #include <withbones/sprite.h>
+#include "layer.h"
 #include <stdio.h>
 
 // How layers move the layers below them. Each one is a square, so its corners are easy to predict.
@@ -29,12 +30,12 @@ void tearDown(void)
 
 static void test_layers_are_found_at_any_depth(void)
 {
-  wb_layer_t* bob = add_layer("bob", "parent", 0.5f);
-  wb_layer_t* billy = add_layer("billy", "parent", 0.5f);
-  wb_layer_t* grandchild = add_layer("bob second", "bob", 0.5f);
-  TEST_ASSERT_EQUAL_PTR(bob, wb_sprite_get_layer(sprite, "bob"));
-  TEST_ASSERT_EQUAL_PTR(billy, wb_sprite_get_layer(sprite, "billy"));
-  TEST_ASSERT_EQUAL_PTR(grandchild, wb_sprite_get_layer(sprite, "bob second"));
+  add_layer("bob", "parent", 0.5f);
+  add_layer("billy", "parent", 0.5f);
+  add_layer("bob second", "bob", 0.5f);
+  TEST_ASSERT_EQUAL_STRING("bob", wb_layer_get_name(wb_sprite_get_layer(sprite, "bob")));
+  TEST_ASSERT_EQUAL_STRING("billy", wb_layer_get_name(wb_sprite_get_layer(sprite, "billy")));
+  TEST_ASSERT_EQUAL_STRING("bob second", wb_layer_get_name(wb_sprite_get_layer(sprite, "bob second")));
   TEST_ASSERT_NULL(wb_sprite_get_layer(sprite, "joe"));
 }
 

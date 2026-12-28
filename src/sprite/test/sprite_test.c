@@ -194,10 +194,10 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void)
   TEST_ASSERT_EQUAL_FLOAT_ARRAY(uv, wb_mesh_get_uvs(mesh), 186 * 2);
 }
 
-static void test_layer_growth_preserves_pointers_and_copies_names(void)
+static void test_layer_growth_keeps_every_layer_and_copies_names(void)
 {
-  wb_layer_t* body = add_quad("body", NULL);
-  wb_layer_t* head = add_quad("head", "body");
+  wb_layer_set_render_order(add_quad("body", NULL), 7);
+  add_quad("head", "body");
   char name[32];
   for (int i = 0; i < 20; i++)
   {
@@ -206,8 +206,8 @@ static void test_layer_growth_preserves_pointers_and_copies_names(void)
     snprintf(name, sizeof(name), "child%d", i);
     add_quad(name, "body");
   }
-  TEST_ASSERT_EQUAL_PTR(body, wb_sprite_get_layer(sprite, "body"));
-  TEST_ASSERT_EQUAL_PTR(head, wb_sprite_get_layer(sprite, "head"));
+  TEST_ASSERT_EQUAL_INT(7, wb_layer_get_render_order(wb_sprite_get_layer(sprite, "body")));
+  TEST_ASSERT_EQUAL_INT(0, wb_layer_get_parent(wb_sprite_get_layer(sprite, "head")));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "root0"));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "child0"));
 }
@@ -334,7 +334,7 @@ int main(void)
   RUN_TEST(test_dino_survives_save_and_reload_exactly);
   RUN_TEST(test_save_needs_only_a_little_spare_room);
   RUN_TEST(test_save_rejects_values_json_cannot_hold);
-  RUN_TEST(test_layer_growth_preserves_pointers_and_copies_names);
+  RUN_TEST(test_layer_growth_keeps_every_layer_and_copies_names);
   RUN_TEST(test_empty_names_are_rejected);
   RUN_TEST(test_names_that_are_too_long_are_rejected);
   RUN_TEST(test_animation_length_ignores_impossible_values);

@@ -19,7 +19,8 @@ float wb_sprite_get_scale(const wb_sprite_t* self);
 
 // ---- Build ----
 //
-// The public functions find layers and animations by name. These skip the search.
+// The public functions find layers and animations by name. These skip the search. The
+// pointers only last until another layer or animation is added, because that can move them.
 
 // The parent is a place in the list of layers, or WB_NO_LAYER. Returns NULL if the name is
 // missing, too long or already taken, or if memory runs out.
