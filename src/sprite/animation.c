@@ -5,23 +5,26 @@
 // An animation says how one layer moves. It is a list of keyframes, and each one
 // holds one kind of movement, such as rotation, at one time.
 //
-// wb_animation_sample gives every kind of movement at any time, by
-// blending between the keyframes on each side of it. A kind with no keyframes
-// changes nothing. animation_controller.c combines the results when several
-// animations play together.
+// wb_animation_move_layer works out every kind of movement at any time, by blending
+// between the keyframes on each side of it. A kind with no keyframes changes nothing.
+// The layer adds up the movements when several of its animations play together.
 
 #include "animation.h"
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 #include "json.h"
-#include "storage.h"
 
 WB_DEFINE_ARRAY(keyframes, wb_keyframe_t*)
 
 struct wb_animation {
   char name[WB_NAME_SIZE];
+  int layer;    // the one it moves, as a place in the sprite's list
   float length; // in seconds
   bool do_loop;
+
+  bool selected;
+  float start_offset; // in seconds, added to the time it is sampled at
 
   keyframes_t keyframes; // of every kind, in the order they were added
 };
@@ -33,11 +36,12 @@ static bool keyframe_to_json(const wb_keyframe_t* self, yyjson_mut_doc* doc, yyj
 
 // ---- Create and free ----
 
-wb_animation_t* wb_animation_alloc(void)
+wb_animation_t* wb_animation_alloc(int layer)
 {
   wb_animation_t* self = calloc(1, sizeof(*self));
   if (self == NULL) return NULL;
   wb_animation_set_name(self, "Unnamed Animation");
+  self->layer = layer;
   self->length = 2.0f;
   return self;
 }
@@ -52,7 +56,15 @@ wb_animation_t* wb_animation_free(wb_animation_t* self)
   return NULL;
 }
 
-// ---- Sample ----
+// ---- Move ----
+
+void wb_animation_move_layer(wb_animation_t* self, const wb_layers_t* layers, float time)
+{
+  if (!self->selected) return;
+  wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT];
+  wb_animation_sample(self, time + self->start_offset, movements);
+  wb_layer_add_movements(wb_layers_get(layers, self->layer), movements);
+}
 
 void wb_animation_sample(wb_animation_t* self, float time, wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
 {
@@ -76,14 +88,22 @@ void wb_animation_sample(wb_animation_t* self, float time, wb_vertex_t movements
     // Hold the first keyframe until its time, and the last one after it.
     const wb_keyframe_t* from = before[type] != NULL ? before[type] : after[type];
     const wb_keyframe_t* to = after[type] != NULL ? after[type] : before[type];
-    movements[type] = from != NULL ? blend(from, to, time) : wb_animation_no_movement(type);
+    movements[type] = from != NULL ? blend(from, to, time) : wb_layer_no_movement(type);
   }
 }
 
-wb_vertex_t wb_animation_no_movement(wb_keyframe_type_t type)
+// ---- Select ----
+
+void wb_animation_select(wb_animation_t* self, float start_offset)
 {
-  if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = 1, .y = 1, .z = 1};
-  return (wb_vertex_t){.x = 0, .y = 0, .z = 0};
+  if (self->selected) return;
+  self->selected = true;
+  self->start_offset = start_offset;
+}
+
+void wb_animation_deselect(wb_animation_t* self)
+{
+  self->selected = false;
 }
 
 // ---- Build ----
@@ -114,6 +134,11 @@ const char* wb_animation_get_name(wb_animation_t* self)
   return self->name;
 }
 
+int wb_animation_get_layer(const wb_animation_t* self)
+{
+  return self->layer;
+}
+
 void wb_animation_set_length(wb_animation_t* self, float length)
 {
   self->length = length;
@@ -127,6 +152,23 @@ float wb_animation_get_length(wb_animation_t* self)
 void wb_animation_set_looping(wb_animation_t* self, bool do_loop)
 {
   self->do_loop = do_loop;
+}
+
+// ---- Find ----
+
+bool wb_animation_is_named(const wb_animation_t* self, const char* name)
+{
+  return name != NULL && strcmp(self->name, name) == 0;
+}
+
+wb_animation_t* wb_animations_find(const wb_animations_t* animations, const char* name, int layer)
+{
+  for (int i = 0; i < wb_animations_count(animations); i++)
+  {
+    wb_animation_t* animation = wb_animations_get(animations, i);
+    if (animation->layer == layer && wb_animation_is_named(animation, name)) return animation;
+  }
+  return NULL;
 }
 
 // ---- Load and save ----

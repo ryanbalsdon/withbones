@@ -5,10 +5,10 @@
 // A layer is a bone and a piece of the image that hangs from it. The piece has four
 // corners. A layer can have a parent, and moves with it.
 //
-// Drawing takes three steps. wb_layer_move_bone finds where the bone is. Then
-// wb_layer_place_corners stretches the piece, once every bone has moved, because a corner
-// can follow any other layer's. Last, wb_layer_render_pass adds the triangles to a mesh.
-// sprite.c keeps the list of layers and starts each step.
+// Animations say how a layer moves, and it adds up what they say. From there, drawing
+// takes three steps. wb_layer_move_bone finds where the bone is. Then wb_layer_place_corners stretches the
+// piece, once every bone has moved, because a corner can follow any other layer's. Last, wb_layer_render_pass
+// adds the triangles to a mesh. sprite.c keeps the list of layers and starts each step.
 
 #include "layer.h"
 #include <math.h>
@@ -25,13 +25,13 @@ typedef struct {
 struct wb_layer {
   char name[WB_NAME_SIZE];
   int parent; // its place in the list, or WB_NO_LAYER
-  wb_animation_controller_t* animation_controller;
 
   int render_order; // lower is drawn first
   bool hidden;      // its children still show
 
   layer_corner_t corners[4];
-  wb_matrix_t current_matrix; // where the last wb_layer_move_bone put the bone
+  wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]; // of the bone, from every selected animation
+  wb_matrix_t current_matrix;                    // where the last wb_layer_move_bone put the bone
 
   // Its two or four triangles, as the mesh takes them.
   int triangle_vertex_count;           // 6 or 12
@@ -40,6 +40,7 @@ struct wb_layer {
   const wb_colour_t* triangle_colours; // always NULL, which means white
 };
 
+static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const layer_corner_t* corner);
 static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
                               wb_vertex_t triangles[12]);
@@ -55,8 +56,6 @@ wb_layer_t* wb_layer_alloc(int parent)
   wb_layer_t* self = calloc(1, sizeof(*self));
   if (self == NULL) return NULL;
   wb_layer_set_name(self, "Unnamed Layer");
-  self->animation_controller = wb_animation_controller_alloc();
-  if (self->animation_controller == NULL) return wb_layer_free(self);
   self->parent = parent;
   for (int i = 0; i < 4; i++)
     self->corners[i].follows = WB_NO_LAYER;
@@ -67,18 +66,33 @@ wb_layer_t* wb_layer_alloc(int parent)
 
 wb_layer_t* wb_layer_free(wb_layer_t* self)
 {
-  if (self == NULL) return NULL;
-  wb_animation_controller_free(self->animation_controller);
   free(self);
   return NULL;
 }
 
 // ---- Move and draw ----
 
-void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, float time, const wb_matrix_t* sprite)
+void wb_layer_clear_movements(wb_layer_t* self)
 {
-  wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_controller_sample(self->animation_controller, time, movements);
+  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
+    self->movements[type] = wb_layer_no_movement(type);
+}
+
+void wb_layer_add_movements(wb_layer_t* self, const wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
+{
+  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
+    self->movements[type] = combine(type, self->movements[type], movements[type]);
+}
+
+wb_vertex_t wb_layer_no_movement(wb_keyframe_type_t type)
+{
+  if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = 1, .y = 1, .z = 1};
+  return (wb_vertex_t){.x = 0, .y = 0, .z = 0};
+}
+
+void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_matrix_t* sprite)
+{
+  const wb_vertex_t* movements = self->movements;
   self->current_matrix = *sprite;
   if (self->parent != WB_NO_LAYER) self->current_matrix = wb_layers_get(layers, self->parent)->current_matrix;
   wb_matrix_transform(&self->current_matrix, movements[WB_KEYFRAME_TYPE_TRANSLATION],
@@ -144,11 +158,6 @@ int wb_layer_get_parent(const wb_layer_t* self)
   return self->parent;
 }
 
-wb_animation_controller_t* wb_layer_get_controller(wb_layer_t* self)
-{
-  return self->animation_controller;
-}
-
 // ---- Find ----
 
 int wb_layers_find(const wb_layers_t* layers, const char* name)
@@ -170,9 +179,6 @@ bool wb_layer_to_json(wb_layer_t* self, const wb_layers_t* layers, yyjson_mut_do
       !yyjson_mut_obj_add_int(doc, object, "render_order", self->render_order))
     return false;
   if (self->hidden && !yyjson_mut_obj_add_int(doc, object, "hidden", 1)) return false;
-  yyjson_mut_val* controller = yyjson_mut_obj_add_obj(doc, object, "animation_controller");
-  if (controller == NULL) return false;
-  if (!wb_animation_controller_to_json(self->animation_controller, doc, controller)) return false;
 
   yyjson_mut_val* vertices = yyjson_mut_obj_add_arr(doc, object, "vertices");
   for (int i = 0; i < 4; i++)
@@ -195,12 +201,11 @@ bool wb_layer_to_json(wb_layer_t* self, const wb_layers_t* layers, yyjson_mut_do
 wb_layer_t* wb_layer_from_json(wb_layer_t* self, yyjson_val* object)
 {
   const char* name = yyjson_get_str(yyjson_obj_get(object, "name"));
-  yyjson_val* controller = yyjson_obj_get(object, "animation_controller");
-  if (!yyjson_is_obj(controller)) return NULL;
+  // Every file in the old format has these. Ignoring them would lose its animations.
+  if (yyjson_obj_get(object, "animation_controller") != NULL) return NULL;
   self->hidden = wb_yyjson_get_int(object, "hidden") != 0;
   if (!wb_layer_set_name(self, name)) return NULL;
   self->render_order = wb_yyjson_get_int(object, "render_order");
-  if (wb_animation_controller_from_json(self->animation_controller, controller) == NULL) return NULL;
 
   size_t i, count;
   yyjson_val* data;
@@ -209,8 +214,6 @@ wb_layer_t* wb_layer_from_json(wb_layer_t* self, yyjson_val* object)
     if (i >= 4) break;
     self->corners[i].position.x = wb_yyjson_get_float(data, "x");
     self->corners[i].position.y = wb_yyjson_get_float(data, "y");
-    // Older files number the bones that corners follow, and do not say which layers they mean.
-    if (yyjson_obj_get(data, "follow_mode") != NULL) return NULL;
   }
 
   update_triangle_uvs(self);
@@ -231,6 +234,15 @@ bool wb_layer_follows_from_json(wb_layer_t* self, const wb_layers_t* layers, yyj
     wb_layer_follow(self, i, other, wb_yyjson_get_int(data, "halfway") != 0);
   }
   return true;
+}
+
+// ---- Helpers for moving ----
+
+// Movements add up and scales multiply.
+static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b)
+{
+  if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = a.x * b.x, .y = a.y * b.y, .z = a.z * b.z};
+  return (wb_vertex_t){.x = a.x + b.x, .y = a.y + b.y, .z = a.z + b.z};
 }
 
 // ---- Helpers for the shape ----

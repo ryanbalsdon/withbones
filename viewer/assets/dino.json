@@ -5,30 +5,28 @@
       "name": "Main Constructor",
       "hidden": 1,
       "render_order": 0,
-      "animation_controller": {
-        "animations": [
-          {
-            "name": "Base Layout",
-            "length": 1,
-            "doLoop": 0
-          },
-          {
-            "name": "walk",
-            "length": 2,
-            "doLoop": 0
-          },
-          {
-            "name": "jump",
-            "length": 1,
-            "doLoop": 0
-          },
-          {
-            "name": "run",
-            "length": 2,
-            "doLoop": 0
-          }
-        ]
-      },
+      "animations": [
+        {
+          "name": "Base Layout",
+          "length": 1,
+          "doLoop": 0
+        },
+        {
+          "name": "walk",
+          "length": 2,
+          "doLoop": 0
+        },
+        {
+          "name": "jump",
+          "length": 1,
+          "doLoop": 0
+        },
+        {
+          "name": "run",
+          "length": 2,
+          "doLoop": 0
+        }
+      ],
       "vertices": [
         {"x": 0, "y": 1},
         {"x": 1, "y": 1},
@@ -39,66 +37,64 @@
         {
           "name": "torso",
           "render_order": 2,
-          "animation_controller": {
-            "animations": [
-              {
-                "name": "Base Layout",
-                "length": 1,
-                "doLoop": 0,
-                "keyframes": [
-                  {"x": 0.4594967, "y": 0.2779326, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                ]
-              },
-              {
-                "name": "walk",
-                "length": 2,
-                "doLoop": 0,
-                "keyframes": [
-                  {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 8, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 8, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                ]
-              },
-              {
-                "name": "jump",
-                "length": 1,
-                "doLoop": 0,
-                "keyframes": [
-                  {"x": 0, "y": 0.45, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
-                  {"x": 0, "y": -0.01, "z": 0, "time": 0.3, "easeIn": 0, "easeOut": 0, "type": 0},
-                  {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 0},
-                  {"x": 0, "y": -0.03, "z": 0, "time": 0.8, "easeIn": 1, "easeOut": 1, "type": 0},
-                  {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 0},
-                  {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                  {"x": 0, "y": 0, "z": -10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 35, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 1},
-                  {"x": 0, "y": 0, "z": -8, "time": 0.8, "easeIn": 1, "easeOut": 1, "type": 1}
-                ]
-              },
-              {
-                "name": "run",
-                "length": 2,
-                "doLoop": 0,
-                "keyframes": [
-                  {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 0},
-                  {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
-                  {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 0},
-                  {"x": 0, "y": 0.1, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
-                  {"x": 0, "y": 0.1, "z": 0, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 0},
-                  {"x": 0, "y": 0, "z": -20, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": -20, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": -20, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": -10, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                  {"x": 0, "y": 0, "z": -10, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                ]
-              }
-            ]
-          },
+          "animations": [
+            {
+              "name": "Base Layout",
+              "length": 1,
+              "doLoop": 0,
+              "keyframes": [
+                {"x": 0.4594967, "y": 0.2779326, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+              ]
+            },
+            {
+              "name": "walk",
+              "length": 2,
+              "doLoop": 0,
+              "keyframes": [
+                {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 8, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 8, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
+              ]
+            },
+            {
+              "name": "jump",
+              "length": 1,
+              "doLoop": 0,
+              "keyframes": [
+                {"x": 0, "y": 0.45, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
+                {"x": 0, "y": -0.01, "z": 0, "time": 0.3, "easeIn": 0, "easeOut": 0, "type": 0},
+                {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 0},
+                {"x": 0, "y": -0.03, "z": 0, "time": 0.8, "easeIn": 1, "easeOut": 1, "type": 0},
+                {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 0},
+                {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                {"x": 0, "y": 0, "z": -10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 35, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 1},
+                {"x": 0, "y": 0, "z": -8, "time": 0.8, "easeIn": 1, "easeOut": 1, "type": 1}
+              ]
+            },
+            {
+              "name": "run",
+              "length": 2,
+              "doLoop": 0,
+              "keyframes": [
+                {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 0},
+                {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
+                {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 0},
+                {"x": 0, "y": 0.1, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
+                {"x": 0, "y": 0.1, "z": 0, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 0},
+                {"x": 0, "y": 0, "z": -20, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": -20, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": -20, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": -10, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                {"x": 0, "y": 0, "z": -10, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
+              ]
+            }
+          ],
           "vertices": [
             {"x": 0.2640449, "y": 0.5307263},
             {"x": 0.3059805, "y": 0.6215084},
@@ -109,33 +105,31 @@
             {
               "name": "tail01",
               "render_order": 2,
-              "animation_controller": {
-                "animations": [
-                  {
-                    "name": "Base Layout",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0.2863127, "y": 0.3435754, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                    ]
-                  },
-                  {
-                    "name": "walk",
-                    "length": 2,
-                    "doLoop": 0
-                  },
-                  {
-                    "name": "jump",
-                    "length": 1,
-                    "doLoop": 0
-                  },
-                  {
-                    "name": "run",
-                    "length": 2,
-                    "doLoop": 0
-                  }
-                ]
-              },
+              "animations": [
+                {
+                  "name": "Base Layout",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0.2863127, "y": 0.3435754, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                  ]
+                },
+                {
+                  "name": "walk",
+                  "length": 2,
+                  "doLoop": 0
+                },
+                {
+                  "name": "jump",
+                  "length": 1,
+                  "doLoop": 0
+                },
+                {
+                  "name": "run",
+                  "length": 2,
+                  "doLoop": 0
+                }
+              ],
               "vertices": [
                 {"x": 0.25, "y": 0.6005586},
                 {"x": 0.2640449, "y": 0.5307263, "follows": "torso"},
@@ -146,56 +140,54 @@
                 {
                   "name": "tail02",
                   "render_order": 2,
-                  "animation_controller": {
-                    "animations": [
-                      {
-                        "name": "Base Layout",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": -0.5055042, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0.2597766, "y": 0.3379887, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                        ]
-                      },
-                      {
-                        "name": "walk",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 18, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 18, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 18, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "jump",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -17.09495, "time": 0.4, "easeIn": 0, "easeOut": 0, "type": 1},
-                          {"x": 0, "y": 0, "z": 26.14529, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -15.58657, "time": 0.9, "easeIn": 0, "easeOut": 0, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "run",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 15, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -15, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -15, "time": 1.7, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      }
-                    ]
-                  },
+                  "animations": [
+                    {
+                      "name": "Base Layout",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": -0.5055042, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0.2597766, "y": 0.3379887, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                      ]
+                    },
+                    {
+                      "name": "walk",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 18, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 18, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 18, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "jump",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -17.09495, "time": 0.4, "easeIn": 0, "easeOut": 0, "type": 1},
+                        {"x": 0, "y": 0, "z": 26.14529, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -15.58657, "time": 0.9, "easeIn": 0, "easeOut": 0, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "run",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 15, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -15, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -15, "time": 1.7, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    }
+                  ],
                   "vertices": [
                     {"x": 0.1581005, "y": 0.6039106},
                     {"x": 0.25, "y": 0.6005586, "follows": "tail01"},
@@ -206,47 +198,45 @@
                     {
                       "name": "tail03",
                       "render_order": 0,
-                      "animation_controller": {
-                        "animations": [
-                          {
-                            "name": "Base Layout",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0.1578213, "y": 0.3687149, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                            ]
-                          },
-                          {
-                            "name": "walk",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 18, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 18, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 18, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "jump",
-                            "length": 1,
-                            "doLoop": 0
-                          },
-                          {
-                            "name": "run",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 15, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1.7, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          }
-                        ]
-                      },
+                      "animations": [
+                        {
+                          "name": "Base Layout",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0.1578213, "y": 0.3687149, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                          ]
+                        },
+                        {
+                          "name": "walk",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 18, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 18, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 18, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "jump",
+                          "length": 1,
+                          "doLoop": 0
+                        },
+                        {
+                          "name": "run",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 15, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1.7, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        }
+                      ],
                       "vertices": [
                         {"x": 0.03910613, "y": 0.6625698},
                         {"x": 0.1581005, "y": 0.6039106, "follows": "tail02"},
@@ -261,33 +251,31 @@
             {
               "name": "neck01",
               "render_order": 2,
-              "animation_controller": {
-                "animations": [
-                  {
-                    "name": "Base Layout",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0.5195533, "y": 0.4441341, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                    ]
-                  },
-                  {
-                    "name": "walk",
-                    "length": 2,
-                    "doLoop": 0
-                  },
-                  {
-                    "name": "jump",
-                    "length": 1,
-                    "doLoop": 0
-                  },
-                  {
-                    "name": "run",
-                    "length": 2,
-                    "doLoop": 0
-                  }
-                ]
-              },
+              "animations": [
+                {
+                  "name": "Base Layout",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0.5195533, "y": 0.4441341, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                  ]
+                },
+                {
+                  "name": "walk",
+                  "length": 2,
+                  "doLoop": 0
+                },
+                {
+                  "name": "jump",
+                  "length": 1,
+                  "doLoop": 0
+                },
+                {
+                  "name": "run",
+                  "length": 2,
+                  "doLoop": 0
+                }
+              ],
               "vertices": [
                 {"x": 0.3059805, "y": 0.6215084, "follows": "torso"},
                 {"x": 0.4005563, "y": 0.6215084},
@@ -298,53 +286,51 @@
                 {
                   "name": "neck02",
                   "render_order": 3,
-                  "animation_controller": {
-                    "animations": [
-                      {
-                        "name": "Base Layout",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0.5069833, "y": 0.5935758, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                        ]
-                      },
-                      {
-                        "name": "walk",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 12.06704, "time": 0.5019627, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0.001962709, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 12, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "jump",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 15, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -6, "time": 0.8, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "run",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 9.050286, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 12, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      }
-                    ]
-                  },
+                  "animations": [
+                    {
+                      "name": "Base Layout",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0.5069833, "y": 0.5935758, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                      ]
+                    },
+                    {
+                      "name": "walk",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 12.06704, "time": 0.5019627, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0.001962709, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 12, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "jump",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 15, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -6, "time": 0.8, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "run",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 9.050286, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 12, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    }
+                  ],
                   "vertices": [
                     {"x": 0.3156424, "y": 0.6410614},
                     {"x": 0.9916201, "y": 0.5544693},
@@ -355,54 +341,52 @@
                     {
                       "name": "jaw",
                       "render_order": 3,
-                      "animation_controller": {
-                        "animations": [
-                          {
-                            "name": "Base Layout",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0.6326815, "y": 0.6019552, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                            ]
-                          },
-                          {
-                            "name": "walk",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 10.05584, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 10.05583, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "jump",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 32.68158, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": -8.044684, "time": 0.4, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0.2, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": -7.541877, "time": 0.9, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "run",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": -10, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": -10, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": -10, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 20, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 20, "time": 1.7, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          }
-                        ]
-                      },
+                      "animations": [
+                        {
+                          "name": "Base Layout",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0.6326815, "y": 0.6019552, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                          ]
+                        },
+                        {
+                          "name": "walk",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 10.05584, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 10.05583, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "jump",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 32.68158, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": -8.044684, "time": 0.4, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0.2, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": -7.541877, "time": 0.9, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "run",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": -10, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": -10, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": -10, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 20, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 20, "time": 1.7, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        }
+                      ],
                       "vertices": [
                         {"x": 0.3086592, "y": 0.650838},
                         {"x": 0.99581, "y": 0.5628492},
@@ -413,33 +397,31 @@
                         {
                           "name": "head",
                           "render_order": 3,
-                          "animation_controller": {
-                            "animations": [
-                              {
-                                "name": "Base Layout",
-                                "length": 1,
-                                "doLoop": 0,
-                                "keyframes": [
-                                  {"x": 0.594972, "y": 0.6843575, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                                ]
-                              },
-                              {
-                                "name": "walk",
-                                "length": 2,
-                                "doLoop": 0
-                              },
-                              {
-                                "name": "jump",
-                                "length": 1,
-                                "doLoop": 0
-                              },
-                              {
-                                "name": "run",
-                                "length": 2,
-                                "doLoop": 0
-                              }
-                            ]
-                          },
+                          "animations": [
+                            {
+                              "name": "Base Layout",
+                              "length": 1,
+                              "doLoop": 0,
+                              "keyframes": [
+                                {"x": 0.594972, "y": 0.6843575, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                              ]
+                            },
+                            {
+                              "name": "walk",
+                              "length": 2,
+                              "doLoop": 0
+                            },
+                            {
+                              "name": "jump",
+                              "length": 1,
+                              "doLoop": 0
+                            },
+                            {
+                              "name": "run",
+                              "length": 2,
+                              "doLoop": 0
+                            }
+                          ],
                           "vertices": [
                             {"x": 0.4217877, "y": 0.9916201},
                             {"x": 0.9846368, "y": 0.9972067},
@@ -456,56 +438,54 @@
             {
               "name": "arm_R_01",
               "render_order": 5,
-              "animation_controller": {
-                "animations": [
-                  {
-                    "name": "Base Layout",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0.3170393, "y": 0.4245811, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0.1494414, "y": 0.04608944, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                    ]
-                  },
-                  {
-                    "name": "walk",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 38.2123, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -30.67041, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "jump",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 75, "time": 0.4, "easeIn": 1, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": -52.62573, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -9.55309, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 2.513962, "time": 0.9, "easeIn": 1, "easeOut": 0, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "run",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": -15, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 15, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -15, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": -15, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": -30, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  }
-                ]
-              },
+              "animations": [
+                {
+                  "name": "Base Layout",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0.3170393, "y": 0.4245811, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0.1494414, "y": 0.04608944, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                  ]
+                },
+                {
+                  "name": "walk",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 38.2123, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -30.67041, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                },
+                {
+                  "name": "jump",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 75, "time": 0.4, "easeIn": 1, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": -52.62573, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -9.55309, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 2.513962, "time": 0.9, "easeIn": 1, "easeOut": 0, "type": 1}
+                  ]
+                },
+                {
+                  "name": "run",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": -15, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 15, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -15, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": -15, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": -30, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                }
+              ],
               "vertices": [
                 {"x": 0.05167598, "y": 0.08519553},
                 {"x": 0.174581, "y": 0.1284916},
@@ -516,33 +496,31 @@
                 {
                   "name": "arm_R_02",
                   "render_order": 5,
-                  "animation_controller": {
-                    "animations": [
-                      {
-                        "name": "Base Layout",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0.1131281, "y": 0.1089386, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                        ]
-                      },
-                      {
-                        "name": "walk",
-                        "length": 2,
-                        "doLoop": 0
-                      },
-                      {
-                        "name": "jump",
-                        "length": 1,
-                        "doLoop": 0
-                      },
-                      {
-                        "name": "run",
-                        "length": 2,
-                        "doLoop": 0
-                      }
-                    ]
-                  },
+                  "animations": [
+                    {
+                      "name": "Base Layout",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0.1131281, "y": 0.1089386, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                      ]
+                    },
+                    {
+                      "name": "walk",
+                      "length": 2,
+                      "doLoop": 0
+                    },
+                    {
+                      "name": "jump",
+                      "length": 1,
+                      "doLoop": 0
+                    },
+                    {
+                      "name": "run",
+                      "length": 2,
+                      "doLoop": 0
+                    }
+                  ],
                   "vertices": [
                     {"x": 0.01117318, "y": 0.2458101},
                     {"x": 0.1368715, "y": 0.2611732},
@@ -555,61 +533,59 @@
             {
               "name": "leg_R_01",
               "render_order": 4,
-              "animation_controller": {
-                "animations": [
-                  {
-                    "name": "Base Layout",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": -0.4525139, "y": 0.1103351, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0.8561453, "y": 0.2192739, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                    ]
-                  },
-                  {
-                    "name": "walk",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -25, "time": 1.501963, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "jump",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0.01, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
-                      {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 20, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 22, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 0.9833822, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "run",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 20, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 20, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 20, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": -60, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 74.4134, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  }
-                ]
-              },
+              "animations": [
+                {
+                  "name": "Base Layout",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": -0.4525139, "y": 0.1103351, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0.8561453, "y": 0.2192739, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                  ]
+                },
+                {
+                  "name": "walk",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -25, "time": 1.501963, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                },
+                {
+                  "name": "jump",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0.01, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
+                    {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 20, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 22, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 0.9833822, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                },
+                {
+                  "name": "run",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 20, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 20, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 20, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": -60, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 74.4134, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                }
+              ],
               "vertices": [
                 {"x": 0.7653632, "y": 0.25},
                 {"x": 0.9120111, "y": 0.2960894},
@@ -620,52 +596,50 @@
                 {
                   "name": "leg_R_02",
                   "render_order": 4,
-                  "animation_controller": {
-                    "animations": [
-                      {
-                        "name": "Base Layout",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0.8533527, "y": 0.135475, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                        ]
-                      },
-                      {
-                        "name": "walk",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 15, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "jump",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -15, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "run",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": -31.67601, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                          {"x": 0, "y": 0, "z": 20.61453, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1}
-                        ]
-                      }
-                    ]
-                  },
+                  "animations": [
+                    {
+                      "name": "Base Layout",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0.8533527, "y": 0.135475, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                      ]
+                    },
+                    {
+                      "name": "walk",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 15, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "jump",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -15, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "run",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": -31.67601, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                        {"x": 0, "y": 0, "z": 20.61453, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1}
+                      ]
+                    }
+                  ],
                   "vertices": [
                     {"x": 0.7779329, "y": 0.122905, "follows": "leg_R_01"},
                     {"x": 0.9441341, "y": 0.1522346, "follows": "leg_R_01"},
@@ -676,52 +650,50 @@
                     {
                       "name": "leg_R_03",
                       "render_order": 4,
-                      "animation_controller": {
-                        "animations": [
-                          {
-                            "name": "Base Layout",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0.8407816, "y": 0.08240228, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                            ]
-                          },
-                          {
-                            "name": "walk",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 15.08379, "time": 1.501963, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1.001963, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "jump",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "run",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": -29.16202, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                              {"x": 0, "y": 0, "z": 9.050278, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1}
-                            ]
-                          }
-                        ]
-                      },
+                      "animations": [
+                        {
+                          "name": "Base Layout",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0.8407816, "y": 0.08240228, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                          ]
+                        },
+                        {
+                          "name": "walk",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 15.08379, "time": 1.501963, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1.001963, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "jump",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "run",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": -29.16202, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                            {"x": 0, "y": 0, "z": 9.050278, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1}
+                          ]
+                        }
+                      ],
                       "vertices": [
                         {"x": 0.9078212, "y": 0.1298883, "follows": "leg_R_02"},
                         {"x": 0.9930168, "y": 0.1173184},
@@ -736,61 +708,59 @@
             {
               "name": "leg_L_01",
               "render_order": 1,
-              "animation_controller": {
-                "animations": [
-                  {
-                    "name": "Base Layout",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": -0.05027937, "y": 0.1536316, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0.585196, "y": 0.1969277, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                    ]
-                  },
-                  {
-                    "name": "walk",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 30, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "jump",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0.01, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
-                      {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 20, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 22, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 0.9833822, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "run",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 25, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 25, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 25, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 45, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": -32.17881, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  }
-                ]
-              },
+              "animations": [
+                {
+                  "name": "Base Layout",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": -0.05027937, "y": 0.1536316, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0.585196, "y": 0.1969277, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                  ]
+                },
+                {
+                  "name": "walk",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 30, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                },
+                {
+                  "name": "jump",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0.01, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
+                    {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 20, "time": 0.7, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 22, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 0.9833822, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                },
+                {
+                  "name": "run",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 25, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 25, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 25, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 45, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": -32.17881, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                }
+              ],
               "vertices": [
                 {"x": 0.5223464, "y": 0.2513967},
                 {"x": 0.6298883, "y": 0.2891061},
@@ -801,39 +771,37 @@
                 {
                   "name": "leg_L_02",
                   "render_order": 1,
-                  "animation_controller": {
-                    "animations": [
-                      {
-                        "name": "Base Layout",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0.5907823, "y": 0.1382681, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                        ]
-                      },
-                      {
-                        "name": "walk",
-                        "length": 2,
-                        "doLoop": 0
-                      },
-                      {
-                        "name": "jump",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": -15, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": -15, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
-                          {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "run",
-                        "length": 2,
-                        "doLoop": 0
-                      }
-                    ]
-                  },
+                  "animations": [
+                    {
+                      "name": "Base Layout",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0.5907823, "y": 0.1382681, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                      ]
+                    },
+                    {
+                      "name": "walk",
+                      "length": 2,
+                      "doLoop": 0
+                    },
+                    {
+                      "name": "jump",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": -15, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": -15, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1},
+                        {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "run",
+                      "length": 2,
+                      "doLoop": 0
+                    }
+                  ],
                   "vertices": [
                     {"x": 0.5349162, "y": 0.1256983, "follows": "leg_L_01"},
                     {"x": 0.6578212, "y": 0.1550279, "follows": "leg_L_01"},
@@ -844,52 +812,50 @@
                     {
                       "name": "leg_L_03",
                       "render_order": 1,
-                      "animation_controller": {
-                        "animations": [
-                          {
-                            "name": "Base Layout",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0.5907818, "y": 0.08798856, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                            ]
-                          },
-                          {
-                            "name": "walk",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 30.58661, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "jump",
-                            "length": 1,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1}
-                            ]
-                          },
-                          {
-                            "name": "run",
-                            "length": 2,
-                            "doLoop": 0,
-                            "keyframes": [
-                              {"x": 0, "y": 0, "z": 24.63689, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                              {"x": 0, "y": 0, "z": -35.69833, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                              {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1}
-                            ]
-                          }
-                        ]
-                      },
+                      "animations": [
+                        {
+                          "name": "Base Layout",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0.5907818, "y": 0.08798856, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                          ]
+                        },
+                        {
+                          "name": "walk",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 30.58661, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "jump",
+                          "length": 1,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 10, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": -30, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0.7, "easeIn": 1, "easeOut": 1, "type": 1}
+                          ]
+                        },
+                        {
+                          "name": "run",
+                          "length": 2,
+                          "doLoop": 0,
+                          "keyframes": [
+                            {"x": 0, "y": 0, "z": 24.63689, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                            {"x": 0, "y": 0, "z": -35.69833, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                            {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1}
+                          ]
+                        }
+                      ],
                       "vertices": [
                         {"x": 0.6410614, "y": 0.1340782, "follows": "leg_L_02"},
                         {"x": 0.7346368, "y": 0.103352},
@@ -904,56 +870,54 @@
             {
               "name": "arm_L_01",
               "render_order": 0,
-              "animation_controller": {
-                "animations": [
-                  {
-                    "name": "Base Layout",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0.3198325, "y": 0.2611734, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
-                      {"x": 0.2779328, "y": 0.1131285, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                    ]
-                  },
-                  {
-                    "name": "walk",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": -33.18435, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 42.73745, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "jump",
-                    "length": 1,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": -15.33515, "time": 0.4, "easeIn": 1, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 30, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 20.11175, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 4.2E-06, "time": 0.9, "easeIn": 1, "easeOut": 0, "type": 1}
-                    ]
-                  },
-                  {
-                    "name": "run",
-                    "length": 2,
-                    "doLoop": 0,
-                    "keyframes": [
-                      {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 60, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
-                      {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": 15, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
-                      {"x": 0, "y": 0, "z": -15, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1}
-                    ]
-                  }
-                ]
-              },
+              "animations": [
+                {
+                  "name": "Base Layout",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0.3198325, "y": 0.2611734, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 0},
+                    {"x": 0.2779328, "y": 0.1131285, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                  ]
+                },
+                {
+                  "name": "walk",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": -33.18435, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 42.73745, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                },
+                {
+                  "name": "jump",
+                  "length": 1,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": -15.33515, "time": 0.4, "easeIn": 1, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 30, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 20.11175, "time": 0.8, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 4.2E-06, "time": 0.9, "easeIn": 1, "easeOut": 0, "type": 1}
+                  ]
+                },
+                {
+                  "name": "run",
+                  "length": 2,
+                  "doLoop": 0,
+                  "keyframes": [
+                    {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 60, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
+                    {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": 15, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
+                    {"x": 0, "y": 0, "z": -15, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1}
+                  ]
+                }
+              ],
               "vertices": [
                 {"x": 0.2261236, "y": 0.1997207},
                 {"x": 0.3581461, "y": 0.150838},
@@ -964,36 +928,34 @@
                 {
                   "name": "arm_L_02",
                   "render_order": 0,
-                  "animation_controller": {
-                    "animations": [
-                      {
-                        "name": "Base Layout",
-                        "length": 1,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0.3519551, "y": 0.09078214, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
-                        ]
-                      },
-                      {
-                        "name": "walk",
-                        "length": 2,
-                        "doLoop": 0,
-                        "keyframes": [
-                          {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1}
-                        ]
-                      },
-                      {
-                        "name": "jump",
-                        "length": 1,
-                        "doLoop": 0
-                      },
-                      {
-                        "name": "run",
-                        "length": 2,
-                        "doLoop": 0
-                      }
-                    ]
-                  },
+                  "animations": [
+                    {
+                      "name": "Base Layout",
+                      "length": 1,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0.3519551, "y": 0.09078214, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 2}
+                      ]
+                    },
+                    {
+                      "name": "walk",
+                      "length": 2,
+                      "doLoop": 0,
+                      "keyframes": [
+                        {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1}
+                      ]
+                    },
+                    {
+                      "name": "jump",
+                      "length": 1,
+                      "doLoop": 0
+                    },
+                    {
+                      "name": "run",
+                      "length": 2,
+                      "doLoop": 0
+                    }
+                  ],
                   "vertices": [
                     {"x": 0.3581461, "y": 0.150838, "follows": "arm_L_01"},
                     {"x": 0.5098315, "y": 0.1452514},

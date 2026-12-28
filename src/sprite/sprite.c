@@ -11,14 +11,15 @@
 // plays the animation with that name in every layer that has one. An animation holds
 // keyframes, which say where one layer's bone is at certain times.
 //
-// All of the layers are in one list, and each one knows its parent's place in it.
+// All of the layers are in one list, and each one knows its parent's place in it. All of
+// the animations are in another, and each one knows the place of the layer it moves.
 //
 // wb_sprite_render_to_mesh does everything below, for the sprite's current time:
 //
-// 1. Sample the keyframes (animation.c). Each kind, such as rotation or scale, is
-//    blended between the keyframes on each side of the time. When several
-//    animations are selected they are combined (animation_controller.c). Movements add up
-//    and scales multiply.
+// 1. Sample the selected animations (animation.c). Each kind of movement, such as
+//    rotation or scale, is blended between the keyframes on each side of the time. When
+//    several animations move one layer, it combines them (layer.c). Movements add up and
+//    scales multiply.
 // 2. Build a matrix for each bone (layer.c). This is its parent's matrix with its
 //    own movement on top. Parents come first in the list, so theirs is ready.
 // 3. Stretch each piece between the bones (layer.c). Each corner can stick to its
@@ -31,6 +32,7 @@
 // OpenGL.
 
 #include <withbones/sprite.h>
+#include "animation.h"
 #include "layer.h"
 #include "json.h"
 #include <limits.h>
@@ -38,9 +40,10 @@
 #include <stdlib.h>
 
 struct wb_sprite {
-  wb_layers_t layers; // of every tree, with parents before their children
-  float scale;        // the size of the whole picture
-  float time;         // in seconds
+  wb_layers_t layers;         // of every tree, with parents before their children
+  wb_animations_t animations; // of every layer
+  float scale;                // the size of the whole picture
+  float time;                 // in seconds
 
   // What the last draw made. Callers only borrow it. The sprite keeps it so that the
   // next draw can use the same memory, and so that wb_sprite_free can free it.
@@ -49,13 +52,15 @@ struct wb_sprite {
 
 static wb_sprite_t* read_sprite(wb_sprite_t* self, yyjson_val* object);
 static bool read_layer(wb_sprite_t* self, yyjson_val* object, int parent);
+static bool read_animations(wb_sprite_t* self, yyjson_val* object, int layer);
 static bool read_follows(wb_sprite_t* self, yyjson_val* object);
 static bool write_sprite(wb_sprite_t* self, yyjson_mut_doc* doc);
 static bool write_layers(wb_sprite_t* self, int parent, yyjson_mut_doc* doc, yyjson_mut_val* list);
+static bool write_animations(wb_sprite_t* self, int layer, yyjson_mut_doc* doc, yyjson_mut_val* list);
 static bool is_usable_name(const char* name);
-static wb_animation_controller_t* controller_at(wb_sprite_t* self, int layer);
 static wb_layer_t* new_layer(wb_sprite_t* self, int parent);
-static void free_layers(wb_sprite_t* self);
+static wb_animation_t* new_animation(wb_sprite_t* self, int layer);
+static void free_contents(wb_sprite_t* self);
 static int min(int a, int b);
 
 // ---- Create and free ----
@@ -73,7 +78,7 @@ wb_sprite_t* wb_sprite_alloc(void)
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self)
 {
   if (self == NULL) return NULL;
-  free_layers(self);
+  free_contents(self);
   wb_mesh_free(self->mesh);
   free(self);
   return NULL;
@@ -86,10 +91,16 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
   const wb_layers_t* layers = &self->layers;
   int count = wb_layers_count(layers);
 
+  // Add up how the selected animations move each layer.
+  for (int i = 0; i < count; i++)
+    wb_layer_clear_movements(wb_layers_get(layers, i));
+  for (int i = 0; i < wb_animations_count(&self->animations); i++)
+    wb_animation_move_layer(wb_animations_get(&self->animations, i), layers, self->time);
+
   // Move every bone to where it should be.
   const wb_matrix_t transform = wb_matrix_scale(self->scale);
   for (int i = 0; i < count; i++)
-    wb_layer_move_bone(wb_layers_get(layers, i), layers, self->time, &transform);
+    wb_layer_move_bone(wb_layers_get(layers, i), layers, &transform);
 
   // Stretch each piece between the bones.
   for (int i = 0; i < count; i++)
@@ -123,15 +134,19 @@ void wb_sprite_set_scale(wb_sprite_t* self, float scale)
 // Plays this animation and no others.
 void wb_sprite_reset_animation_selection(wb_sprite_t* self, const char* name)
 {
-  for (int i = 0; i < wb_layers_count(&self->layers); ++i)
-    wb_animation_controller_reset_selection(controller_at(self, i), name);
+  for (int i = 0; i < wb_animations_count(&self->animations); i++)
+    wb_animation_deselect(wb_animations_get(&self->animations, i));
+  wb_sprite_add_animation_selection(self, name, 0);
 }
 
 // Plays this animation together with the ones already selected.
 void wb_sprite_add_animation_selection(wb_sprite_t* self, const char* name, float start_offset)
 {
-  for (int i = 0; i < wb_layers_count(&self->layers); ++i)
-    wb_animation_controller_add_selection(controller_at(self, i), name, start_offset);
+  for (int i = 0; i < wb_animations_count(&self->animations); i++)
+  {
+    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    if (wb_animation_is_named(animation, name)) wb_animation_select(animation, start_offset);
+  }
 }
 
 // ---- Build ----
@@ -174,20 +189,22 @@ bool wb_sprite_follow(wb_sprite_t* self, const char* layer_name, int corner, con
 wb_animation_t* wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name)
 {
   if (!is_usable_name(name)) return NULL;
-  wb_layer_t* layer = wb_sprite_get_layer(self, layer_name);
-  if (layer == NULL) return NULL;
-  wb_animation_controller_t* controller = wb_layer_get_controller(layer);
-  if (wb_animation_controller_get_animation(controller, name) != NULL) return NULL;
-  return wb_animation_controller_new_animation(controller, name);
+  int layer = wb_layers_find(&self->layers, layer_name);
+  if (layer == WB_NO_LAYER) return NULL;
+  if (wb_animations_find(&self->animations, name, layer) != NULL) return NULL;
+  wb_animation_t* animation = new_animation(self, layer);
+  if (animation == NULL) return NULL;
+  wb_animation_set_name(animation, name);
+  return animation;
 }
 
 float wb_sprite_get_animation_length(wb_sprite_t* self, const char* name)
 {
   float length = 0;
-  for (int i = 0; i < wb_layers_count(&self->layers); i++)
+  for (int i = 0; i < wb_animations_count(&self->animations); i++)
   {
-    wb_animation_t* animation = wb_animation_controller_get_animation(controller_at(self, i), name);
-    if (animation != NULL) length = fmaxf(length, wb_animation_get_length(animation));
+    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    if (wb_animation_is_named(animation, name)) length = fmaxf(length, wb_animation_get_length(animation));
   }
   return length;
 }
@@ -195,10 +212,10 @@ float wb_sprite_get_animation_length(wb_sprite_t* self, const char* name)
 void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float length)
 {
   if (!isfinite(length) || length <= 0) return;
-  for (int i = 0; i < wb_layers_count(&self->layers); i++)
+  for (int i = 0; i < wb_animations_count(&self->animations); i++)
   {
-    wb_animation_t* animation = wb_animation_controller_get_animation(controller_at(self, i), name);
-    if (animation != NULL) wb_animation_set_length(animation, length);
+    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    if (wb_animation_is_named(animation, name)) wb_animation_set_length(animation, length);
   }
 }
 
@@ -260,11 +277,12 @@ static wb_sprite_t* read_sprite(wb_sprite_t* self, yyjson_val* object)
   yyjson_arr_foreach(list, i, count, data) worked = worked && read_follows(&loaded, data);
   if (!worked)
   {
-    free_layers(&loaded);
+    free_contents(&loaded);
     return NULL;
   }
-  free_layers(self);
+  free_contents(self);
   self->layers = loaded.layers;
+  self->animations = loaded.animations;
   self->scale = wb_yyjson_get_float(object, "scale");
   self->time = 0;
   return self;
@@ -279,12 +297,29 @@ static bool read_layer(wb_sprite_t* self, yyjson_val* object, int parent)
   if (wb_layer_from_json(layer, object) == NULL) return false;
   // Corners find the layers they follow by name, so no two can share one.
   if (wb_layers_find(&self->layers, wb_layer_get_name(layer)) != index) return false;
+  if (!read_animations(self, object, index)) return false;
 
   size_t i, count;
   yyjson_val* child;
   yyjson_arr_foreach(yyjson_obj_get(object, "children"), i, count, child)
   {
     if (!read_layer(self, child, index)) return false;
+  }
+  return true;
+}
+
+// Reads one layer's animations. The object is the layer's.
+static bool read_animations(wb_sprite_t* self, yyjson_val* object, int layer)
+{
+  size_t i, count;
+  yyjson_val* data;
+  yyjson_arr_foreach(yyjson_obj_get(object, "animations"), i, count, data)
+  {
+    const char* name = yyjson_get_str(yyjson_obj_get(data, "name"));
+    if (wb_animations_find(&self->animations, name, layer) != NULL) return false;
+    wb_animation_t* animation = new_animation(self, layer);
+    if (animation == NULL) return false;
+    if (wb_animation_from_json(animation, data) == NULL) return false;
   }
   return true;
 }
@@ -324,7 +359,22 @@ static bool write_layers(wb_sprite_t* self, int parent, yyjson_mut_doc* doc, yyj
     yyjson_mut_val* object = yyjson_mut_arr_add_obj(doc, list);
     if (object == NULL) return false;
     if (!wb_layer_to_json(layer, &self->layers, doc, object)) return false;
+    if (!write_animations(self, i, doc, yyjson_mut_obj_add_arr(doc, object, "animations"))) return false;
     if (!write_layers(self, i, doc, yyjson_mut_obj_add_arr(doc, object, "children"))) return false;
+  }
+  return true;
+}
+
+static bool write_animations(wb_sprite_t* self, int layer, yyjson_mut_doc* doc, yyjson_mut_val* list)
+{
+  if (list == NULL) return false;
+  for (int i = 0; i < wb_animations_count(&self->animations); i++)
+  {
+    wb_animation_t* animation = wb_animations_get(&self->animations, i);
+    if (wb_animation_get_layer(animation) != layer) continue;
+    yyjson_mut_val* object = yyjson_mut_arr_add_obj(doc, list);
+    if (object == NULL) return false;
+    if (!wb_animation_to_json(animation, doc, object)) return false;
   }
   return true;
 }
@@ -335,11 +385,6 @@ static bool is_usable_name(const char* name)
   return strlen(name) < WB_NAME_SIZE;
 }
 
-static wb_animation_controller_t* controller_at(wb_sprite_t* self, int layer)
-{
-  return wb_layer_get_controller(wb_layers_get(&self->layers, layer));
-}
-
 static wb_layer_t* new_layer(wb_sprite_t* self, int parent)
 {
   wb_layer_t* layer = wb_layer_alloc(parent);
@@ -348,11 +393,22 @@ static wb_layer_t* new_layer(wb_sprite_t* self, int parent)
   return layer;
 }
 
-static void free_layers(wb_sprite_t* self)
+static wb_animation_t* new_animation(wb_sprite_t* self, int layer)
+{
+  wb_animation_t* animation = wb_animation_alloc(layer);
+  if (animation == NULL) return NULL;
+  if (!wb_animations_add(&self->animations, animation)) return wb_animation_free(animation);
+  return animation;
+}
+
+static void free_contents(wb_sprite_t* self)
 {
   for (int i = 0; i < wb_layers_count(&self->layers); ++i)
     wb_layer_free(wb_layers_get(&self->layers, i));
+  for (int i = 0; i < wb_animations_count(&self->animations); ++i)
+    wb_animation_free(wb_animations_get(&self->animations, i));
   wb_layers_free(&self->layers);
+  wb_animations_free(&self->animations);
 }
 
 static int min(int a, int b)

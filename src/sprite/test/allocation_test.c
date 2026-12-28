@@ -46,7 +46,6 @@ static void test_free(void* memory)
 #define free test_free
 #include "../mesh.c"
 #include "../animation.c"
-#include "../animation_controller.c"
 #include "../layer.c"
 #include "../sprite.c"
 #include "../../particles/blaster.c"
@@ -75,10 +74,8 @@ void tearDown(void)
 static void test_a_failed_alloc_returns_null_and_leaves_nothing_behind(void)
 {
   FAIL_AT_EVERY_POINT(wb_mesh_t, wb_mesh_alloc(), wb_mesh_free, 1);
-  FAIL_AT_EVERY_POINT(wb_animation_t, wb_animation_alloc(), wb_animation_free, 1);
-  FAIL_AT_EVERY_POINT(wb_animation_controller_t, wb_animation_controller_alloc(),
-                      wb_animation_controller_free, 1);
-  FAIL_AT_EVERY_POINT(wb_layer_t, wb_layer_alloc(WB_NO_LAYER), wb_layer_free, 2);
+  FAIL_AT_EVERY_POINT(wb_animation_t, wb_animation_alloc(0), wb_animation_free, 1);
+  FAIL_AT_EVERY_POINT(wb_layer_t, wb_layer_alloc(WB_NO_LAYER), wb_layer_free, 1);
   FAIL_AT_EVERY_POINT(wb_sprite_t, wb_sprite_alloc(), wb_sprite_free, 2);
   FAIL_AT_EVERY_POINT(wb_blaster_t, wb_blaster_alloc(10), wb_blaster_free, 2);
 }

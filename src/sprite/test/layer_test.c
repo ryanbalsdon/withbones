@@ -161,8 +161,7 @@ static void test_reload_preserves_hierarchy_tracks_and_geometry(void)
 static wb_sprite_t* load_layer(const char* details)
 {
   char text[1024];
-  snprintf(text, sizeof(text),
-           "{\"scale\": 1, \"layers\": [{\"name\": \"only\", \"animation_controller\": {}, %s}]}", details);
+  snprintf(text, sizeof(text), "{\"scale\": 1, \"layers\": [{\"name\": \"only\", %s}]}", details);
   return wb_sprite_load(sprite, text);
 }
 

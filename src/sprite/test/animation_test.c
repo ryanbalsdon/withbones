@@ -9,8 +9,8 @@ static const wb_keyframe_type_t translation = WB_KEYFRAME_TYPE_TRANSLATION;
 
 void setUp(void)
 {
-  clip = wb_animation_alloc();
-  copy = wb_animation_alloc();
+  clip = wb_animation_alloc(0);
+  copy = wb_animation_alloc(0);
   TEST_ASSERT_NOT_NULL(clip);
   TEST_ASSERT_NOT_NULL(copy);
 }

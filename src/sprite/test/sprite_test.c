@@ -66,8 +66,8 @@ static void test_animation_requires_existing_layer_and_unique_track(void)
   wb_animation_t* move = add_moving_body();
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "missing"));
   TEST_ASSERT_NULL(wb_sprite_add_animation(sprite, "move", "body"));
-  wb_animation_controller_t* controller = wb_layer_get_controller(wb_sprite_get_layer(sprite, "body"));
-  TEST_ASSERT_EQUAL_PTR(move, wb_animation_controller_get_animation(controller, "move"));
+  wb_sprite_set_animation_length(sprite, "move", 7);
+  TEST_ASSERT_EQUAL_FLOAT(7, wb_animation_get_length(move)); // the first one is still there
 }
 
 static void test_duration_includes_and_updates_descendant_tracks(void)
@@ -134,22 +134,24 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "{\"layers\": []}",
       "{layers=[{name='old format'; animation_controller={};};];};",
       "{\"scale\": 1}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"no controller\"}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": 1, \"animation_controller\": {}}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"old format\", \"animation_controller\": {}, "
-      "\"vertices\": [{\"follow_mode\": 0}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"lost\", \"animation_controller\": {}, "
+      "{\"scale\": 1, \"layers\": [{\"render_order\": 1}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": 1}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"old format\", \"animation_controller\": {\"animations\": "
+      "[]}}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"lost\", "
       "\"vertices\": [{\"follows\": \"nobody\"}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"not a name\", \"animation_controller\": {}, "
+      "{\"scale\": 1, \"layers\": [{\"name\": \"not a name\", "
       "\"vertices\": [{\"follows\": 1}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"twin\", \"animation_controller\": {}, "
-      "\"children\": [{\"name\": \"twin\", \"animation_controller\": {}}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"twin\", "
+      "\"children\": [{\"name\": \"twin\"}]}]}",
       "{\"scale\": 1, \"layers\": [{\"name\": \"a layer name that is far too long\", "
-      "\"animation_controller\": {}}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animation_controller\": {\"animations\": "
-      "[{\"name\": \"an animation name that is too long\"}]}}]}",
-      "{\"layers\": [{\"name\": \"no scale\", \"animation_controller\": {}}]}",
-      "{\"scale\": 1, \"name\": \"a layer on its own\", \"animation_controller\": {}}",
+      "\"render_order\": 1}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animations\": "
+      "[{\"name\": \"an animation name that is too long\"}]}]}",
+      "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animations\": "
+      "[{\"name\": \"twin\"}, {\"name\": \"twin\"}]}]}",
+      "{\"layers\": [{\"name\": \"no scale\"}]}",
+      "{\"scale\": 1, \"name\": \"a layer on its own\"}",
   };
   for (size_t i = 0; i < sizeof(invalid) / sizeof(*invalid); i++)
   {
