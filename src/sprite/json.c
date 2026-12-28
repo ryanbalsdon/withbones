@@ -24,6 +24,7 @@
 #include "sprite.h"
 
 static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object);
+static void count_layers(yyjson_val* layers, wb_sprite_counts_t* counts);
 static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent);
 static void read_vertices(wb_layer_t* layer, yyjson_val* list);
 static bool read_animation(wb_sprite_t* sprite, yyjson_val* object, int layer);
@@ -98,6 +99,10 @@ static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object)
   if (!yyjson_is_num(yyjson_obj_get(object, "scale"))) return false;
   wb_sprite_set_scale(sprite, get_float(object, "scale"));
 
+  wb_sprite_counts_t counts = {0};
+  count_layers(layers, &counts);
+  if (!wb_sprite_reserve(sprite, counts)) return false;
+
   size_t i, count;
   yyjson_val* layer;
   yyjson_arr_foreach(layers, i, count, layer)
@@ -110,6 +115,27 @@ static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object)
     if (!read_follows(sprite, layer)) return false;
   }
   return true;
+}
+
+// Adds what is in these layers and everything below them. yyjson already knows how long each
+// list is, so this does not look at any keyframes.
+static void count_layers(yyjson_val* layers, wb_sprite_counts_t* counts)
+{
+  counts->layers += yyjson_arr_size(layers);
+  size_t i, layer_count;
+  yyjson_val* layer;
+  yyjson_arr_foreach(layers, i, layer_count, layer)
+  {
+    yyjson_val* animations = yyjson_obj_get(layer, "animations");
+    counts->animations += yyjson_arr_size(animations);
+    size_t j, animation_count;
+    yyjson_val* animation;
+    yyjson_arr_foreach(animations, j, animation_count, animation)
+    {
+      counts->keyframes += yyjson_arr_size(yyjson_obj_get(animation, "keyframes"));
+    }
+    count_layers(yyjson_obj_get(layer, "children"), counts);
+  }
 }
 
 // Reads a layer and everything below it. That puts parents first in the sprite's list.

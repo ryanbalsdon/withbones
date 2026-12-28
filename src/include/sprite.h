@@ -22,6 +22,14 @@ float wb_sprite_get_scale(const wb_sprite_t* self);
 // The public functions find layers and animations by name. These skip the search. The
 // pointers only last until another layer or animation is added, because that can move them.
 
+typedef struct {
+  int layers, animations, keyframes;
+} wb_sprite_counts_t;
+
+// Makes room for this many of each, so that the lists don't have to grow while they fill.
+// Returns false if memory runs out.
+bool wb_sprite_reserve(wb_sprite_t* self, wb_sprite_counts_t counts);
+
 // The parent is a place in the list of layers, or WB_NO_LAYER. Returns NULL if the name is
 // missing, too long or already taken, or if memory runs out.
 wb_layer_t* wb_sprite_new_layer(wb_sprite_t* self, const char* name, int parent);

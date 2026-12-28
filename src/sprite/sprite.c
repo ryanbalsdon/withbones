@@ -222,6 +222,13 @@ void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float l
 
 // ---- For the rest of the library ----
 
+bool wb_sprite_reserve(wb_sprite_t* self, wb_sprite_counts_t counts)
+{
+  if (!wb_layers_reserve(&self->layers, counts.layers)) return false;
+  if (!wb_animations_reserve(&self->animations, counts.animations)) return false;
+  return wb_keyframes_reserve(&self->keyframes, counts.keyframes);
+}
+
 wb_layer_t* wb_sprite_new_layer(wb_sprite_t* self, const char* name, int parent)
 {
   if (wb_layers_find(&self->layers, name) != WB_NO_LAYER) return NULL;

@@ -15,7 +15,8 @@
 //   int numbers_count(&array)
 //   int numbers_get(&array, index)         a copy of one item, below the count
 //   int* numbers_at(&array, index)         a pointer to it, for items too big to copy
-//   bool numbers_add(&array, number)       false if memory runs out
+//   bool numbers_reserve(&array, count)    makes room for this many, false if memory runs out
+//   bool numbers_add(&array, number)       makes more room if it needs to, and so can fail too
 //   bool numbers_insert(&array, index, number)  the same, but before the one at the index
 //   void numbers_shrink_to(&array, count)  drops the items after this many
 //   void numbers_free(&array)              leaves it empty and ready to use again
@@ -49,17 +50,23 @@
     array->count = count;                                                                                    \
   }                                                                                                          \
                                                                                                              \
+  static inline bool name##_reserve(name##_t* array, int capacity)                                           \
+  {                                                                                                          \
+    if (capacity <= array->capacity) return true;                                                            \
+    if ((size_t)capacity > SIZE_MAX / sizeof(item_t)) return false;                                          \
+    item_t* items = realloc(array->items, capacity * sizeof(item_t));                                        \
+    if (items == NULL) return false;                                                                         \
+    array->items = items;                                                                                    \
+    array->capacity = capacity;                                                                              \
+    return true;                                                                                             \
+  }                                                                                                          \
+                                                                                                             \
   static inline bool name##_add(name##_t* array, item_t item)                                                \
   {                                                                                                          \
     if (array->count == array->capacity)                                                                     \
     {                                                                                                        \
       if (array->capacity > INT_MAX / 2) return false;                                                       \
-      int capacity = array->capacity > 0 ? array->capacity * 2 : 4;                                          \
-      if ((size_t)capacity > SIZE_MAX / sizeof(item_t)) return false;                                        \
-      item_t* items = realloc(array->items, capacity * sizeof(item_t));                                      \
-      if (items == NULL) return false;                                                                       \
-      array->items = items;                                                                                  \
-      array->capacity = capacity;                                                                            \
+      if (!name##_reserve(array, array->capacity > 0 ? array->capacity * 2 : 4)) return false;               \
     }                                                                                                        \
     array->items[array->count++] = item;                                                                     \
     return true;                                                                                             \

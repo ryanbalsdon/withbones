@@ -108,10 +108,35 @@ static void test_a_sprite_can_run_out_of_memory_at_any_point(void)
   TEST_ASSERT_TRUE(worked && failures >= 6);
 }
 
+// Each list holds more than four things, so any that had to grow would take extra allocations.
+static void test_loading_allocates_each_list_once(void)
+{
+  static const char text[] =
+      "{\"scale\": 2, \"layers\": [{\"name\": \"a\", \"children\": [{\"name\": \"b\", \"animations\": ["
+      "{\"name\": \"1\", \"keyframes\": [{}, {}, {}]}, {\"name\": \"2\"}, {\"name\": \"3\"}]}, "
+      "{\"name\": \"c\", \"children\": [{\"name\": \"d\", \"animations\": ["
+      "{\"name\": \"1\", \"keyframes\": [{}, {}, {}]}, {\"name\": \"2\"}]}]}]}, {\"name\": \"e\"}]}";
+  const int needed = 6; // the parsed text, a sprite, its mesh and three lists
+  for (int i = 0; i <= needed; i++)
+  {
+    until_failure = 100;
+    wb_sprite_t* sprite = wb_sprite_alloc();
+    wb_sprite_add_layer(sprite, "kept", NULL);
+    until_failure = i;
+    bool loaded = wb_sprite_load(sprite, text) != NULL;
+    TEST_ASSERT_EQUAL(i == needed, loaded);
+    TEST_ASSERT_EQUAL(!loaded, wb_sprite_get_layer(sprite, "kept") != NULL);
+    TEST_ASSERT_EQUAL(loaded, wb_sprite_get_layer(sprite, "e") != NULL);
+    wb_sprite_free(sprite);
+    TEST_ASSERT_EQUAL_INT(0, in_use);
+  }
+}
+
 int main(void)
 {
   UNITY_BEGIN();
   RUN_TEST(test_a_failed_alloc_returns_null_and_leaves_nothing_behind);
   RUN_TEST(test_a_sprite_can_run_out_of_memory_at_any_point);
+  RUN_TEST(test_loading_allocates_each_list_once);
   return UNITY_END();
 }
