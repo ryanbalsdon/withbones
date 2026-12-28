@@ -21,6 +21,8 @@ struct wb_sprite {
   // What the last draw made. Callers only borrow it. The sprite keeps it so that the
   // next draw can use the same memory, and so that wb_sprite_free can free it.
   wb_mesh_t* mesh;
+
+  char load_error[256]; // why the last load failed, or empty if it worked
 };
 
 // ---- Look inside ----

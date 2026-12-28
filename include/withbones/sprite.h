@@ -34,6 +34,12 @@ wb_sprite_t* wb_sprite_free(wb_sprite_t* self);
 // wb_sprite_save writes them. src/sprite/json.c shows what is in it. A failed load returns
 // NULL and leaves the sprite unchanged.
 wb_sprite_t* wb_sprite_load(wb_sprite_t* self, const char* text);
+// Says what was wrong with the text the last time a load failed, and where. For example:
+//
+//   layer "hand": vertices[2]: "u" is missing
+//
+// It is empty if the last load worked. Borrowed until the next load or free.
+const char* wb_sprite_get_load_error(const wb_sprite_t* self);
 // Writes null-terminated JSON and returns its length without the terminator.
 // Writing needs temporary room after the text. Allow an extra 1 KB, plus six
 // times the longest name and 32 bytes per level of nested layers.

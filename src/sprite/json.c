@@ -22,25 +22,134 @@
 // Every vertex needs its "u" and "v". Other numbers count as zero if they are missing. Lists
 // with nothing in them are left out, apart from the first "layers".
 //
+// Anything else is an error, because ignoring a misspelled key would draw the wrong picture.
+// wb_sprite_get_load_error says what is wrong and where. The function that finds a problem
+// describes it, and each one that called it adds the part it was reading to the front.
+//
 // The functions that read and write each part are in the same order as the text.
 
 #include "json.h"
+#include <limits.h>
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "sprite.h"
 
+// ---- What each part can hold ----
+
+typedef enum { NUMBER, WHOLE_NUMBER, YES_OR_NO, TEXT, LIST, OBJECT } kind_t;
+
+typedef struct {
+  const char* key;
+  kind_t kind;
+  bool is_required;
+} field_t;
+
+enum { SPRITE_SCALE, SPRITE_LAYERS, SPRITE_FIELDS };
+static const field_t sprite_fields[] = {
+    [SPRITE_SCALE] = {"scale", NUMBER, true},
+    [SPRITE_LAYERS] = {"layers", LIST, true},
+};
+
+enum {
+  LAYER_NAME,
+  LAYER_HIDDEN,
+  LAYER_RENDER_ORDER,
+  LAYER_VERTICES,
+  LAYER_LAYOUT,
+  LAYER_ANIMATIONS,
+  LAYER_CHILDREN,
+  LAYER_FIELDS
+};
+static const field_t layer_fields[] = {
+    [LAYER_NAME] = {"name", TEXT, true},
+    [LAYER_HIDDEN] = {"hidden", YES_OR_NO},
+    [LAYER_RENDER_ORDER] = {"render_order", WHOLE_NUMBER},
+    [LAYER_VERTICES] = {"vertices", LIST},
+    [LAYER_LAYOUT] = {"layout", OBJECT},
+    [LAYER_ANIMATIONS] = {"animations", LIST},
+    [LAYER_CHILDREN] = {"children", LIST},
+};
+
+enum { VERTEX_X, VERTEX_Y, VERTEX_U, VERTEX_V, VERTEX_FOLLOWS, VERTEX_HALFWAY, VERTEX_FIELDS };
+static const field_t vertex_fields[] = {
+    [VERTEX_X] = {"x", NUMBER},           [VERTEX_Y] = {"y", NUMBER},
+    [VERTEX_U] = {"u", NUMBER, true},     [VERTEX_V] = {"v", NUMBER, true},
+    [VERTEX_FOLLOWS] = {"follows", TEXT}, [VERTEX_HALFWAY] = {"halfway", YES_OR_NO},
+};
+
+enum { LAYOUT_PIVOT, LAYOUT_POSITION, LAYOUT_ROTATION, LAYOUT_FIELDS };
+static const field_t layout_fields[] = {
+    [LAYOUT_PIVOT] = {"pivot", OBJECT},
+    [LAYOUT_POSITION] = {"position", OBJECT},
+    [LAYOUT_ROTATION] = {"rotation", NUMBER},
+};
+
+enum { POINT_X, POINT_Y, POINT_FIELDS };
+static const field_t point_fields[] = {
+    [POINT_X] = {"x", NUMBER},
+    [POINT_Y] = {"y", NUMBER},
+};
+
+enum { ANIMATION_NAME, ANIMATION_LENGTH, ANIMATION_LOOPS, ANIMATION_KEYFRAMES, ANIMATION_FIELDS };
+static const field_t animation_fields[] = {
+    [ANIMATION_NAME] = {"name", TEXT, true},
+    [ANIMATION_LENGTH] = {"length", NUMBER},
+    [ANIMATION_LOOPS] = {"doLoop", YES_OR_NO},
+    [ANIMATION_KEYFRAMES] = {"keyframes", LIST},
+};
+
+enum {
+  KEYFRAME_X,
+  KEYFRAME_Y,
+  KEYFRAME_Z,
+  KEYFRAME_TIME,
+  KEYFRAME_EASE_IN,
+  KEYFRAME_EASE_OUT,
+  KEYFRAME_TYPE,
+  KEYFRAME_FIELDS
+};
+static const field_t keyframe_fields[] = {
+    [KEYFRAME_X] = {"x", NUMBER},
+    [KEYFRAME_Y] = {"y", NUMBER},
+    [KEYFRAME_Z] = {"z", NUMBER},
+    [KEYFRAME_TIME] = {"time", NUMBER},
+    [KEYFRAME_EASE_IN] = {"easeIn", YES_OR_NO},
+    [KEYFRAME_EASE_OUT] = {"easeOut", YES_OR_NO},
+    [KEYFRAME_TYPE] = {"type", WHOLE_NUMBER},
+};
+
 static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object);
 static void count_layers(yyjson_val* layers, wb_sprite_counts_t* counts);
+static bool read_layers(wb_sprite_t* sprite, yyjson_val* list, int parent);
 static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent);
-static bool read_vertices(wb_layer_t* layer, yyjson_val* list);
-static wb_layout_t read_layout(yyjson_val* object);
-static wb_point_t read_point(yyjson_val* object);
+static bool read_vertices(wb_sprite_t* sprite, wb_layer_t* layer, yyjson_val* list);
+static bool read_layout(wb_sprite_t* sprite, wb_layer_t* layer, yyjson_val* object);
+static bool read_point(wb_sprite_t* sprite, yyjson_val* object, wb_point_t* point);
 static bool read_animation(wb_sprite_t* sprite, yyjson_val* object, int layer);
-static wb_keyframe_t read_keyframe(yyjson_val* object);
+static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson_val* object);
 static bool read_follows(wb_sprite_t* sprite, yyjson_val* object);
-static const char* get_string(yyjson_val* object, const char* key);
-static float get_float(yyjson_val* object, const char* key);
-static int get_int(yyjson_val* object, const char* key);
+
+static bool find_values(wb_sprite_t* sprite, yyjson_val* object, const field_t* fields, int field_count,
+                        yyjson_val** values);
+static int find_field(const field_t* fields, int field_count, const char* key);
+static float get_float(yyjson_val* number);
+static bool is_yes(yyjson_val* value);
+static bool has_name(yyjson_val* object);
+static const char* get_name(yyjson_val* object);
+static bool check_name(wb_sprite_t* sprite, const char* name);
+static bool is_kind(yyjson_val* value, kind_t kind);
+static bool is_whole(double number);
+static const char* describe_kind(kind_t kind);
+static const char* describe_value(yyjson_val* value);
+static bool fail(wb_sprite_t* sprite, const char* format, ...) __attribute__((format(printf, 2, 3)));
+static bool fail_inside(wb_sprite_t* sprite, const char* format, ...) __attribute__((format(printf, 2, 3)));
+static bool fail_inside_layer(wb_sprite_t* sprite, yyjson_val* layer, int parent, size_t index);
+static bool fail_inside_animation(wb_sprite_t* sprite, yyjson_val* animation, size_t index);
+static bool fail_unknown_key(wb_sprite_t* sprite, const char* key, const field_t* fields, int field_count);
+static bool fail_syntax(wb_sprite_t* sprite, const char* text, size_t length, yyjson_read_err error);
 
 static bool write_sprite(const wb_sprite_t* sprite, yyjson_mut_doc* doc);
 static bool write_layers(const wb_sprite_t* sprite, int parent, yyjson_mut_doc* doc, yyjson_mut_val* list);
@@ -59,7 +168,10 @@ static bool has_children(const wb_sprite_t* sprite, int layer);
 // The parsed document lives in one block sized for the worst case.
 wb_sprite_t* wb_sprite_load(wb_sprite_t* self, const char* text)
 {
-  if (self == NULL || text == NULL) return NULL;
+  if (self == NULL) return NULL;
+  // Every other problem is described where it is found.
+  strcpy(self->load_error, text == NULL ? "there is no text" : "not enough memory");
+  if (text == NULL) return NULL;
   size_t length = strlen(text);
   size_t size = yyjson_read_max_memory_usage(length, 0);
   void* memory = size ? malloc(size) : NULL;
@@ -67,17 +179,25 @@ wb_sprite_t* wb_sprite_load(wb_sprite_t* self, const char* text)
   yyjson_alc pool;
   yyjson_alc_pool_init(&pool, memory, size);
   // yyjson leaves the text alone unless asked to parse in place.
-  yyjson_doc* doc = yyjson_read_opts((char*)text, length, 0, &pool, NULL);
+  yyjson_read_err error;
+  yyjson_doc* doc = yyjson_read_opts((char*)text, length, 0, &pool, &error);
 
   // Load into a temporary sprite, so that a failed load leaves the current one alone. It is
   // never drawn, so it needs no mesh.
   wb_sprite_t loaded = {0};
-  bool worked = read_sprite(&loaded, yyjson_doc_get_root(doc));
+  bool worked = doc != NULL ? read_sprite(&loaded, yyjson_doc_get_root(doc))
+                            : fail_syntax(&loaded, text, length, error);
   if (worked) wb_sprite_swap(self, &loaded);
+  if (!worked && loaded.load_error[0] != '\0') strcpy(self->load_error, loaded.load_error);
   // Free what the swap replaced, or whatever was read before it failed.
   wb_sprite_free_contents(&loaded);
   free(memory);
   return worked ? self : NULL;
+}
+
+const char* wb_sprite_get_load_error(const wb_sprite_t* self)
+{
+  return self->load_error;
 }
 
 // ---- Save ----
@@ -108,22 +228,19 @@ size_t wb_sprite_save(wb_sprite_t* self, char* buffer, size_t size)
 
 static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object)
 {
-  yyjson_val* layers = yyjson_obj_get(object, "layers");
-  if (!yyjson_is_arr(layers)) return false;
-  if (!yyjson_is_num(yyjson_obj_get(object, "scale"))) return false;
-  wb_sprite_set_scale(sprite, get_float(object, "scale"));
+  yyjson_val* values[SPRITE_FIELDS];
+  if (!find_values(sprite, object, sprite_fields, SPRITE_FIELDS, values)) return false;
+  wb_sprite_set_scale(sprite, get_float(values[SPRITE_SCALE]));
 
+  yyjson_val* layers = values[SPRITE_LAYERS];
   wb_sprite_counts_t counts = {0};
   count_layers(layers, &counts);
   if (!wb_sprite_reserve(sprite, counts)) return false;
+  if (!read_layers(sprite, layers, WB_NO_LAYER)) return false;
 
+  // A corner can follow any layer, so they all have to be there first.
   size_t i, count;
   yyjson_val* layer;
-  yyjson_arr_foreach(layers, i, count, layer)
-  {
-    if (!read_layer(sprite, layer, WB_NO_LAYER)) return false;
-  }
-  // A corner can follow any layer, so they all have to be there first.
   yyjson_arr_foreach(layers, i, count, layer)
   {
     if (!read_follows(sprite, layer)) return false;
@@ -152,101 +269,150 @@ static void count_layers(yyjson_val* layers, wb_sprite_counts_t* counts)
   }
 }
 
-// Reads a layer and everything below it. That puts parents first in the sprite's list.
+static bool read_layers(wb_sprite_t* sprite, yyjson_val* list, int parent)
+{
+  size_t i, count;
+  yyjson_val* layer;
+  yyjson_arr_foreach(list, i, count, layer)
+  {
+    int index = wb_layers_count(wb_sprite_get_layers(sprite));
+    if (!read_layer(sprite, layer, parent)) return fail_inside_layer(sprite, layer, parent, i);
+    // Its name is enough to find it, so a problem in a child does not list its parents.
+    if (!read_layers(sprite, yyjson_obj_get(layer, "children"), index)) return false;
+  }
+  return true;
+}
+
+// Reads a layer but not its children. They come next, which puts parents first in the
+// sprite's list.
 static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent)
 {
-  // Every file in the old format has these. Ignoring them would lose its animations.
-  if (yyjson_obj_get(object, "animation_controller") != NULL) return false;
+  yyjson_val* values[LAYER_FIELDS];
+  if (!find_values(sprite, object, layer_fields, LAYER_FIELDS, values)) return false;
+  const char* name = yyjson_get_str(values[LAYER_NAME]);
+  if (!check_name(sprite, name)) return false;
+  const wb_layers_t* layers = wb_sprite_get_layers(sprite);
+  if (wb_layers_find(layers, name) != WB_NO_LAYER) return fail(sprite, "another layer has the same name");
 
-  int index = wb_layers_count(wb_sprite_get_layers(sprite));
-  wb_layer_t* layer = wb_sprite_new_layer(sprite, get_string(object, "name"), parent);
+  int index = wb_layers_count(layers);
+  wb_layer_t* layer = wb_sprite_new_layer(sprite, name, parent);
   if (layer == NULL) return false;
-  wb_layer_set_render_order(layer, get_int(object, "render_order"));
-  wb_layer_set_hidden(layer, get_int(object, "hidden") != 0);
-  if (!read_vertices(layer, yyjson_obj_get(object, "vertices"))) return false;
-  wb_layer_set_layout(layer, read_layout(yyjson_obj_get(object, "layout")));
+  wb_layer_set_render_order(layer, (int)yyjson_get_num(values[LAYER_RENDER_ORDER]));
+  wb_layer_set_hidden(layer, is_yes(values[LAYER_HIDDEN]));
+  if (!read_vertices(sprite, layer, values[LAYER_VERTICES])) return false;
+  if (!read_layout(sprite, layer, values[LAYER_LAYOUT])) return false;
 
   size_t i, count;
-  yyjson_val *animation, *child;
-  yyjson_arr_foreach(yyjson_obj_get(object, "animations"), i, count, animation)
+  yyjson_val* animation;
+  yyjson_arr_foreach(values[LAYER_ANIMATIONS], i, count, animation)
   {
-    if (!read_animation(sprite, animation, index)) return false;
-  }
-  yyjson_arr_foreach(yyjson_obj_get(object, "children"), i, count, child)
-  {
-    if (!read_layer(sprite, child, index)) return false;
+    if (!read_animation(sprite, animation, index)) return fail_inside_animation(sprite, animation, i);
   }
   return true;
 }
 
-static bool read_vertices(wb_layer_t* layer, yyjson_val* list)
+// A layer with no vertices is a bone with no picture.
+static bool read_vertices(wb_sprite_t* sprite, wb_layer_t* layer, yyjson_val* list)
 {
   size_t i, count;
-  yyjson_val* vertex;
+  yyjson_val *vertex, *values[VERTEX_FIELDS];
   yyjson_arr_foreach(list, i, count, vertex)
   {
-    if (i >= 4) break;
-    // Files used to have only x and y. Guessing the rest would draw the wrong picture.
-    if (yyjson_obj_get(vertex, "u") == NULL || yyjson_obj_get(vertex, "v") == NULL) return false;
-    wb_layer_set_vertex(layer, i, get_float(vertex, "x"), get_float(vertex, "y"));
-    wb_layer_set_uv(layer, i, get_float(vertex, "u"), get_float(vertex, "v"));
+    if (count != 4) return fail(sprite, "\"vertices\" has %zu in it, but a layer has 4 corners", count);
+    if (!find_values(sprite, vertex, vertex_fields, VERTEX_FIELDS, values))
+      return fail_inside(sprite, "vertices[%zu]", i);
+    wb_layer_set_vertex(layer, i, get_float(values[VERTEX_X]), get_float(values[VERTEX_Y]));
+    wb_layer_set_uv(layer, i, get_float(values[VERTEX_U]), get_float(values[VERTEX_V]));
   }
   return true;
 }
 
-static wb_layout_t read_layout(yyjson_val* object)
+static bool read_layout(wb_sprite_t* sprite, wb_layer_t* layer, yyjson_val* object)
 {
-  return (wb_layout_t){.pivot = read_point(yyjson_obj_get(object, "pivot")),
-                       .position = read_point(yyjson_obj_get(object, "position")),
-                       .rotation = get_float(object, "rotation")};
+  if (object == NULL) return true;
+  yyjson_val* values[LAYOUT_FIELDS];
+  wb_layout_t layout = {.rotation = 0};
+  if (!find_values(sprite, object, layout_fields, LAYOUT_FIELDS, values))
+    return fail_inside(sprite, "layout");
+  if (!read_point(sprite, values[LAYOUT_PIVOT], &layout.pivot)) return fail_inside(sprite, "layout: pivot");
+  if (!read_point(sprite, values[LAYOUT_POSITION], &layout.position))
+    return fail_inside(sprite, "layout: position");
+  layout.rotation = get_float(values[LAYOUT_ROTATION]);
+  wb_layer_set_layout(layer, layout);
+  return true;
 }
 
-static wb_point_t read_point(yyjson_val* object)
+static bool read_point(wb_sprite_t* sprite, yyjson_val* object, wb_point_t* point)
 {
-  return wb_point(get_float(object, "x"), get_float(object, "y"));
+  if (object == NULL) return true;
+  yyjson_val* values[POINT_FIELDS];
+  if (!find_values(sprite, object, point_fields, POINT_FIELDS, values)) return false;
+  *point = wb_point(get_float(values[POINT_X]), get_float(values[POINT_Y]));
+  return true;
 }
 
 static bool read_animation(wb_sprite_t* sprite, yyjson_val* object, int layer)
 {
-  wb_animation_t* animation = wb_sprite_new_animation(sprite, get_string(object, "name"), layer);
+  yyjson_val* values[ANIMATION_FIELDS];
+  if (!find_values(sprite, object, animation_fields, ANIMATION_FIELDS, values)) return false;
+  const char* name = yyjson_get_str(values[ANIMATION_NAME]);
+  if (!check_name(sprite, name)) return false;
+  if (wb_animations_find(wb_sprite_get_animations(sprite), name, layer) != NULL)
+    return fail(sprite, "this layer has another animation with the same name");
+
+  wb_animation_t* animation = wb_sprite_new_animation(sprite, name, layer);
   if (animation == NULL) return false;
-  wb_animation_set_length(animation, get_float(object, "length"));
-  wb_animation_set_looping(animation, get_int(object, "doLoop") != 0);
+  wb_animation_set_length(animation, get_float(values[ANIMATION_LENGTH]));
+  wb_animation_set_looping(animation, is_yes(values[ANIMATION_LOOPS]));
 
   size_t i, count;
   yyjson_val* keyframe;
-  yyjson_arr_foreach(yyjson_obj_get(object, "keyframes"), i, count, keyframe)
+  yyjson_arr_foreach(values[ANIMATION_KEYFRAMES], i, count, keyframe)
   {
-    if (!wb_sprite_new_keyframe(sprite, animation, read_keyframe(keyframe))) return false;
+    if (!read_keyframe(sprite, animation, keyframe)) return fail_inside(sprite, "keyframes[%zu]", i);
   }
   return true;
 }
 
-static wb_keyframe_t read_keyframe(yyjson_val* object)
+static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson_val* object)
 {
-  return (wb_keyframe_t){.type = get_int(object, "type"),
-                         .time = get_float(object, "time"),
-                         .x = get_float(object, "x"),
-                         .y = get_float(object, "y"),
-                         .z = get_float(object, "z"),
-                         .ease_in = get_int(object, "easeIn"),
-                         .ease_out = get_int(object, "easeOut")};
+  yyjson_val* values[KEYFRAME_FIELDS];
+  if (!find_values(sprite, object, keyframe_fields, KEYFRAME_FIELDS, values)) return false;
+  int type = (int)yyjson_get_num(values[KEYFRAME_TYPE]);
+  if (type < 0 || type >= WB_KEYFRAME_TYPE_COUNT)
+    return fail(sprite,
+                "\"type\" is %d, but it can only be 0 to move, 1 to rotate, 2 to move the pivot "
+                "or 3 to scale",
+                type);
+  const wb_keyframe_t keyframe = {.type = type,
+                                  .time = get_float(values[KEYFRAME_TIME]),
+                                  .x = get_float(values[KEYFRAME_X]),
+                                  .y = get_float(values[KEYFRAME_Y]),
+                                  .z = get_float(values[KEYFRAME_Z]),
+                                  .ease_in = is_yes(values[KEYFRAME_EASE_IN]),
+                                  .ease_out = is_yes(values[KEYFRAME_EASE_OUT])};
+  return wb_sprite_new_keyframe(sprite, animation, keyframe);
 }
 
 // Reads which bones the corners follow, for a layer and everything below it.
 static bool read_follows(wb_sprite_t* sprite, yyjson_val* object)
 {
   const wb_layers_t* layers = wb_sprite_get_layers(sprite);
-  wb_layer_t* layer = wb_sprite_get_layer(sprite, get_string(object, "name"));
+  const char* name = get_name(object);
+  wb_layer_t* layer = wb_sprite_get_layer(sprite, name);
   size_t i, count;
   yyjson_val *vertex, *child;
   yyjson_arr_foreach(yyjson_obj_get(object, "vertices"), i, count, vertex)
   {
-    if (i >= 4) break;
-    if (yyjson_obj_get(vertex, "follows") == NULL) continue;
-    int other = wb_layers_find(layers, get_string(vertex, "follows"));
-    if (other == WB_NO_LAYER) return false;
-    wb_layer_follow(layer, i, other, get_int(vertex, "halfway") != 0);
+    const char* follows = yyjson_get_str(yyjson_obj_get(vertex, "follows"));
+    if (follows == NULL) continue;
+    int other = wb_layers_find(layers, follows);
+    if (other == WB_NO_LAYER)
+    {
+      fail(sprite, "it follows \"%.60s\", but no layer has that name", follows);
+      return fail_inside(sprite, "layer \"%s\": vertices[%zu]", name, i);
+    }
+    wb_layer_follow(layer, i, other, is_yes(yyjson_obj_get(vertex, "halfway")));
   }
   yyjson_arr_foreach(yyjson_obj_get(object, "children"), i, count, child)
   {
@@ -255,21 +421,200 @@ static bool read_follows(wb_sprite_t* sprite, yyjson_val* object)
   return true;
 }
 
-// Returns NULL if it is missing or is not a string.
-static const char* get_string(yyjson_val* object, const char* key)
+// ---- Find the values in an object, and check them ----
+
+// Puts each field's value in the same place as the field, or NULL if it is missing. Returns
+// false if the object has anything that is not a field, or a value of the wrong kind.
+static bool find_values(wb_sprite_t* sprite, yyjson_val* object, const field_t* fields, int field_count,
+                        yyjson_val** values)
 {
-  return yyjson_get_str(yyjson_obj_get(object, key));
+  if (!yyjson_is_obj(object)) return fail(sprite, "this should be an object, not %s", describe_value(object));
+  for (int i = 0; i < field_count; i++)
+    values[i] = NULL;
+
+  // Files usually have the fields in the same order as our list, so try the next one first.
+  int next = 0;
+  size_t i, count;
+  yyjson_val *key, *value;
+  yyjson_obj_foreach(object, i, count, key, value)
+  {
+    const char* text = yyjson_get_str(key);
+    int field = next;
+    if (field == field_count || strcmp(text, fields[field].key) != 0)
+      field = find_field(fields, field_count, text);
+    if (field == field_count) return fail_unknown_key(sprite, text, fields, field_count);
+    if (!is_kind(value, fields[field].kind))
+      return fail(sprite, "\"%s\" should be %s, not %s", text, describe_kind(fields[field].kind),
+                  describe_value(value));
+    values[field] = value;
+    next = field + 1;
+  }
+
+  for (int i = 0; i < field_count; i++)
+  {
+    if (fields[i].is_required && values[i] == NULL) return fail(sprite, "\"%s\" is missing", fields[i].key);
+  }
+  return true;
 }
 
-// yyjson_get_real returns zero for a number written without a decimal point.
-static float get_float(yyjson_val* object, const char* key)
+// Returns the count if there is none.
+static int find_field(const field_t* fields, int field_count, const char* key)
 {
-  return (float)yyjson_get_num(yyjson_obj_get(object, key));
+  int field = 0;
+  while (field < field_count && strcmp(fields[field].key, key) != 0)
+    field++;
+  return field;
 }
 
-static int get_int(yyjson_val* object, const char* key)
+// Zero if it is missing. yyjson_get_real would also return zero for a number written without
+// a decimal point.
+static float get_float(yyjson_val* number)
 {
-  return yyjson_get_int(yyjson_obj_get(object, key));
+  return (float)yyjson_get_num(number);
+}
+
+static bool is_yes(yyjson_val* value)
+{
+  return yyjson_is_true(value) || yyjson_get_num(value) != 0;
+}
+
+static bool has_name(yyjson_val* object)
+{
+  const char* name = get_name(object);
+  return name != NULL && name[0] != '\0';
+}
+
+// Returns NULL if it is missing or is not text.
+static const char* get_name(yyjson_val* object)
+{
+  return yyjson_get_str(yyjson_obj_get(object, "name"));
+}
+
+static bool check_name(wb_sprite_t* sprite, const char* name)
+{
+  if (name[0] == '\0') return fail(sprite, "its name is empty");
+  size_t length = strlen(name);
+  if (length < WB_NAME_SIZE) return true;
+  return fail(sprite, "its name is %zu bytes long, but the most is %d", length, WB_NAME_SIZE - 1);
+}
+
+static bool is_kind(yyjson_val* value, kind_t kind)
+{
+  switch (kind)
+  {
+  case NUMBER:
+    return yyjson_is_num(value) && isfinite(get_float(value));
+  case WHOLE_NUMBER:
+    return yyjson_is_num(value) && is_whole(yyjson_get_num(value));
+  case YES_OR_NO:
+    return yyjson_is_num(value) || yyjson_is_bool(value);
+  case TEXT:
+    return yyjson_is_str(value);
+  case LIST:
+    return yyjson_is_arr(value);
+  case OBJECT:
+    return yyjson_is_obj(value);
+  }
+  return false;
+}
+
+static bool is_whole(double number)
+{
+  return fabs(number) <= INT_MAX && number == trunc(number);
+}
+
+// ---- Describe what is wrong. The ones that start with fail always return false ----
+
+static const char* describe_kind(kind_t kind)
+{
+  switch (kind)
+  {
+  case NUMBER:
+    return "a number";
+  case WHOLE_NUMBER:
+    return "a whole number";
+  case YES_OR_NO:
+    return "0 or 1";
+  case TEXT:
+    return "text";
+  case LIST:
+    return "a list";
+  case OBJECT:
+    return "an object";
+  }
+  return "";
+}
+
+static const char* describe_value(yyjson_val* value)
+{
+  if (yyjson_is_num(value))
+  {
+    double number = yyjson_get_num(value);
+    if (!isfinite((float)number) || fabs(number) > INT_MAX) return "one this large";
+    return is_whole(number) ? "a number" : "a fraction";
+  }
+  if (yyjson_is_bool(value)) return "true or false";
+  if (yyjson_is_str(value)) return "text";
+  if (yyjson_is_arr(value)) return "a list";
+  if (yyjson_is_obj(value)) return "an object";
+  return "null";
+}
+
+static bool fail(wb_sprite_t* sprite, const char* format, ...)
+{
+  va_list values;
+  va_start(values, format);
+  vsnprintf(sprite->load_error, sizeof(sprite->load_error), format, values);
+  va_end(values);
+  return false;
+}
+
+// Adds where the problem is to the front of its description. Running out of memory has none,
+// because it could happen anywhere.
+static bool fail_inside(wb_sprite_t* sprite, const char* format, ...)
+{
+  if (sprite->load_error[0] == '\0') return false;
+  char place[sizeof(sprite->load_error)], problem[sizeof(sprite->load_error)];
+  va_list values;
+  va_start(values, format);
+  vsnprintf(place, sizeof(place), format, values);
+  va_end(values);
+  strcpy(problem, sprite->load_error);
+  return fail(sprite, "%s: %s", place, problem);
+}
+
+// Its name is enough to find it. Without one, it needs its place in its parent.
+static bool fail_inside_layer(wb_sprite_t* sprite, yyjson_val* layer, int parent, size_t index)
+{
+  if (has_name(layer)) return fail_inside(sprite, "layer \"%.60s\"", get_name(layer));
+  if (parent == WB_NO_LAYER) return fail_inside(sprite, "layers[%zu]", index);
+  const wb_layer_t* above = wb_layers_at(wb_sprite_get_layers(sprite), parent);
+  return fail_inside(sprite, "layer \"%s\": children[%zu]", wb_layer_get_name(above), index);
+}
+
+static bool fail_inside_animation(wb_sprite_t* sprite, yyjson_val* animation, size_t index)
+{
+  if (has_name(animation)) return fail_inside(sprite, "animation \"%.60s\"", get_name(animation));
+  return fail_inside(sprite, "animations[%zu]", index);
+}
+
+static bool fail_unknown_key(wb_sprite_t* sprite, const char* key, const field_t* fields, int field_count)
+{
+  char known[128] = "";
+  for (int i = 0; i < field_count; i++)
+  {
+    size_t used = strlen(known);
+    snprintf(known + used, sizeof(known) - used, "%s%s", i > 0 ? ", " : "", fields[i].key);
+  }
+  return fail(sprite, "\"%.60s\" does not belong here. These do: %s", key, known);
+}
+
+static bool fail_syntax(wb_sprite_t* sprite, const char* text, size_t length, yyjson_read_err error)
+{
+  if (error.code == YYJSON_READ_ERROR_MEMORY_ALLOCATION) return false;
+  size_t line = 1, column = 1, character;
+  yyjson_locate_pos(text, length, error.pos, &line, &column, &character);
+  return fail(sprite, "line %zu, column %zu: %s", line, column, error.msg);
 }
 
 // ---- Write each part. These return false if the document runs out of memory ----

@@ -50,7 +50,7 @@ bool wb_texture_load(wb_texture_t* self, const char* filename)
   self->pixels = SOIL_load_image(path, &self->width, &self->height, &channels, SOIL_LOAD_RGBA);
   if (self->pixels == NULL)
   {
-    printf("Error loading texture: %s. Reason: %s\n", filename, SOIL_last_result());
+    fprintf(stderr, "%s: cannot read this image: %s\n", filename, SOIL_last_result());
     unload(self);
     return false;
   }

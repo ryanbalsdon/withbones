@@ -22,7 +22,7 @@ void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
   glDisableClientState(GL_COLOR_ARRAY);
 
   int gl_error = glGetError();
-  if (gl_error != 0) printf("GL Error in wb_mesh_render_with_tex_id: 0x%x\n", gl_error);
+  if (gl_error != 0) fprintf(stderr, "GL Error in wb_mesh_render_with_tex_id: 0x%x\n", gl_error);
 }
 
 void wb_sprite_render_at_point(wb_sprite_t* self, wb_texture_t* texture, wb_point_t lower_left)

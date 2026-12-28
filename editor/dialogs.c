@@ -204,8 +204,7 @@ static void open_now(const char* path)
   bool worked = is_picture(path) ? project_open_picture(path) : project_open(path);
   if (!worked)
   {
-    project_say(is_picture(path) ? "%s is not a picture that can be read" : "%s is not a WithBones sprite",
-                file_name(path));
+    if (is_picture(path)) project_say("%s is not a picture that can be read", file_name(path));
     return;
   }
   cut_cancel();

@@ -329,7 +329,7 @@ static void open_arguments(int count, char** arguments)
       else if (strncmp(arguments[i], "--", 2) != 0 && file_ends_with(arguments[i], ".json") == (pass == 0))
       {
         bool worked = pass == 0 ? project_open(arguments[i]) : project_open_picture(arguments[i]);
-        if (!worked) project_say("Cannot open %s", arguments[i]);
+        if (!worked && pass == 1) project_say("Cannot open %s", arguments[i]);
       }
     }
   }

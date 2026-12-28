@@ -4,15 +4,16 @@ A 2D animation library. Now with bones!
 
 WithBones grew out of the animation system in Super Cavemen. Start with
 [sprite.h](include/withbones/sprite.h) for loading, animating and
-drawing a sprite. Then read [demo.c](viewer/demo.c), which shows how a program uses
-the library. A dinosaur walks in the rain, and the drops bounce off it.
+drawing a sprite. Then read [stage.c](viewer/stage.c), which shows how a program uses
+the library to draw one in a window.
 
 ## Find your way around
 
 - `include` has the public headers, which are all a program needs.
 - `src` is the library, with a folder for each part and its tests. Drawing with
   OpenGL is in `src/opengl.c`. Private headers are in `src/include`.
-- `viewer` has the demo and its assets. It only uses the public headers.
+- `viewer` checks a sprite, shows it and saves pictures of it, from the command line. It has
+  the example sprite, and only uses the public headers.
 - `editor` makes sprites and animations. It only uses the public headers too.
 - `vendor` has other people's code, as submodules.
 
@@ -68,7 +69,7 @@ wb_blaster_render(debris, texture);
 
 [collision.h](include/withbones/collision.h) uses the same stamps to
 find where sprites, textures and particles touch, and to bounce particles off
-them. The rain in [demo.c](viewer/demo.c) does this.
+them.
 
 ## Write with it
 
@@ -100,7 +101,15 @@ ones it sends to browsers. For a variable font, use the files in the download's
 
 Sprites are stored as JSON. `wb_sprite_load` parses text from memory and
 leaves the sprite unchanged if the text is invalid. [json.c](src/sprite/json.c)
-shows what is in a file. `wb_sprite_save`
+shows what is in a file. A key that does not belong there makes the text invalid, so that
+a spelling mistake is not missed. `wb_sprite_get_load_error` says what is wrong and where:
+
+```c
+if (!wb_sprite_load(sprite, text)) puts(wb_sprite_get_load_error(sprite));
+// layer "hand": animation "wave": keyframes[3]: "time" should be a number, not text
+```
+
+`wb_sprite_save`
 writes into a buffer you supply and returns the length, or 0 on failure. See
 [sprite.h](include/withbones/sprite.h) for how much room to allow.
 
@@ -127,7 +136,7 @@ Run `make format` to format the C code. It needs clang-format 23, which reads th
 style from `.clang-format`.
 
 Each C file in a `test` folder builds as a separate Unity suite. They use the real JSON library and include tests that load, save and
-animate the demo’s dinosaur.
+animate the example dinosaur.
 
 Run a subset by matching a case-sensitive part of the suite filename.
 
@@ -141,17 +150,46 @@ rendering, fonts, particles, collision, matrix math and textures. The texture an
 they need no window. How things look on a real graphics card is not tested.
 The original game's versioned sprite file loader is outside this extraction.
 
+## Check a sprite
+
+The viewer is a command-line tool for checking a sprite's file, for people and for programs
+that write them. It needs GLFW 3.4 or later and pkg-config (`brew install glfw pkg-config` on
+a Mac).
+
+```sh
+make viewer
+./build/viewer/viewer dino.json --info                    # check the file, and list what is in it
+./build/viewer/viewer dino.json dino.png --save rest.png  # save a picture of it
+./build/viewer/viewer dino.json dino.png --animation walk --time 0.5 --save walk.png
+./build/viewer/viewer dino.json dino.png --animation walk # play it in a window
+```
+
+`--info` lists the animations, then the layers, each indented under its parent. If the file
+has a problem it says where:
+
+```
+dino.json: layer "torso": layout: "rotatoin" does not belong here. These do: pivot, position, rotation
+```
+
+`--save` draws with OpenGL but opens no window. On Linux it does not need a screen either. Every
+picture from one animation has the same scale, so they can be compared.
+
+The viewer ends with 0 if everything worked, 1 if a file has a problem, and 2 if the command does.
+Problems are printed on stderr.
+
 ## Make a sprite
 
 The editor cuts a picture into layers and animates them. It needs GLFW 3 and pkg-config,
-like the demo.
+like the viewer.
 
 ```sh
 make editor
 ./build/editor/editor viewer/assets/dino.json
 ```
 
-Or use it on a web page, with Emscripten (tested with 7.0.5) and Python 3:
+Or use it on a web page, with Python 3 and Emscripten (tested with 7.0.5). Install that with
+`sudo pacman -S emscripten` on Arch, then log in again so that `emcc` is on your path, or with
+`brew install emscripten` on a Mac.
 
 ```sh
 make serve
@@ -181,20 +219,9 @@ The sprite on screen is a `wb_sprite_t` drawn by the library, so it looks the sa
 program. The buttons and icons are sprites too. See [skin.c](editor/skin.c).
 [edit.h](include/withbones/edit.h) has the functions that change a sprite.
 
-## Run the demo
-
-In a window, with GLFW 3 and pkg-config (`brew install glfw pkg-config` on a Mac):
-
-```sh
-make demo
-```
-
-It also builds as a web page, `build/viewer/demo.html`, with
-`make build/viewer/demo.html` and Emscripten.
-
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The demo's
+files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The viewer's
 title uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
 editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt).

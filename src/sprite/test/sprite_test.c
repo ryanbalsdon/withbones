@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// Building, playing, saving and loading whole sprites. The dinosaur is the real one from the demo.
+// Building, playing, saving and loading whole sprites. The dinosaur is the real one.
 
 static wb_sprite_t* sprite;
 static char text[65536], saved[65536];

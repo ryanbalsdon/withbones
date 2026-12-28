@@ -17,9 +17,9 @@ selected := $(if $(TEST),$(foreach t,$(tests),$(if $(findstring $(TEST),$(notdir
 # Serve the web page to the tailnet, or only to this machine without Tailscale.
 BIND ?= $(or $(shell tailscale ip -4 2>/dev/null | head -n 1),127.0.0.1)
 PORT ?= 8765
-EMCC ?= $(or $(wildcard viewer/web/.emsdk/upstream/emscripten/emcc),emcc)
+EMCC ?= emcc
 
-.PHONY: all test demo editor serve format clean
+.PHONY: all test viewer editor serve format clean
 all: build/libwithbones.a
 
 build/libwithbones.a: $(objects)
@@ -40,12 +40,13 @@ test: $(selected)
 	@test -n "$(strip $(selected))" || { echo "No matching test suites" >&2; exit 1; }
 	@status=0; for t in $^; do ./$$t || status=1; done; exit $$status
 
-# The demo in a window.
-demo: build/viewer/demo
-	./$<
+# Build the viewer. Run ./build/viewer/viewer --help to see what it can do.
+viewer: build/viewer/viewer
 
-build/viewer/demo.o: CPPFLAGS += $(shell pkg-config --cflags glfw3)
-build/viewer/demo: build/viewer/demo.o build/libwithbones.a
+viewer_objects := $(patsubst %.c,build/%.o,$(wildcard viewer/*.c))
+$(viewer_objects): CPPFLAGS += $(shell pkg-config --cflags glfw3) \
+  -DVIEWER_FONT='"$(abspath viewer/assets/TitanOne-Regular.ttf)"'
+build/viewer/viewer: $(viewer_objects) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
 # Build the editor. Start it with ./build/editor/editor, and any files to open.
@@ -78,11 +79,6 @@ build/web/index.html: $(web_editor) $(web_library) editor/web/page.html $(wildca
 	  --embed-file editor/assets/skin.png --embed-file editor/assets/FiraSans-Medium.ttf \
 	  --shell-file editor/web/page.html -o $@
 
-# The demo on a web page. It is not served, but its file can be opened.
-build/viewer/demo.html: build/wasm/viewer/demo.o $(web_library) viewer/web/page.html $(wildcard viewer/assets/*)
-	@mkdir -p $(@D)
-	$(web_link) $(filter %.o,$^) --embed-file viewer/assets --shell-file viewer/web/page.html -o $@
-
 # Other people's code is skipped by .clang-format-ignore.
 format:
 	git ls-files -co --exclude-standard '*.c' '*.h' | xargs clang-format -i
@@ -90,4 +86,4 @@ format:
 clean:
 	rm -rf build
 
--include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) build/viewer/demo.d $(editor_objects:.o=.d) $(web_library:.o=.d) $(web_editor:.o=.d) build/wasm/viewer/demo.d
+-include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) $(viewer_objects:.o=.d) $(editor_objects:.o=.d) $(web_library:.o=.d) $(web_editor:.o=.d)

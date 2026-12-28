@@ -34,7 +34,7 @@ static int step_count, current_step;
 static char* saved_text;
 static bool has_changed;
 static char change_name[STEP_NAME_SIZE];
-static char message[200];
+static char message[320];
 static double message_time;
 
 static void start_history(void);
@@ -92,11 +92,19 @@ void project_new(void)
 bool project_open(const char* path)
 {
   char* text = file_read(path);
-  if (text == NULL) return false;
+  if (text == NULL)
+  {
+    project_say("Cannot read %s", file_name(path));
+    return false;
+  }
   bool had_layers = wb_sprite_layer_count(project.sprite) > 0;
   bool worked = load_text(text);
   free(text);
-  if (!worked) return false;
+  if (!worked)
+  {
+    project_say("%s: %s", file_name(path), wb_sprite_get_load_error(project.sprite));
+    return false;
+  }
   if (had_layers) forget_picture();
   snprintf(project.path, PATH_SIZE, "%s", path);
   project.layer = WB_NO_LAYER;
