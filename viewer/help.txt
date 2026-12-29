@@ -1,0 +1,192 @@
+Checks, shows and takes pictures of a WithBones sprite.
+
+  viewer SPRITE.json --info                 check the file and list what is in it
+  viewer SPRITE.json IMAGE --save OUT.png   save a picture, without opening a window
+  viewer SPRITE.json IMAGE                  show it in a window
+
+Options for a picture or a window:
+  --animation NAME   play this animation. Without it, the sprite rests in its layout
+  --time SECONDS     stop at this time in the animation. A picture starts at 0
+
+The sprite is always made to fit, and does not change size during an animation. In a window, an
+animation that plays once stops at its end for a second and is then played again.
+Ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
+
+
+THE FILE FORMAT
+
+A sprite is one image (PNG or JPEG) cut into pieces that move like a paper puppet. Its JSON
+file says where each piece is in the image, where it goes, and how it moves. The pieces are
+called layers. Each has a bone that turns around a pivot, and carries its children with it.
+
+A complete sprite, for an image 200 pixels wide and 100 high. The body is at the left of the
+image. The arm lies beside it, pointing right, with its shoulder at its left end:
+
+  {
+    "scale": 1,
+    "layers": [
+      {
+        "name": "body",
+        "render_order": 0,
+        "vertices": [
+          {"x": 0.0, "y": 0.0, "u": 0.0, "v": 0.0},
+          {"x": 0.4, "y": 0.0, "u": 0.4, "v": 0.0},
+          {"x": 0.0, "y": 0.5, "u": 0.0, "v": 1.0},
+          {"x": 0.4, "y": 0.5, "u": 0.4, "v": 1.0}
+        ],
+        "layout": {"pivot": {"x": 0.2, "y": 0.0}, "position": {"x": 0, "y": 0}, "rotation": 0},
+        "children": [
+          {
+            "name": "arm",
+            "render_order": 1,
+            "vertices": [
+              {"x": 0.5, "y": 0.2, "u": 0.5, "v": 0.4},
+              {"x": 0.9, "y": 0.2, "u": 0.9, "v": 0.4},
+              {"x": 0.5, "y": 0.3, "u": 0.5, "v": 0.6},
+              {"x": 0.9, "y": 0.3, "u": 0.9, "v": 0.6}
+            ],
+            "layout": {
+              "pivot": {"x": 0.525, "y": 0.25},
+              "position": {"x": -0.225, "y": 0.1},
+              "rotation": -30
+            },
+            "animations": [
+              {
+                "name": "wave",
+                "length": 1,
+                "doLoop": 1,
+                "keyframes": [
+                  {"type": 1, "time": 0.0, "z": 0, "easeIn": 1, "easeOut": 1},
+                  {"type": 1, "time": 0.5, "z": 75, "easeIn": 1, "easeOut": 1},
+                  {"type": 1, "time": 1.0, "z": 0, "easeIn": 1, "easeOut": 1}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+
+Only the keys below can be used, and any other is an error. So are a missing "scale", "layers",
+"name", "u" or "v". Other missing numbers count as 0. There are no comments.
+
+
+The sprite
+
+  scale    Makes the whole sprite larger or smaller. Use 1. Programs choose a size themselves.
+  layers   The layers that have no parent. Most sprites have one, such as the body.
+
+
+A layer
+
+  name          Up to 31 bytes long, and different from every other layer's.
+  render_order  A whole number. Lower ones are drawn first, so they are behind. This has nothing
+                to do with parents: an arm can be behind its own body. Layers with the same
+                number are drawn in the order they are in the file.
+  hidden        1 to not draw this layer. Its children still show.
+  vertices      Its four corners.
+  layout        Where it goes when nothing is playing.
+  animations    How it moves from there.
+  children      Layers that move with this one. They have the same keys.
+
+
+1. CUT: vertices
+
+Always list four, in this order: lower left, lower right, upper left, upper right. (Not around
+the edge. That would twist the piece.) They can be anywhere, so a piece does not have to be a
+rectangle. A layer can also have no vertices. Then it is a bone with no picture.
+
+  u, v   The corner's place in the image. (0, 0) is its lower left and (1, 1) its upper right,
+         whatever shape the image is.
+  x, y   The corner's place in the layer's shape. Y points up.
+
+Work both out from pixels, where px and py are measured from the image's upper left:
+
+  u = px / width     v = 1 - py / height
+  x = px / width     y = (height - py) / width
+
+Both x and y are divided by the width, to keep the picture's proportions. For a square image
+x, y and u, v are the same. Do this for every layer, so that they all measure in one way.
+
+A piece shows everything inside its corners, so the image needs a transparent background, and
+other parts should not reach into the piece. Include the whole part with its outline. Measure the
+image rather than guess, for example by finding the box around the pixels that are not transparent.
+
+
+2. LAYOUT: put the pieces together
+
+  pivot      The place the layer turns around, such as its shoulder. This is where the joint is
+             in the layer's own shape, in the same x and y as its vertices.
+  position   How far to move the layer from where its shape is. It is not the place it ends up.
+  rotation   Degrees counterclockwise, around the pivot.
+
+A child gets everything its parent does. So if a hand is beside its arm in the image, it stays
+there when the arm is moved, and its position is 0, 0. Only give a position to a part that is
+drawn apart from its parent:
+
+  position = where the pivot should be on the parent - the pivot
+
+Both are places in the image, in x and y. In the example the shoulder is at (0.3, 0.35) on the
+body, and the arm's pivot is (0.525, 0.25), so the position is (-0.225, 0.1). Do not include how the
+parent itself has been moved or turned, because the child gets that anyway.
+
+Joints that bend. Where two pieces were one drawing, such as a thigh and a calf, a gap opens when
+the knee bends. To prevent it, cut them so that they meet at the same two corners. Then make the
+calf's upper corners follow the thigh:
+
+  {"x": 0.53, "y": 0.13, "u": 0.53, "v": 0.13, "follows": "thigh"}
+
+  follows   The name of any other layer. The corner moves with that layer's bone, not its own.
+  halfway   1 to put the corner between the two bones. To share the bend, make the calf's
+            upper corners follow the thigh halfway, and the thigh's lower ones the calf.
+
+Pieces that only overlap, such as an arm on a body, do not need this.
+
+
+3. ANIMATE: animations and keyframes
+
+An animation moves one layer. To move several, give each its own animation with the same name,
+length and doLoop. Playing "walk" plays every animation called "walk". Layers without one stay in
+their layout.
+
+  name        Up to 31 bytes long. Different from this layer's other animations.
+  length      In seconds.
+  doLoop      1 to start again at the end, or 0 to hold the last pose.
+  keyframes   How far the layer is from its layout at certain times, in any order.
+
+A keyframe has one kind of movement. To turn and move at once, use two keyframes.
+
+  time   In seconds, from 0 to the length.
+  type   0  move by x and y, added to the layout's position
+         1  turn by z degrees counterclockwise, added to the layout's rotation
+         2  move the pivot by x and y, added to the layout's pivot. This is rarely needed
+         3  scale by x and y around the pivot, where 1 is no change. Always give both, because a
+            missing one is 0 and the layer disappears
+  easeIn    1 to slow down on the way to this keyframe
+  easeOut   1 to start slowly on the way to the next one
+
+Keyframes are changes from the layout and not final values, so an arm at rest has z = 0 even if
+its layout turns it by 30. Distances are in the same units as x and y, so 0.1 is a tenth of the
+image's width. They point along the parent's axes, which turn with the parent.
+
+Between two keyframes of one type, the movement goes evenly from one value to the other, unless it
+is eased. Turning from 350 to 10 goes the long way back, so write -10 to 10. Before the first
+keyframe of a type the first one holds, and after the last one the last one holds. For a smooth
+loop, put the same values at time 0 and at the length.
+
+To move the whole sprite, such as for a jump, animate the layer that has all the others below it.
+
+
+HOW TO CHECK YOUR WORK
+
+  1. viewer SPRITE.json --info
+     Says what is wrong and where, or lists the layers under their parents. Check that the
+     list is what you meant.
+  2. viewer SPRITE.json IMAGE --save layout.png
+     Look at the picture. Every piece should be whole and in its place, with the right ones in
+     front. Fix this before you animate.
+  3. viewer SPRITE.json IMAGE --animation NAME --time SECONDS --save pose.png
+     Do this at every keyframe and between them. All pictures of one animation have the same
+     scale, so they can be compared. Look for gaps at the joints and parts that turn the
+     wrong way or around the wrong place.

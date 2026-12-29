@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include "assets.h"
 #include "keys.h"
 #include "tidy.h"
 
@@ -41,6 +42,7 @@ static void start_history(void);
 static void add_step(char* text);
 static void go_to(int step, const step_t* view);
 static char* to_text(void);
+static bool open_text(const char* text, const char* name);
 static bool load_text(const char* text);
 static void forget_picture(void);
 static void find_picture_for(const char* path);
@@ -97,16 +99,38 @@ bool project_open(const char* path)
     project_say("Cannot read %s", file_name(path));
     return false;
   }
-  bool had_layers = wb_sprite_layer_count(project.sprite) > 0;
-  bool worked = load_text(text);
+  bool worked = open_text(text, file_name(path));
   free(text);
-  if (!worked)
+  if (!worked) return false;
+  snprintf(project.path, PATH_SIZE, "%s", path);
+  find_picture_for(path);
+  start_history();
+  return true;
+}
+
+void project_open_example(void)
+{
+  if (!open_text(asset_dino.bytes, "The dinosaur")) return;
+  project.path[0] = '\0';
+  project.picture_path[0] = '\0';
+  wb_image_t image;
+  unsigned char* pixels = asset_read_picture(&asset_dino_picture, &image);
+  if (pixels == NULL || !wb_texture_load_image(project.texture, image))
+    project_say("There is not enough memory for the picture");
+  free(pixels);
+  start_history();
+}
+
+// Shows a sprite from the beginning. The name is for saying what is wrong with it.
+static bool open_text(const char* text, const char* name)
+{
+  bool had_layers = wb_sprite_layer_count(project.sprite) > 0;
+  if (!load_text(text))
   {
-    project_say("%s: %s", file_name(path), wb_sprite_get_load_error(project.sprite));
+    project_say("%s: %s", name, wb_sprite_get_load_error(project.sprite));
     return false;
   }
   if (had_layers) forget_picture();
-  snprintf(project.path, PATH_SIZE, "%s", path);
   project.layer = WB_NO_LAYER;
   project.time = 0;
   project.is_playing = false;
@@ -115,8 +139,6 @@ bool project_open(const char* path)
   project.mode = project.animation[0] != '\0' ? MODE_ANIMATE : MODE_LAYOUT;
   project.tool = project.mode == MODE_ANIMATE ? WB_KEYFRAME_TYPE_ROTATION : WB_KEYFRAME_TYPE_TRANSLATION;
   message[0] = '\0'; // it was about the sprite before
-  find_picture_for(path);
-  start_history();
   return true;
 }
 
@@ -393,6 +415,15 @@ static bool is_animation(const char* name)
   for (int i = 0; i < wb_sprite_animation_count(project.sprite); i++)
     if (strcmp(wb_sprite_animation_name(project.sprite, i), name) == 0) return true;
   return false;
+}
+
+// ---- Play ----
+
+void project_play_or_pause(void)
+{
+  project.is_playing = !project.is_playing;
+  float length = wb_sprite_get_animation_length(project.sprite, project.animation);
+  if (project.is_playing && project.time >= length) project.time = 0;
 }
 
 // ---- Messages ----

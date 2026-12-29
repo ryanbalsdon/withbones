@@ -15,19 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char help[] =
-    "Checks, shows and takes pictures of a WithBones sprite.\n"
-    "\n"
-    "  viewer SPRITE.json --info                 check the file and list what is in it\n"
-    "  viewer SPRITE.json IMAGE --save OUT.png   save a picture, without opening a window\n"
-    "  viewer SPRITE.json IMAGE                  show it in a window\n"
-    "\n"
-    "Options for a picture or a window:\n"
-    "  --animation NAME   play this animation. Without it, the sprite rests in its layout\n"
-    "  --time SECONDS     stop at this time in the animation. A picture starts at 0\n"
-    "\n"
-    "The sprite is always made to fit, and does not change size during an animation.\n"
-    "Ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.\n";
+static const char help[] = {
+#embed "help.txt"
+    , 0};
 
 typedef struct {
   const char *sprite, *image; // paths

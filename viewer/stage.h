@@ -14,7 +14,8 @@ typedef struct {
 // Opens no window, and does not need a screen on Linux.
 bool stage_save_picture(wb_sprite_t* sprite, const char* image, pose_t pose, const char* save);
 
-// Returns when the window is closed. Unless it is paused, the animation plays over and over.
+// Returns when the window is closed. Unless it is paused, an animation that loops repeats, and
+// one that plays once stops at its end for a second before it is played again.
 bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image, pose_t pose, bool is_paused);
 
 #endif

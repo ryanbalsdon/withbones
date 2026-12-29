@@ -12,12 +12,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <withbones/font.h>
-#include "files.h"
+#include "assets.h"
 #include "rect.h"
 
 typedef struct {
   wb_font_t* font;
-  void *memory, *file;
+  void* memory;
   float height;      // in points
   float left, top;   // of its letters in the shared image, from 0 to 1
   float width, tall; // of its image compared with the shared one
@@ -25,9 +25,7 @@ typedef struct {
 
 // How tall each font is, in points, from its highest letter to its lowest.
 static const float heights[FONT_COUNT] = {14.5f, 17, 34};
-static const char* const files[FONT_COUNT] = {"editor/assets/FiraSans-Medium.ttf",
-                                              "editor/assets/FiraSans-Medium.ttf",
-                                              "viewer/assets/TitanOne-Regular.ttf"};
+static const asset_t* const files[FONT_COUNT] = {&asset_text_font, &asset_text_font, &asset_brand_font};
 // What can be written. Anything else is left out.
 static const char letters[] =
     " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
@@ -58,18 +56,21 @@ static const float strip_top = 20.0f / SHEET_SIZE, strip_bottom = 44.0f / SHEET_
 
 bool draw_load(float scale)
 {
-  wb_texture_t* skin = wb_texture_alloc();
-  if (!wb_texture_load(skin, "editor/assets/skin.png")) return false;
-  const wb_image_t art = wb_texture_get_image(skin);
-
+  wb_image_t art;
+  unsigned char* skin = asset_read_picture(&asset_skin, &art);
   unsigned char* pixels = malloc(SHEET_SIZE * SHEET_SIZE * 4);
-  if (pixels == NULL) return false;
+  if (skin == NULL || pixels == NULL)
+  {
+    free(skin);
+    free(pixels);
+    return false;
+  }
   // White everywhere, so that clear pixels do not darken the edges.
   for (int i = 0; i < SHEET_SIZE * SHEET_SIZE * 4; i++)
     pixels[i] = i % 4 == 3 ? 0 : 255;
   for (int row = 0; row < art.height; row++)
     memcpy(pixels + row * SHEET_SIZE * 4, art.pixels + row * art.width * 4, art.width * 4);
-  wb_texture_free(skin);
+  free(skin);
 
   pixels_per_point = scale;
   int next_column = 0;
@@ -89,9 +90,8 @@ static bool bake(font_t font, unsigned char* pixels, int* next_column)
 {
   const size_t memory_size = 8 << 20;
   baked_font_t* baked = &fonts[font];
-  if (baked->file == NULL) baked->file = file_read(files[font]);
   if (baked->memory == NULL) baked->memory = malloc(memory_size);
-  if (baked->file == NULL || baked->memory == NULL) return false;
+  if (baked->memory == NULL) return false;
 
   // Letters are sharpest when they are drawn at the size they were baked. Bake smaller ones
   // if a very fine screen would need more room than there is.
@@ -101,7 +101,7 @@ static bool bake(font_t font, unsigned char* pixels, int* next_column)
   {
     if (scale < 0.2f) return false;
     baked->font =
-        wb_font_bake(baked->memory, memory_size, baked->file, heights[font] * scale, letters_of[font]);
+        wb_font_bake(baked->memory, memory_size, files[font]->bytes, heights[font] * scale, letters_of[font]);
     if (baked->font == NULL) return false;
     image = wb_font_get_image(baked->font);
     scale *= 0.8f;

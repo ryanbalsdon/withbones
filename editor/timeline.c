@@ -73,7 +73,13 @@ void timeline_run(wb_rect_t area, float seconds)
   if (project.is_playing && length > 0)
   {
     project.time += seconds;
-    if (project.time > length) project.time = fmodf(project.time, length);
+    if (project.time > length && wb_sprite_is_animation_looping(project.sprite, project.animation))
+      project.time = fmodf(project.time, length);
+    if (project.time > length)
+    {
+      project.time = length;
+      project.is_playing = false;
+    }
   }
   run_bar(cut_top(&area, BAR_HEIGHT));
   if (project.animation[0] == '\0')
@@ -135,7 +141,7 @@ static void run_bar(wb_rect_t area)
       project.time = keys_next_time(project.time, -1);
     if (ui_icon_button(cut_left(&area, 36), project.is_playing ? ICON_PAUSE : ICON_PLAY,
                        project.is_playing ? "Pause (Space)##play" : "Play (Space)##play", project.is_playing))
-      project.is_playing = !project.is_playing;
+      project_play_or_pause();
     if (ui_icon_button(cut_left(&area, 30), ICON_NEXT, "The next keyframe (.)", false))
       project.time = keys_next_time(project.time, 1);
     if (ui_icon_button(cut_left(&area, 30), ICON_TO_END, "Go to the end (End)", false)) project.time = length;
@@ -149,8 +155,8 @@ static void run_bar(wb_rect_t area)
     cut_right(&area, 8);
     bool loops = wb_sprite_is_animation_looping(project.sprite, project.animation);
     if (ui_icon_button(cut_right(&area, 32), ICON_LOOP,
-                       loops ? "Repeats in games. It always does here##loops"
-                             : "Plays once in games. It always repeats here##loops",
+                       loops ? "Repeats. Press to make it play once##loops"
+                             : "Plays once. Press to make it repeat##loops",
                        loops))
     {
       wb_sprite_set_animation_looping(project.sprite, project.animation, !loops);

@@ -16,7 +16,7 @@
         {
           "name": "walk",
           "length": 2,
-          "doLoop": 0
+          "doLoop": 1
         },
         {
           "name": "jump",
@@ -26,7 +26,7 @@
         {
           "name": "run",
           "length": 2,
-          "doLoop": 0
+          "doLoop": 1
         }
       ],
       "children": [
@@ -44,7 +44,7 @@
             {
               "name": "walk",
               "length": 2,
-              "doLoop": 0,
+              "doLoop": 1,
               "keyframes": [
                 {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                 {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
@@ -75,7 +75,7 @@
             {
               "name": "run",
               "length": 2,
-              "doLoop": 0,
+              "doLoop": 1,
               "keyframes": [
                 {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 0},
                 {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 0},
@@ -105,7 +105,7 @@
                 {
                   "name": "walk",
                   "length": 2,
-                  "doLoop": 0
+                  "doLoop": 1
                 },
                 {
                   "name": "jump",
@@ -115,7 +115,7 @@
                 {
                   "name": "run",
                   "length": 2,
-                  "doLoop": 0
+                  "doLoop": 1
                 }
               ],
               "children": [
@@ -133,7 +133,7 @@
                     {
                       "name": "walk",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": 18, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                         {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -158,7 +158,7 @@
                     {
                       "name": "run",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                         {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -183,7 +183,7 @@
                         {
                           "name": "walk",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": 18, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 0, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -200,7 +200,7 @@
                         {
                           "name": "run",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 15, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -229,7 +229,7 @@
                 {
                   "name": "walk",
                   "length": 2,
-                  "doLoop": 0
+                  "doLoop": 1
                 },
                 {
                   "name": "jump",
@@ -239,7 +239,7 @@
                 {
                   "name": "run",
                   "length": 2,
-                  "doLoop": 0
+                  "doLoop": 1
                 }
               ],
               "children": [
@@ -257,7 +257,7 @@
                     {
                       "name": "walk",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": 12.06704, "time": 0.5019627, "easeIn": 1, "easeOut": 1, "type": 1},
                         {"x": 0, "y": 0, "z": 0, "time": 0.001962709, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -280,7 +280,7 @@
                     {
                       "name": "run",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": 9.050286, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
                         {"x": 0, "y": 0, "z": 12, "time": 1.6, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -305,7 +305,7 @@
                         {
                           "name": "walk",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": 10.05584, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -329,7 +329,7 @@
                         {
                           "name": "run",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": -10, "time": 2, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": -10, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -354,7 +354,7 @@
                             {
                               "name": "walk",
                               "length": 2,
-                              "doLoop": 0
+                              "doLoop": 1
                             },
                             {
                               "name": "jump",
@@ -364,7 +364,7 @@
                             {
                               "name": "run",
                               "length": 2,
-                              "doLoop": 0
+                              "doLoop": 1
                             }
                           ]
                         }
@@ -388,7 +388,7 @@
                 {
                   "name": "walk",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
                     {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -413,7 +413,7 @@
                 {
                   "name": "run",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": -15, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
                     {"x": 0, "y": 0, "z": 15, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -438,7 +438,7 @@
                     {
                       "name": "walk",
                       "length": 2,
-                      "doLoop": 0
+                      "doLoop": 1
                     },
                     {
                       "name": "jump",
@@ -448,7 +448,7 @@
                     {
                       "name": "run",
                       "length": 2,
-                      "doLoop": 0
+                      "doLoop": 1
                     }
                   ]
                 }
@@ -468,7 +468,7 @@
                 {
                   "name": "walk",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                     {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 1, "type": 1},
@@ -498,7 +498,7 @@
                 {
                   "name": "run",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 20, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
                     {"x": 0, "y": 0, "z": 20, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -523,7 +523,7 @@
                     {
                       "name": "walk",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": 15, "time": 1.5, "easeIn": 1, "easeOut": 1, "type": 1},
                         {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -545,7 +545,7 @@
                     {
                       "name": "run",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": -31.67601, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
                         {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -570,7 +570,7 @@
                         {
                           "name": "walk",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": 15.08379, "time": 1.501963, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 0, "time": 1.001963, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -592,7 +592,7 @@
                         {
                           "name": "run",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": -29.16202, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -621,7 +621,7 @@
                 {
                   "name": "walk",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1},
                     {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -651,7 +651,7 @@
                 {
                   "name": "run",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 25, "time": 2, "easeIn": 0, "easeOut": 0, "type": 1},
                     {"x": 0, "y": 0, "z": 25, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -676,7 +676,7 @@
                     {
                       "name": "walk",
                       "length": 2,
-                      "doLoop": 0
+                      "doLoop": 1
                     },
                     {
                       "name": "jump",
@@ -692,7 +692,7 @@
                     {
                       "name": "run",
                       "length": 2,
-                      "doLoop": 0
+                      "doLoop": 1
                     }
                   ],
                   "children": [
@@ -710,7 +710,7 @@
                         {
                           "name": "walk",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": 30.58661, "time": 0.5, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -732,7 +732,7 @@
                         {
                           "name": "run",
                           "length": 2,
-                          "doLoop": 0,
+                          "doLoop": 1,
                           "keyframes": [
                             {"x": 0, "y": 0, "z": 24.63689, "time": 0.3, "easeIn": 1, "easeOut": 1, "type": 1},
                             {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -761,7 +761,7 @@
                 {
                   "name": "walk",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
                     {"x": 0, "y": 0, "z": 0, "time": 1, "easeIn": 0, "easeOut": 0, "type": 1},
@@ -786,7 +786,7 @@
                 {
                   "name": "run",
                   "length": 2,
-                  "doLoop": 0,
+                  "doLoop": 1,
                   "keyframes": [
                     {"x": 0, "y": 0, "z": 15, "time": 0, "easeIn": 0, "easeOut": 0, "type": 1},
                     {"x": 0, "y": 0, "z": 60, "time": 0.6, "easeIn": 1, "easeOut": 1, "type": 1},
@@ -811,7 +811,7 @@
                     {
                       "name": "walk",
                       "length": 2,
-                      "doLoop": 0,
+                      "doLoop": 1,
                       "keyframes": [
                         {"x": 0, "y": 0, "z": 0, "time": 0, "easeIn": 1, "easeOut": 1, "type": 1}
                       ]
@@ -824,7 +824,7 @@
                     {
                       "name": "run",
                       "length": 2,
-                      "doLoop": 0
+                      "doLoop": 1
                     }
                   ]
                 }

@@ -154,7 +154,7 @@ The original game's versioned sprite file loader is outside this extraction.
 
 The viewer is a command-line tool for checking a sprite's file, for people and for programs
 that write them. It needs GLFW 3.4 or later and pkg-config (`brew install glfw pkg-config` on
-a Mac).
+a Mac), and Clang 19 or later for C23's `#embed`.
 
 ```sh
 make viewer
@@ -174,18 +174,26 @@ dino.json: layer "torso": layout: "rotatoin" does not belong here. These do: piv
 `--save` draws with OpenGL but opens no window. On Linux it does not need a screen either. Every
 picture from one animation has the same scale, so they can be compared.
 
+`--help` explains the options and the whole file format, with an example. It has what a person or
+an AI needs to cut, lay out and animate a sprite by hand. It is also in [help.txt](viewer/help.txt).
+
 The viewer ends with 0 if everything worked, 1 if a file has a problem, and 2 if the command does.
 Problems are printed on stderr.
 
+Everything it needs is inside the one file, apart from the GLFW and OpenGL libraries. To use it
+anywhere, copy it to a folder on your path, such as with `cp build/viewer/viewer ~/.local/bin/`.
+
 ## Make a sprite
 
-The editor cuts a picture into layers and animates them. It needs GLFW 3 and pkg-config,
-like the viewer.
+The editor cuts a picture into layers and animates them. It needs the same things as the
+viewer.
 
 ```sh
 make editor
 ./build/editor/editor viewer/assets/dino.json
 ```
+
+Its fonts, icons and example are inside the program, so it can be copied to another folder too.
 
 Or use it on a web page, with Python 3 and Emscripten (tested with 7.0.5). Install that with
 `sudo pacman -S emscripten` on Arch, then log in again so that `emcc` is on your path, or with
@@ -222,6 +230,6 @@ program. The buttons and icons are sprites too. See [skin.c](editor/skin.c).
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The viewer's
-title uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
+files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The logo
+uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
 editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt).

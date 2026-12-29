@@ -56,7 +56,7 @@ int main(int count, char** arguments)
   measure_window(&size);
   if (!draw_load(scale) || !skin_load() || !project_start())
   {
-    fprintf(stderr, "Cannot load editor/assets. Run this from the top folder.\n");
+    fprintf(stderr, "There is not enough memory to start\n");
     return 1;
   }
   input_listen(window);
@@ -200,7 +200,7 @@ static void run_key_shortcuts(void)
   if ((x != 0 || y != 0) && project.mode != MODE_CUT) pose_nudge(x, y);
 
   if (project.mode != MODE_ANIMATE || project.animation[0] == '\0') return;
-  if (input_take_key(GLFW_KEY_SPACE)) project.is_playing = !project.is_playing;
+  if (input_take_key(GLFW_KEY_SPACE)) project_play_or_pause();
   if (input_take_key(GLFW_KEY_COMMA)) project.time = keys_next_time(project.time, -1);
   if (input_take_key(GLFW_KEY_PERIOD)) project.time = keys_next_time(project.time, 1);
   if (input_take_key(GLFW_KEY_HOME)) project.time = 0;

@@ -239,7 +239,11 @@ static void run_welcome(wb_rect_t window)
   if (ui_button(button, ICON_FOLDER, "Open a picture or sprite", BUTTON_BRIGHT)) dialogs_open();
   cut_top(&middle, 10);
   if (ui_button(cut_top(&middle, 42), ICON_PLAY, "Try the dinosaur", BUTTON_NORMAL))
-    dialogs_open_path("viewer/assets/dino.json");
+  {
+    dialog = DIALOG_NONE;
+    project_open_example();
+    canvas_reset_views();
+  }
   cut_top(&middle, 10);
   if (ui_button(cut_top(&middle, 32), ICON_NONE, "Start with nothing", BUTTON_BARE)) dialog = DIALOG_NONE;
   draw_text_in(FONT_SMALL, "You can also drop files on this window", cut_bottom(&area, 20), ALIGN_CENTRE,

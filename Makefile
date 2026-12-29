@@ -40,12 +40,15 @@ test: $(selected)
 	@test -n "$(strip $(selected))" || { echo "No matching test suites" >&2; exit 1; }
 	@status=0; for t in $^; do ./$$t || status=1; done; exit $$status
 
+# The viewer and the editor have their files built in with #embed, which is new in C23. It needs
+# Clang 19 or later. The library does not need it.
+embeds := -std=gnu23
+
 # Build the viewer. Run ./build/viewer/viewer --help to see what it can do.
 viewer: build/viewer/viewer
 
 viewer_objects := $(patsubst %.c,build/%.o,$(wildcard viewer/*.c))
-$(viewer_objects): CPPFLAGS += $(shell pkg-config --cflags glfw3) \
-  -DVIEWER_FONT='"$(abspath viewer/assets/TitanOne-Regular.ttf)"'
+$(viewer_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
 build/viewer/viewer: $(viewer_objects) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
@@ -53,7 +56,7 @@ build/viewer/viewer: $(viewer_objects) build/libwithbones.a
 editor: build/editor/editor
 
 editor_objects := $(patsubst %.c,build/%.o,$(wildcard editor/*.c))
-$(editor_objects): CPPFLAGS += $(shell pkg-config --cflags glfw3)
+$(editor_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
 build/editor/editor: $(editor_objects) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
@@ -71,12 +74,12 @@ build/wasm/%.o: %.c
 	$(EMCC) $(CPPFLAGS) -O2 -MMD -MP -c $< -o $@
 
 $(web_library): CPPFLAGS += -Isrc/include
+$(web_editor): CPPFLAGS += $(embeds)
 
-build/web/index.html: $(web_editor) $(web_library) editor/web/page.html $(wildcard editor/assets/* viewer/assets/*)
+build/web/index.html: $(web_editor) $(web_library) editor/web/page.html
 	@mkdir -p $(@D)
 	$(web_link) $(filter %.o,$^) -sSTACK_SIZE=1MB -sFORCE_FILESYSTEM \
-	  -sEXPORTED_RUNTIME_METHODS=ccall,FS,UTF8ToString --embed-file viewer/assets \
-	  --embed-file editor/assets/skin.png --embed-file editor/assets/FiraSans-Medium.ttf \
+	  -sEXPORTED_RUNTIME_METHODS=ccall,FS,UTF8ToString \
 	  --shell-file editor/web/page.html -o $@
 
 # Other people's code is skipped by .clang-format-ignore.
