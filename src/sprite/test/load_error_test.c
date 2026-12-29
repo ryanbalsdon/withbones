@@ -115,6 +115,18 @@ static void test_mistakes_in_keyframes_give_their_place(void)
       "\"animations\": [{\"name\": \"wave\", \"keyframes\": [{\"type\": 4}]}]");
 }
 
+static void test_a_scale_needs_both_of_its_numbers(void)
+{
+  assert_layer_error("animation \"wave\": keyframes[0]: a scale needs a \"y\"",
+                     "\"animations\": [{\"name\": \"wave\", \"keyframes\": [{\"type\": 3, \"x\": 1}]}]");
+  assert_layer_error("animation \"wave\": keyframes[0]: a scale needs an \"x\"",
+                     "\"animations\": [{\"name\": \"wave\", \"keyframes\": [{\"type\": 3, \"y\": 1}]}]");
+  // Nothing is a scale too, if it is meant.
+  TEST_ASSERT_NOT_NULL(
+      wb_sprite_load(sprite, "{\"scale\": 1, \"layers\": [{\"name\": \"a\", \"animations\": ["
+                             "{\"name\": \"wave\", \"keyframes\": [{\"type\": 3, \"x\": 0, \"y\": 0}]}]}]}"));
+}
+
 // The path through its parents would be long, and layer names are never used twice.
 static void test_a_nested_layer_is_found_by_its_own_name(void)
 {
@@ -172,6 +184,7 @@ int main(void)
   RUN_TEST(test_corners_can_only_follow_real_layers);
   RUN_TEST(test_names_have_to_be_usable);
   RUN_TEST(test_mistakes_in_keyframes_give_their_place);
+  RUN_TEST(test_a_scale_needs_both_of_its_numbers);
   RUN_TEST(test_a_nested_layer_is_found_by_its_own_name);
   RUN_TEST(test_a_long_key_is_cut_short);
   RUN_TEST(test_a_load_that_works_clears_the_error);

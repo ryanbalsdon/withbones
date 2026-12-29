@@ -41,7 +41,10 @@ static bool open_window(int width, int height, bool is_visible);
 static void close_window(void);
 static bool load_image(const char* path);
 static bool load_logo(void);
-static bool find_bounds(wb_sprite_t* sprite, pose_t pose);
+static void find_bounds_of_everything(wb_sprite_t* sprite);
+static void find_bounds(wb_sprite_t* sprite, const char* animation);
+static wb_rect_t around_both(wb_rect_t a, wb_rect_t b);
+static bool choose_pose(wb_sprite_t* sprite, pose_t pose);
 static wb_rect_t bounds_at(wb_sprite_t* sprite, float time);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
@@ -57,7 +60,8 @@ bool stage_save_picture(wb_sprite_t* sprite, const char* image, pose_t pose, con
     fprintf(stderr, "Cannot start OpenGL, which draws the picture\n");
     return false;
   }
-  bool worked = load_image(image) && find_bounds(sprite, pose);
+  find_bounds_of_everything(sprite);
+  bool worked = load_image(image) && choose_pose(sprite, pose);
   if (worked)
   {
     const wb_size_t size = {PICTURE_SIZE, PICTURE_SIZE};
@@ -81,7 +85,8 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
     fprintf(stderr, "Cannot open a window. --save and --info do not need one.\n");
     return false;
   }
-  if (!load_image(image) || !find_bounds(sprite, pose) || !load_logo())
+  find_bounds(sprite, pose.animation);
+  if (!load_image(image) || !choose_pose(sprite, pose) || !load_logo())
   {
     close_window();
     return false;
@@ -153,22 +158,43 @@ static void draw_logo(wb_size_t size)
   glPopMatrix();
 }
 
-// Also chooses the animation. Returns false if there is nothing to see.
-static bool find_bounds(wb_sprite_t* sprite, pose_t pose)
+// Surrounds the layout and every animation, so that all pictures of a sprite have one scale.
+static void find_bounds_of_everything(wb_sprite_t* sprite)
+{
+  find_bounds(sprite, NULL);
+  for (int i = 0; i < wb_sprite_animation_count(sprite); i++)
+  {
+    const wb_rect_t before = bounds;
+    find_bounds(sprite, wb_sprite_animation_name(sprite, i));
+    bounds = around_both(before, bounds);
+  }
+}
+
+// Surrounds one animation from start to end, or the layout if it is NULL.
+static void find_bounds(wb_sprite_t* sprite, const char* animation)
+{
+  wb_sprite_reset_animation_selection(sprite, animation);
+  bounds = bounds_at(sprite, 0);
+  float length = wb_sprite_get_animation_length(sprite, animation);
+  const int moments = 100;
+  for (int i = 1; i <= moments && length > 0; i++)
+    bounds = around_both(bounds, bounds_at(sprite, length * i / moments));
+}
+
+static wb_rect_t around_both(wb_rect_t a, wb_rect_t b)
+{
+  float left = fminf(a.origin.x, b.origin.x), bottom = fminf(a.origin.y, b.origin.y);
+  float right = fmaxf(a.origin.x + a.size.width, b.origin.x + b.size.width);
+  float top = fmaxf(a.origin.y + a.size.height, b.origin.y + b.size.height);
+  return wb_rect(left, bottom, right - left, top - bottom);
+}
+
+// Chooses the animation to draw. Returns false if there is nothing to see.
+static bool choose_pose(wb_sprite_t* sprite, pose_t pose)
 {
   file_scale = wb_sprite_get_scale(sprite);
   wb_sprite_reset_animation_selection(sprite, pose.animation);
-  bounds = bounds_at(sprite, pose.time);
-  float length = wb_sprite_get_animation_length(sprite, pose.animation);
-  const int moments = 100;
-  for (int i = 0; i <= moments && length > 0; i++)
-  {
-    wb_rect_t more = bounds_at(sprite, length * i / moments);
-    float right = fmaxf(bounds.origin.x + bounds.size.width, more.origin.x + more.size.width);
-    float top = fmaxf(bounds.origin.y + bounds.size.height, more.origin.y + more.size.height);
-    float left = fminf(bounds.origin.x, more.origin.x), bottom = fminf(bounds.origin.y, more.origin.y);
-    bounds = wb_rect(left, bottom, right - left, top - bottom);
-  }
+  bounds = around_both(bounds, bounds_at(sprite, pose.time)); // it can be between two moments
   float longest = fmaxf(bounds.size.width, bounds.size.height);
   if (isfinite(longest) && longest > 0) return true;
   fprintf(stderr, "There is nothing to draw. Is every layer hidden, or without a size?\n");

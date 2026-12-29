@@ -20,8 +20,9 @@
 // layer's shape. "u" and "v" are its place in the image, from 0 at the lower left to 1.
 // "follows" is the name of another layer.
 //
-// Every vertex needs its "u" and "v". Other numbers count as zero if they are missing. Lists
-// with nothing in them are left out, apart from the first "layers".
+// Every vertex needs its "u" and "v", and a keyframe that scales needs its "x" and "y". Other
+// numbers count as zero if they are missing. Lists with nothing in them are left out, apart from
+// the first "layers".
 //
 // Anything else is an error, because ignoring a misspelled key would draw the wrong picture.
 // wb_sprite_get_load_error says what is wrong and where. The function that finds a problem
@@ -384,6 +385,11 @@ static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson
                 "\"type\" is %d, but it can only be 0 to move, 1 to rotate, 2 to move the pivot "
                 "or 3 to scale",
                 type);
+  // Counting a missing one as 0 would make the layer disappear.
+  if (type == WB_KEYFRAME_TYPE_SCALE && values[KEYFRAME_X] == NULL)
+    return fail(sprite, "a scale needs an \"x\"");
+  if (type == WB_KEYFRAME_TYPE_SCALE && values[KEYFRAME_Y] == NULL)
+    return fail(sprite, "a scale needs a \"y\"");
   const wb_keyframe_t keyframe = {.type = type,
                                   .time = get_float(values[KEYFRAME_TIME]),
                                   .x = get_float(values[KEYFRAME_X]),
