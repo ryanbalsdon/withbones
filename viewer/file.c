@@ -36,3 +36,16 @@ const char* file_name(const char* path)
   const char* slash = strrchr(path, '/');
   return slash != NULL ? slash + 1 : path;
 }
+
+bool file_number(char* numbered, size_t size, const char* path, int number, int count)
+{
+  if (count == 1) return snprintf(numbered, size, "%s", path) < (int)size;
+  // The number goes before the ending, if the file has one.
+  const char* name = file_name(path);
+  const char* ending = strrchr(name, '.');
+  if (ending == NULL || ending == name) ending = path + strlen(path);
+  // Every number has as many digits as the last, so that the files sort in order.
+  int digits = snprintf(NULL, 0, "%d", count);
+  int length = snprintf(numbered, size, "%.*s-%0*d%s", (int)(ending - path), path, digits, number, ending);
+  return length < (int)size;
+}

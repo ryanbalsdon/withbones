@@ -1,7 +1,7 @@
 // Shows one sprite. It is for checking a sprite's file, by eye or from a script.
 //
 // main reads the sprite and then does one of three things with it: print what is in it
-// (info.c), save a picture of it, or play it in a window (both in stage.c).
+// (info.c), save pictures of it, or play it in a window (both in stage.c).
 //
 // Every problem is printed on stderr, and ends the program with 1. If the command itself is
 // wrong it ends with 2.
@@ -27,14 +27,15 @@ typedef struct {
   const char *sprite, *image; // paths
   const char* animation;      // NULL to play nothing
   const char* save;           // where to save a picture, or NULL
-  bool has_time;
-  float time;
+  float* times;               // in seconds, or NULL if none are given
+  int time_count;
   bool info, help, help_skill;
 } options_t;
 
 static bool read_options(int count, char** arguments, options_t* options);
 static bool check_options(const options_t* options);
-static bool read_time(const char* text, float* time);
+static bool replaces_own_file(const options_t* options);
+static bool read_times(const char* text, options_t* options);
 static wb_sprite_t* load_sprite(const char* path);
 static bool has_animation(const wb_sprite_t* sprite, const char* name);
 
@@ -51,15 +52,20 @@ int main(int count, char** arguments)
 
   wb_sprite_t* sprite = load_sprite(options.sprite);
   if (sprite == NULL) return 1;
-  const pose_t pose = {.animation = options.animation, .time = options.time};
-  bool worked = pose.animation == NULL || has_animation(sprite, pose.animation);
+  const float start = 0;
+  bool has_times = options.times != NULL;
+  const poses_t poses = {.animation = options.animation,
+                         .times = has_times ? options.times : &start,
+                         .count = has_times ? options.time_count : 1};
+  bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
   if (worked && options.info)
     info_print(sprite, options.sprite);
   else if (worked && options.save != NULL)
-    worked = stage_save_picture(sprite, options.image, pose, options.save);
+    worked = stage_save_pictures(sprite, options.image, poses, options.save);
   else if (worked)
-    worked = stage_show_window(sprite, options.sprite, options.image, pose, options.has_time);
+    worked = stage_show_window(sprite, options.sprite, options.image, poses, has_times);
   wb_sprite_free(sprite);
+  free(options.times);
   return worked ? 0 : 1;
 }
 
@@ -86,11 +92,7 @@ static bool read_options(int count, char** arguments, options_t* options)
       }
       if (strcmp(argument, "--animation") == 0) options->animation = value;
       if (strcmp(argument, "--save") == 0) options->save = value;
-      if (strcmp(argument, "--time") == 0)
-      {
-        options->has_time = true;
-        if (!read_time(value, &options->time)) return false;
-      }
+      if (strcmp(argument, "--time") == 0 && !read_times(value, options)) return false;
       i++;
     }
     else if (argument[0] == '-')
@@ -120,23 +122,58 @@ static bool check_options(const options_t* options)
     problem = "Use either --info or --save, not both.";
   else if (!options->info && options->image == NULL)
     problem = "Give the sprite's image after its JSON file, or use --info to only check the JSON.";
-  else if (options->has_time && options->animation == NULL)
+  else if (options->times != NULL && options->animation == NULL)
     problem = "--time needs an --animation. Nothing moves without one.";
-  else if (options->save != NULL &&
-           (strcmp(options->save, options->sprite) == 0 || strcmp(options->save, options->image) == 0))
+  else if (options->time_count > 1 && options->save == NULL)
+    problem = "Several times need --save. A window shows one.";
+  else if (options->save != NULL && replaces_own_file(options))
     problem = "--save would replace one of the sprite's own files.";
   if (problem == NULL) return true;
   fprintf(stderr, "%s See --help.\n", problem);
   return false;
 }
 
-static bool read_time(const char* text, float* time)
+// Whether a picture would be saved over the sprite or its image.
+static bool replaces_own_file(const options_t* options)
 {
-  char* end;
-  *time = strtof(text, &end);
-  if (end != text && *end == '\0' && isfinite(*time) && *time >= 0) return true;
-  fprintf(stderr, "--time should be a number of seconds from 0, not \"%s\".\n", text);
+  int count = options->time_count > 0 ? options->time_count : 1;
+  for (int i = 0; i < count; i++)
+  {
+    char path[MOST_PATH];
+    if (!file_number(path, sizeof(path), options->save, i + 1, count)) continue; // it is not saved
+    if (strcmp(path, options->sprite) == 0 || strcmp(path, options->image) == 0) return true;
+  }
   return false;
+}
+
+// Reads one number, or several with commas between them.
+static bool read_times(const char* text, options_t* options)
+{
+  int count = 1;
+  for (const char* letter = text; *letter != '\0'; letter++)
+  {
+    if (*letter == ',') count++;
+  }
+  free(options->times); // from an earlier --time
+  options->times = malloc(count * sizeof(float));
+  options->time_count = count;
+  if (options->times == NULL) return false;
+
+  const char* next = text;
+  for (int i = 0; i < count; i++)
+  {
+    char* end;
+    float time = strtof(next, &end);
+    const char expected = i < count - 1 ? ',' : '\0';
+    if (end == next || *end != expected || !isfinite(time) || time < 0)
+    {
+      fprintf(stderr, "--time should be seconds from 0, such as 0.5 or 0,0.5,1, not \"%s\".\n", text);
+      return false;
+    }
+    options->times[i] = time;
+    next = end + 1;
+  }
+  return true;
 }
 
 // ---- The sprite ----

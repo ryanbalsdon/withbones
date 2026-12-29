@@ -7,7 +7,9 @@ Usage:
 
 Options:
   --animation NAME   play this animation. Without it, the sprite rests in its layout
-  --time SECONDS     stop at this time in the animation. A picture starts at 0
+  --time SECONDS     stop at this time in the animation. A picture starts at 0.
+                     With --save it can be several, such as 0,0.5,1. They are saved as
+                     OUT-1.png, OUT-2.png and OUT-3.png
   -h, --help         show this
   --help-skill       for AI agents: how to cut, lay out and animate a sprite, with the whole
                      file format. Read it before making or changing a sprite

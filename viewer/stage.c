@@ -36,6 +36,7 @@ static float file_scale;
 static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
 
+static bool save_picture(wb_sprite_t* sprite, float time, const char* path);
 static bool open_hidden(void);
 static bool open_window(int width, int height, bool is_visible);
 static void close_window(void);
@@ -44,49 +45,60 @@ static bool load_logo(void);
 static void find_bounds_of_everything(wb_sprite_t* sprite);
 static void find_bounds(wb_sprite_t* sprite, const char* animation);
 static wb_rect_t around_both(wb_rect_t a, wb_rect_t b);
-static bool choose_pose(wb_sprite_t* sprite, pose_t pose);
+static bool choose_poses(wb_sprite_t* sprite, poses_t poses);
 static wb_rect_t bounds_at(wb_sprite_t* sprite, float time);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
 static void draw_logo(wb_size_t size);
 static bool save_pixels(const char* path);
 
-// ---- Save a picture ----
+// ---- Save pictures ----
 
-bool stage_save_picture(wb_sprite_t* sprite, const char* image, pose_t pose, const char* save)
+bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, const char* save)
 {
   if (!open_hidden())
   {
-    fprintf(stderr, "Cannot start OpenGL, which draws the picture\n");
+    fprintf(stderr, "Cannot start OpenGL, which draws the pictures\n");
     return false;
   }
   find_bounds_of_everything(sprite);
-  bool worked = load_image(image) && choose_pose(sprite, pose);
-  if (worked)
+  bool worked = load_image(image) && choose_poses(sprite, poses);
+  for (int i = 0; worked && i < poses.count; i++)
   {
-    const wb_size_t size = {PICTURE_SIZE, PICTURE_SIZE};
-    glClearColor(0, 0, 0, 0); // the background is transparent
-    start_frame(size);
-    // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
-    glViewport(0, 0, PICTURE_SIZE, PICTURE_SIZE);
-    draw_sprite(sprite, pose.time, size);
-    worked = save_pixels(save);
+    char path[MOST_PATH];
+    worked = file_number(path, sizeof(path), save, i + 1, poses.count);
+    if (worked)
+      worked = save_picture(sprite, poses.times[i], path);
+    else
+      fprintf(stderr, "%s: this path is too long\n", save);
   }
   close_window();
   return worked;
 }
 
+static bool save_picture(wb_sprite_t* sprite, float time, const char* path)
+{
+  const wb_size_t size = {PICTURE_SIZE, PICTURE_SIZE};
+  glClearColor(0, 0, 0, 0); // the background is transparent
+  start_frame(size);
+  // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
+  glViewport(0, 0, PICTURE_SIZE, PICTURE_SIZE);
+  draw_sprite(sprite, time, size);
+  return save_pixels(path);
+}
+
 // ---- Show it in a window ----
 
-bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image, pose_t pose, bool is_paused)
+bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image, poses_t poses,
+                       bool is_paused)
 {
   if (!open_window(WINDOW_WIDTH, WINDOW_HEIGHT, true))
   {
     fprintf(stderr, "Cannot open a window. --save and --info do not need one.\n");
     return false;
   }
-  find_bounds(sprite, pose.animation);
-  if (!load_image(image) || !choose_pose(sprite, pose) || !load_logo())
+  find_bounds(sprite, poses.animation);
+  if (!load_image(image) || !choose_poses(sprite, poses) || !load_logo())
   {
     close_window();
     return false;
@@ -97,19 +109,20 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
 
   // The library repeats an animation that loops. One that plays once holds its last pose for a
   // while here, to show how it ends, and is then played again.
-  bool loops = wb_sprite_is_animation_looping(sprite, pose.animation);
-  float length = wb_sprite_get_animation_length(sprite, pose.animation);
+  bool loops = wb_sprite_is_animation_looping(sprite, poses.animation);
+  float length = wb_sprite_get_animation_length(sprite, poses.animation);
+  float time = poses.times[0];
   glfwSetTime(0);
   while (!glfwWindowShouldClose(window))
   {
     double now = glfwGetTime();
-    if (!is_paused) pose.time = loops ? now : fmod(now, length + HOLD_SECONDS);
+    if (!is_paused) time = loops ? now : fmod(now, length + HOLD_SECONDS);
     int width, height;
     glfwGetWindowSize(window, &width, &height);
     const wb_size_t size = {width, height};
     start_frame(size);
     draw_logo(size); // first, so that it is behind a sprite that reaches it
-    draw_sprite(sprite, pose.time, size);
+    draw_sprite(sprite, time, size);
     glfwSwapBuffers(window);
     glfwPollEvents();
   }
@@ -190,11 +203,13 @@ static wb_rect_t around_both(wb_rect_t a, wb_rect_t b)
 }
 
 // Chooses the animation to draw. Returns false if there is nothing to see.
-static bool choose_pose(wb_sprite_t* sprite, pose_t pose)
+static bool choose_poses(wb_sprite_t* sprite, poses_t poses)
 {
   file_scale = wb_sprite_get_scale(sprite);
-  wb_sprite_reset_animation_selection(sprite, pose.animation);
-  bounds = around_both(bounds, bounds_at(sprite, pose.time)); // it can be between two moments
+  wb_sprite_reset_animation_selection(sprite, poses.animation);
+  // A pose can be between the moments that find_bounds looked at.
+  for (int i = 0; i < poses.count; i++)
+    bounds = around_both(bounds, bounds_at(sprite, poses.times[i]));
   float longest = fmaxf(bounds.size.width, bounds.size.height);
   if (isfinite(longest) && longest > 0) return true;
   fprintf(stderr, "There is nothing to draw. Is every layer hidden, or without a size?\n");

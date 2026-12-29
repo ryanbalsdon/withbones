@@ -17,11 +17,14 @@ what is wrong before the next one.
     withbones SPRITE.json --info
     withbones SPRITE.json IMAGE --save layout.png
     withbones SPRITE.json IMAGE --animation NAME --time SECONDS --save pose.png
+    withbones SPRITE.json IMAGE --animation NAME --time 0,0.25,0.5 --save pose.png
 
 - `--info` says what is wrong and where, or lists the animations and the tree of layers.
 - `--save` writes a PNG 800 pixels wide and high, with a transparent background. Every picture of a
   sprite has the same scale, which fits its layout and all of its animations. A part that is scaled
-  to 0 still takes up room there.
+  to 0 still takes up room there, so keep it near where it appears.
+- Several times save numbered pictures: pose-1.png, pose-2.png and pose-3.png. With 10 or more the
+  numbers start at 01, and with 100 or more at 001.
 - Always use one of these. Without them it opens a window and waits for a person to close it.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
 
@@ -38,13 +41,17 @@ Start from the size the sprite will have on the screen, because it decides what 
   15 degrees moves 1, and nobody will see it. Turn it further, or leave it in its parent's piece.
 - Prefer a few long bones that move clearly, such as a scarf or a sword, to many small ones.
 - Keep things that always move together in one piece, such as a hand and the sword it holds.
+- To keep a hand or foot on something that moves apart from the body, or stays still, make the
+  forearm or calf a child of that thing. See "Joints that stretch".
 - Split anything that something else passes through. A coat needs a back and a front with the legs
   between them, and a ring around an arm needs a far half and a near half.
 
 ## Draw
 
-- Draw what a joint uncovers when it turns. Give each part a rounded end that reaches under its
-  neighbour, with no outline on the hidden end. A cuff or sleeve hides a joint best.
+- Draw the whole sprite put together first, then draw its parts to match.
+- Draw what a moving part uncovers, such as the keys under a hand that lifts.
+- Give each part a rounded end that reaches under its neighbour at the joint, with no outline on the
+  hidden end. A cuff or sleeve hides a joint best.
 - Draw cloth, tails and other parts that bend as one shape, and cut it into strips afterwards.
 - Leave eyes, mouths and anything else that changes off the face, and draw them as separate parts.
 - Draw every part at the same scale. Aim for 1 to 2 image pixels for each screen pixel, which is
@@ -158,6 +165,11 @@ that is already in the right place beside its parent in the image has position 0
 Both are places in the image, in x and y. In the example the shoulder is at (0.3, 0.35) on the
 body, and the arm's pivot is (0.525, 0.25), so the position is (-0.225, 0.1).
 
+If the parts were drawn in place and then moved apart to fill the image, use those moves instead.
+Work out how far each part has to go to get back, in x and y:
+
+    position = the part's way back - its parent's way back
+
 ### Joints that stretch
 
 Where one drawing was cut in two, such as a thigh and a calf, or strips of cloth, a gap opens when
@@ -209,6 +221,7 @@ to 10 goes the long way back: write -10 to 10. Before the first and after the la
 - In the layout, check that every piece is whole, in its place, and in front of the right ones.
 - Save a pose at each different keyframe time and also between them, where fast movements and wide
   bends go wrong. Look for gaps, seams, and parts that turn the wrong way or around the wrong place.
+- Look at every joint at its widest turn. A pivot in the wrong place may not show in the layout.
 - For a loop, compare a time just before the end with time 0. The length itself shows time 0 again.
 - Shrink the pictures to the real size, because `--save` usually enlarges the sprite. If two poses
   look the same there, the movement is too small.
