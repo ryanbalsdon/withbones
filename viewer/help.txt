@@ -3,7 +3,7 @@ withbones checks, shows and takes pictures of an animated sprite.
 Usage:
   withbones SPRITE.json --info                 check the file and list what is in it
   withbones SPRITE.json IMAGE                  show it in a window
-  withbones SPRITE.json IMAGE --save OUT.png   save a picture, without opening a window
+  withbones SPRITE.json IMAGE --save OUT.png   save a transparent PNG, without opening a window
 
 Options:
   --animation NAME   play this animation. Without it, the sprite rests in its layout

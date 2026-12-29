@@ -19,8 +19,8 @@ what is wrong before the next one.
     withbones SPRITE.json IMAGE --animation NAME --time SECONDS --save pose.png
 
 - `--info` says what is wrong and where, or lists the animations and the tree of layers.
-- `--save` writes a picture 800 pixels wide and high, on a dark background. The sprite is made to
-  fit. All pictures of one animation have the same scale, but the layout's can differ.
+- `--save` writes a PNG 800 pixels wide and high, with a transparent background. The sprite is made
+  to fit. All pictures of one animation have the same scale, but the layout's can differ.
 - Always use one of these. Without them it opens a window and waits for a person to close it.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
 

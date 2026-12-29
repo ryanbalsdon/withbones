@@ -61,6 +61,7 @@ bool stage_save_picture(wb_sprite_t* sprite, const char* image, pose_t pose, con
   if (worked)
   {
     const wb_size_t size = {PICTURE_SIZE, PICTURE_SIZE};
+    glClearColor(0, 0, 0, 0); // the background is transparent
     start_frame(size);
     // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
     glViewport(0, 0, PICTURE_SIZE, PICTURE_SIZE);
@@ -182,11 +183,21 @@ static wb_rect_t bounds_at(wb_sprite_t* sprite, float time)
 
 static bool save_pixels(const char* path)
 {
-  static unsigned char pixels[PICTURE_SIZE * PICTURE_SIZE * 3];
-  glPixelStorei(GL_PACK_ALIGNMENT, 1);
-  glReadPixels(0, 0, PICTURE_SIZE, PICTURE_SIZE, GL_RGB, GL_UNSIGNED_BYTE, pixels);
+  static unsigned char pixels[PICTURE_SIZE * PICTURE_SIZE * 4];
+  glReadPixels(0, 0, PICTURE_SIZE, PICTURE_SIZE, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  // OpenGL's colours are multiplied by alpha here, and a PNG's are not.
+  for (int i = 0; i < PICTURE_SIZE * PICTURE_SIZE; i++)
+  {
+    unsigned char* pixel = &pixels[i * 4];
+    const int alpha = pixel[3];
+    for (int j = 0; j < 3 && alpha > 0; j++)
+    {
+      int colour = (pixel[j] * 255 + alpha / 2) / alpha;
+      pixel[j] = colour < 255 ? colour : 255;
+    }
+  }
   stbi_flip_vertically_on_write(true); // OpenGL starts from the bottom row
-  if (stbi_write_png(path, PICTURE_SIZE, PICTURE_SIZE, 3, pixels, PICTURE_SIZE * 3) != 0) return true;
+  if (stbi_write_png(path, PICTURE_SIZE, PICTURE_SIZE, 4, pixels, PICTURE_SIZE * 4) != 0) return true;
   fprintf(stderr, "%s: cannot write this file\n", path);
   return false;
 }

@@ -171,8 +171,9 @@ has a problem it says where:
 dino.json: layer "torso": layout: "rotatoin" does not belong here. These do: pivot, position, rotation
 ```
 
-`--save` draws with OpenGL but opens no window. On Linux it does not need a screen either. Every
-picture from one animation has the same scale, so they can be compared.
+`--save` writes a PNG with a transparent background. It draws with OpenGL but opens no window. On
+Linux it does not need a screen either. Every picture from one animation has the same scale, so
+they can be compared.
 
 `--help` lists the options. `--help-skill` is for AI agents: it explains the whole file format and
 how to cut, lay out and animate a sprite well. It is also in [help_skill.md](viewer/help_skill.md),
