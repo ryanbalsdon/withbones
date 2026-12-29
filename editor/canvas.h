@@ -37,6 +37,8 @@ wb_rect_t pose_bounds(void);
 
 // Starts drawing a new piece with the next drag, or stops.
 void cut_start_new_piece(void);
+// The next piece cut out becomes the picture of the selected bone.
+void cut_start_bone_picture(void);
 bool cut_is_adding(void);
 void cut_cancel(void);
 void pose_cancel(void);

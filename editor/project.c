@@ -370,6 +370,11 @@ const char* project_layer_name(int layer)
   return wb_layer_get_name(wb_sprite_layer_at(project.sprite, layer));
 }
 
+bool project_is_bone(int layer)
+{
+  return layer != WB_NO_LAYER && !wb_layer_has_picture(wb_sprite_layer_at(project.sprite, layer));
+}
+
 void project_set_mode(editor_mode_t mode)
 {
   if (mode == project.mode) return;

@@ -127,6 +127,7 @@ void layout_follow(int layer, int corner, int other, bool halfway)
 
 bool layout_corners_touch(int layer, int corner, int other)
 {
+  if (project_is_bone(layer) || project_is_bone(other)) return false;
   const float touching = 2.5f / project_pixels();
   wb_point_t mine[4], theirs[4];
   wb_sprite_get_outline(project.sprite, layer, mine);

@@ -68,6 +68,9 @@ static void run_buttons(wb_rect_t area)
   if (is_selected && ui_icon_button(copy, ICON_COPY, "Duplicate the layer (Ctrl+D)", false))
     pieces_duplicate();
   wb_rect_t add = inside(cut_right(&area, 32), 2);
+  if (ui_icon_button(inside(cut_right(&area, 32), 2), ICON_BONE, "New bone, to move layers together (B)",
+                     false))
+    pieces_add_bone();
   if (!project_has_picture())
   {
     ui_icon_button_off(add, ICON_PLUS, "Open a picture first");
@@ -87,7 +90,8 @@ static void run_row(wb_rect_t row, int layer, int* target)
   char label[WB_NAME_SIZE + 16];
   snprintf(label, sizeof(label), "%s##layer row", wb_layer_get_name(self));
   touch_t touch = ui_touch(label, row);
-  bool is_selected = layer == project.layer, is_hidden = wb_layer_is_hidden(self);
+  bool is_selected = layer == project.layer;
+  bool is_hidden = wb_layer_is_hidden(self) && !project_is_bone(layer); // a bone has nothing to hide
 
   bool can_take = dragged != WB_NO_LAYER && has_moved && layer != dragged && !pieces_is_below(layer, dragged);
   bool is_target = can_take && rect_contains(row, input.mouse);
@@ -120,7 +124,9 @@ static void run_row(wb_rect_t row, int layer, int* target)
   if (touch.double_clicked) ui_focus("layer name");
 
   wb_rect_t eye = wb_rect(right_of(row) - 36, row.origin.y, 26, row.size.height);
-  if (is_hidden || touch.hover > 0.05f || is_selected || rect_contains(eye, input.mouse))
+  if (project_is_bone(layer))
+    skin_icon(ICON_BONE, centre_of(eye), 18, is_selected ? COLOUR_TEXT : COLOUR_FAINT, 0, 0);
+  else if (is_hidden || touch.hover > 0.05f || is_selected || rect_contains(eye, input.mouse))
   {
     if (ui_icon_button(eye, is_hidden ? ICON_EYE_SHUT : ICON_EYE,
                        is_hidden ? "Hidden. Show it##eye" : "Shown. Hide it##eye", false))

@@ -6,7 +6,6 @@
 
 static void print_animation(wb_sprite_t* sprite, const char* name);
 static void print_layers(const wb_sprite_t* sprite, int parent, int depth);
-static bool has_picture(const wb_layer_t* layer);
 static const char* plural(int count);
 
 void info_print(wb_sprite_t* sprite, const char* path)
@@ -47,22 +46,10 @@ static void print_layers(const wb_sprite_t* sprite, int parent, int depth)
     if (wb_layer_get_parent(layer) != parent) continue;
     printf("%*s%s", depth * 2, "", wb_layer_get_name(layer));
     if (wb_layer_is_hidden(layer)) printf(" (hidden)");
-    if (!has_picture(layer)) printf(" (no picture)");
+    if (!wb_layer_has_picture(layer)) printf(" (no picture)");
     printf("\n");
     print_layers(sprite, i, depth + 1);
   }
-}
-
-// Whether its corners are in different places in the image.
-static bool has_picture(const wb_layer_t* layer)
-{
-  const wb_uv_t first = wb_layer_get_corner(layer, 0).uv;
-  for (int i = 1; i < 4; i++)
-  {
-    const wb_uv_t uv = wb_layer_get_corner(layer, i).uv;
-    if (uv.u != first.u || uv.v != first.v) return true;
-  }
-  return false;
 }
 
 static const char* plural(int count)

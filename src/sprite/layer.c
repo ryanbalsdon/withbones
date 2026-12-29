@@ -72,7 +72,7 @@ void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_ma
 
 void wb_layer_place_corners(wb_layer_t* self, const wb_layers_t* layers)
 {
-  if (self->hidden) return;
+  if (self->hidden || !self->has_picture) return;
   wb_vertex_t placed[4];
   wb_layer_get_placed_corners(self, layers, placed);
   self->triangle_vertex_count = cut_into_triangles(self, placed, placed, self->triangle_positions);
@@ -90,7 +90,7 @@ void wb_layer_get_placed_corners(const wb_layer_t* self, const wb_layers_t* laye
 
 int wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, int order)
 {
-  if (self->hidden) return INT_MAX;
+  if (self->hidden || !self->has_picture) return INT_MAX;
   if (self->render_order > order) return self->render_order;
   if (self->render_order == order)
     wb_mesh_add_vertices(mesh, self->triangle_positions, self->triangle_uvs, self->triangle_colours,
@@ -118,6 +118,7 @@ void wb_layer_set_vertex(wb_layer_t* self, int corner, float x, float y)
 
 void wb_layer_set_uv(wb_layer_t* self, int corner, float u, float v)
 {
+  self->has_picture = true;
   self->corners[corner].uv = (wb_uv_t){u, v};
   update_triangle_uvs(self);
 }
@@ -179,6 +180,11 @@ int wb_layer_get_render_order(const wb_layer_t* self)
 bool wb_layer_is_hidden(const wb_layer_t* self)
 {
   return self->hidden;
+}
+
+bool wb_layer_has_picture(const wb_layer_t* self)
+{
+  return self->has_picture;
 }
 
 wb_vertex_t wb_layer_get_movement(const wb_layer_t* self, wb_keyframe_type_t type)

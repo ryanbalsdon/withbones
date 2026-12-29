@@ -73,6 +73,8 @@ void project_select(int layer);
 void project_select_named(const char* name);
 // Borrowed. Empty if there is no such layer.
 const char* project_layer_name(int layer);
+// Whether it has no picture, and only moves the layers below it.
+bool project_is_bone(int layer);
 void project_set_mode(editor_mode_t mode);
 void project_select_animation(const char* name);
 

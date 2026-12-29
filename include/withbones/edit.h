@@ -32,6 +32,10 @@ void wb_layer_set_render_order(wb_layer_t* self, int render_order);
 bool wb_layer_is_hidden(const wb_layer_t* self);
 void wb_layer_set_hidden(wb_layer_t* self, bool hidden);
 
+// A new layer has no picture. It is only a bone, which moves its children, until one of its
+// corners is set. Without a picture its corners and outline mean nothing.
+bool wb_layer_has_picture(const wb_layer_t* self);
+
 typedef struct {
   wb_vertex_t position; // in the layer's shape, before anything moves it
   wb_uv_t uv;           // its place in the image, from (0, 0) at the lower left to (1, 1)

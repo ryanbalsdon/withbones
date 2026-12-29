@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "canvas.h"
 #include "geometry.h"
 #include "keys.h"
 #include "layout.h"
@@ -15,6 +16,9 @@
 
 enum { MOST_LAYERS = 1024 };
 
+static bool add_beside_selected(const char* wanted_name);
+static void cut_out(int layer, wb_rect_t rect, wb_point_t lower_left);
+static wb_point_t middle_of(wb_rect_t rect);
 static void free_layer_name(const char* wanted, char name[WB_NAME_SIZE]);
 static void sort_and_select(const char* name);
 static int list_in_drawing_order(int places[MOST_LAYERS]);
@@ -26,48 +30,39 @@ static bool outlines_overlap(int a, int b);
 
 void pieces_add(wb_rect_t rect)
 {
-  char name[WB_NAME_SIZE], parent[WB_NAME_SIZE] = "";
-  free_layer_name("piece", name);
-  // Beside the selected layer, under the same parent.
-  if (project.layer != WB_NO_LAYER)
-    snprintf(parent, sizeof(parent), "%s",
-             project_layer_name(wb_layer_get_parent(wb_sprite_layer_at(project.sprite, project.layer))));
-  int highest = -1;
-  for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
-  {
-    int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i));
-    if (order > highest) highest = order;
-  }
-
-  wb_layer_t* layer = wb_sprite_add_layer(project.sprite, name, parent[0] != '\0' ? parent : NULL);
-  if (layer == NULL) return;
-  for (int i = 0; i < 4; i++)
-  {
-    wb_point_t corner =
-        wb_point(rect.origin.x + (i % 2) * rect.size.width, rect.origin.y + (i / 2) * rect.size.height);
-    wb_layer_set_vertex(layer, i, corner.x, corner.y);
-    wb_layer_set_uv(layer, i, corner.x / project_picture_width(), corner.y);
-  }
+  if (!add_beside_selected("piece")) return;
+  cut_out(project.layer, rect, rect.origin);
   // It turns around its middle until someone moves its pivot.
-  wb_layer_set_layout(layer, (wb_layout_t){.pivot = {rect.origin.x + rect.size.width / 2,
-                                                     rect.origin.y + rect.size.height / 2}});
-  wb_layer_set_render_order(layer, highest + 1);
-  int place = wb_sprite_find_layer(project.sprite, name);
-  // The same animations as every other layer, so that they all show up when it is saved.
-  for (int i = 0; i < wb_sprite_animation_count(project.sprite); i++)
-  {
-    const char* animation = wb_sprite_animation_name(project.sprite, i);
-    float length = wb_sprite_get_animation_length(project.sprite, animation);
-    bool loops = wb_sprite_is_animation_looping(project.sprite, animation);
-    if (wb_sprite_has_animation(project.sprite, animation, place)) continue;
-    char copy[WB_NAME_SIZE]; // adding can move the name
-    snprintf(copy, sizeof(copy), "%s", animation);
-    wb_sprite_add_animation(project.sprite, copy, name);
-    wb_sprite_set_animation_length(project.sprite, copy, length);
-    wb_sprite_set_animation_looping(project.sprite, copy, loops);
-  }
-  sort_and_select(name);
+  wb_layer_set_layout(wb_sprite_layer_at(project.sprite, project.layer),
+                      (wb_layout_t){.pivot = middle_of(rect)});
   project_changed("New piece");
+}
+
+void pieces_add_bone(void)
+{
+  // At the selected layer's joint, or in the middle of the sprite.
+  wb_point_t joint = middle_of(pose_bounds());
+  if (project.layer != WB_NO_LAYER)
+  {
+    wb_layout_t layout = wb_layer_get_layout(wb_sprite_layer_at(project.sprite, project.layer));
+    joint = plus(layout.pivot, layout.position);
+  }
+  if (!add_beside_selected("bone")) return;
+  if (project.mode == MODE_CUT) project_set_mode(MODE_LAYOUT); // it is not in the picture
+  wb_layer_set_layout(wb_sprite_layer_at(project.sprite, project.layer),
+                      (wb_layout_t){.pivot = tidy_point(joint)});
+  project_say("Drag layers onto it in the list, and they will move with it");
+  project_changed("New bone");
+}
+
+void pieces_give_picture(wb_rect_t rect)
+{
+  // Around its pivot, so that nothing below it has to move.
+  wb_layout_t layout = wb_layer_get_layout(wb_sprite_layer_at(project.sprite, project.layer));
+  wb_point_t half = wb_point(rect.size.width / 2, rect.size.height / 2);
+  cut_out(project.layer, rect, tidy_point(minus(layout.pivot, half)));
+  wb_layer_set_hidden(wb_sprite_layer_at(project.sprite, project.layer), false);
+  project_changed("Cut a picture for %s", project_layer_name(project.layer));
 }
 
 void pieces_duplicate(void)
@@ -87,7 +82,7 @@ void pieces_duplicate(void)
   wb_layer_set_render_order(layer, wb_layer_get_render_order(original));
   wb_layer_set_hidden(layer, wb_layer_is_hidden(original));
   wb_layer_set_layout(layer, wb_layer_get_layout(original));
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < 4 && wb_layer_has_picture(original); i++)
   {
     wb_corner_t corner = wb_layer_get_corner(original, i);
     wb_layer_set_vertex(layer, i, corner.position.x, corner.position.y);
@@ -210,7 +205,7 @@ static void move_past_next(int layer, int step)
     from++;
   int to = from + step;
   while (to >= 0 && to < count &&
-         (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, places[to])) ||
+         (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, places[to])) || project_is_bone(places[to]) ||
           !outlines_overlap(layer, places[to])))
     to += step;
   if (to < 0 || to >= count)
@@ -295,6 +290,59 @@ int pieces_join_to_parent(int layer)
 }
 
 // ---- Helpers ----
+
+// Adds an empty layer under the same parent as the selected one, and selects it.
+static bool add_beside_selected(const char* wanted_name)
+{
+  char name[WB_NAME_SIZE], parent[WB_NAME_SIZE] = "";
+  free_layer_name(wanted_name, name);
+  if (project.layer != WB_NO_LAYER)
+    snprintf(parent, sizeof(parent), "%s",
+             project_layer_name(wb_layer_get_parent(wb_sprite_layer_at(project.sprite, project.layer))));
+  if (wb_sprite_add_layer(project.sprite, name, parent[0] != '\0' ? parent : NULL) == NULL) return false;
+
+  // The same animations as every other layer, so that they all show up when it is saved.
+  int place = wb_sprite_find_layer(project.sprite, name);
+  for (int i = 0; i < wb_sprite_animation_count(project.sprite); i++)
+  {
+    const char* animation = wb_sprite_animation_name(project.sprite, i);
+    float length = wb_sprite_get_animation_length(project.sprite, animation);
+    bool loops = wb_sprite_is_animation_looping(project.sprite, animation);
+    if (wb_sprite_has_animation(project.sprite, animation, place)) continue;
+    char copy[WB_NAME_SIZE]; // adding can move the name
+    snprintf(copy, sizeof(copy), "%s", animation);
+    wb_sprite_add_animation(project.sprite, copy, name);
+    wb_sprite_set_animation_length(project.sprite, copy, length);
+    wb_sprite_set_animation_looping(project.sprite, copy, loops);
+  }
+  sort_and_select(name);
+  return true;
+}
+
+// Gives a layer a part of the picture, in front of everything else. Its shape is the same size.
+static void cut_out(int layer, wb_rect_t rect, wb_point_t lower_left)
+{
+  int highest = -1;
+  for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
+  {
+    int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i));
+    if (order > highest) highest = order;
+  }
+  wb_layer_t* self = wb_sprite_layer_at(project.sprite, layer);
+  wb_layer_set_render_order(self, highest + 1);
+  for (int i = 0; i < 4; i++)
+  {
+    wb_point_t across = wb_point((i % 2) * rect.size.width, (i / 2) * rect.size.height);
+    wb_point_t place = plus(lower_left, across), cut = plus(rect.origin, across);
+    wb_layer_set_vertex(self, i, place.x, place.y);
+    wb_layer_set_uv(self, i, cut.x / project_picture_width(), cut.y);
+  }
+}
+
+static wb_point_t middle_of(wb_rect_t rect)
+{
+  return wb_point(rect.origin.x + rect.size.width / 2, rect.origin.y + rect.size.height / 2);
+}
 
 static void sort_and_select(const char* name)
 {

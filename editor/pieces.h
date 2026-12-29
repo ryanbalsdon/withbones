@@ -7,6 +7,10 @@
 
 // Selects the new piece. The rectangle is in the picture.
 void pieces_add(wb_rect_t rect);
+// Selects the new bone, which is a layer without a picture.
+void pieces_add_bone(void);
+// Cuts out a picture for the selected bone.
+void pieces_give_picture(wb_rect_t rect);
 // Copies the selected layer, with its corners, layout and every keyframe.
 void pieces_duplicate(void);
 // Removes the selected layer and everything below it.

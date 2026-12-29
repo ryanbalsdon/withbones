@@ -359,10 +359,16 @@ def flag(pen):
     pen.area((14, 10), (34, 10), (34, 24), (24, 36), (14, 24))
 
 
+def bone(pen):
+    pen.line((15, 33), (33, 15), width=7)
+    for x, y in ((10, 32), (16, 38), (32, 10), (38, 16)):
+        pen.dot(x, y, 5.5)
+
+
 icons = [plus, folder, disk, undo, redo, eye, eye_shut, bin_, move, rotate,
          scale, pivot, play, pause, to_start, to_end, previous, next_, loop, scissors,
          figure, film, chevron, check, cross, link, copy, magnet, ghosts, picture,
-         fit, more, help_, forward, backward, flag]
+         fit, more, help_, forward, backward, flag, bone]
 markers = [diamond, circle, triangle, square]
 
 for draw in (raised, flat, inset, ring, shadow, pill, knob, line):

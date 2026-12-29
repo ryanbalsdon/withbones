@@ -421,6 +421,7 @@ static void run_help(wb_rect_t window)
       {"1  2  3", "Cut, Layout, Animate"},
       {"W  E  R  T", "Move, rotate, scale, pivot"},
       {"N", "New piece"},
+      {"B", "New bone, to move layers together"},
       {"[  ]", "Behind or in front of the next layer"},
       {"Arrows", "Nudge. Shift goes further"},
       {"Space", "Play or pause"},

@@ -20,6 +20,7 @@ struct wb_layer {
   int render_order; // lower is drawn first
   bool hidden;      // its children still show
 
+  bool has_picture; // whether anything has set the corners. Without them it only moves its children
   wb_corner_t corners[4];
   wb_layout_t layout;
   wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]; // of the bone, from its layout and every selected animation

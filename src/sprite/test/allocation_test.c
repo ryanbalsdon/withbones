@@ -83,7 +83,9 @@ static void test_a_failed_alloc_returns_null_and_leaves_nothing_behind(void)
 static bool build_and_draw(wb_sprite_t* sprite)
 {
   wb_layer_t* body = wb_sprite_add_layer(sprite, "body", NULL);
+  if (body != NULL) wb_layer_set_vertex(body, 0, 1, 1);
   wb_layer_t* head = wb_sprite_add_layer(sprite, "head", "body");
+  if (head != NULL) wb_layer_set_vertex(head, 0, 1, 1);
   bool walks = wb_sprite_add_animation(sprite, "walk", "body");
   bool moves = wb_sprite_add_keyframe(sprite, "walk", "body", (wb_keyframe_t){0});
   wb_sprite_add_animation_selection(sprite, "walk", 0);
@@ -138,7 +140,7 @@ static void test_only_the_first_draw_allocates(void)
   wb_sprite_t* sprite = wb_sprite_alloc();
   const char* names[] = {"a", "b", "c", "d", "e", "f", "g", "h", "i"};
   for (int i = 0; i < 9; i++)
-    wb_sprite_add_layer(sprite, names[i], NULL);
+    wb_layer_set_vertex(wb_sprite_add_layer(sprite, names[i], NULL), 0, 1, 1);
   until_failure = 3; // positions, uvs and colours
   TEST_ASSERT_EQUAL_INT(9 * 6, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
   // Stretching the layers doubles their triangles, and there is already room for those.

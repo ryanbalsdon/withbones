@@ -178,6 +178,37 @@ static void test_hidden_layers_stay_hidden_after_a_reload(void)
   TEST_ASSERT_EQUAL_INT(0, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
 }
 
+static void test_a_layer_without_a_picture_only_moves_its_children(void)
+{
+  const char* text =
+      "{\"scale\": 1, \"layers\": [{\"name\": \"bone\", \"layout\": {\"position\": {\"x\": 5}}, "
+      "\"children\": [{\"name\": \"child\", \"vertices\": ["
+      "{\"x\": 1, \"y\": 1, \"u\": 0, \"v\": 0}, {\"x\": 2, \"y\": 1, \"u\": 1, \"v\": 0}, "
+      "{\"x\": 1, \"y\": 2, \"u\": 0, \"v\": 1}, {\"x\": 2, \"y\": 2, \"u\": 1, \"v\": 1}]}]}]}";
+  char saved[1024];
+  for (int i = 0; i < 2; i++)
+  {
+    TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, i == 0 ? text : saved));
+    TEST_ASSERT_FALSE(wb_layer_has_picture(wb_sprite_get_layer(sprite, "bone")));
+    TEST_ASSERT_TRUE(wb_layer_has_picture(wb_sprite_get_layer(sprite, "child")));
+    // The bounds are only around the child. The bone's own place, at (5, 0), is not in them.
+    wb_rect_t bounds = wb_mesh_bounds(wb_sprite_render_to_mesh(sprite));
+    TEST_ASSERT_EQUAL_FLOAT(6, bounds.origin.x);
+    TEST_ASSERT_EQUAL_FLOAT(1, bounds.origin.y);
+    TEST_ASSERT_EQUAL_FLOAT(1, bounds.size.width);
+    TEST_ASSERT_EQUAL_FLOAT(1, bounds.size.height);
+    TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  }
+}
+
+static void test_setting_a_corner_gives_a_layer_a_picture(void)
+{
+  wb_layer_t* layer = wb_sprite_add_layer(sprite, "bone", NULL);
+  TEST_ASSERT_FALSE(wb_layer_has_picture(layer));
+  wb_layer_set_vertex(layer, 0, 1, 1);
+  TEST_ASSERT_TRUE(wb_layer_has_picture(layer));
+}
+
 static void test_corners_keep_their_order(void)
 {
   TEST_ASSERT_NOT_NULL(
@@ -201,6 +232,8 @@ int main(void)
   RUN_TEST(test_matrix_places_things_on_the_bone);
   RUN_TEST(test_reload_preserves_hierarchy_tracks_and_geometry);
   RUN_TEST(test_hidden_layers_stay_hidden_after_a_reload);
+  RUN_TEST(test_a_layer_without_a_picture_only_moves_its_children);
+  RUN_TEST(test_setting_a_corner_gives_a_layer_a_picture);
   RUN_TEST(test_corners_keep_their_order);
   return UNITY_END();
 }

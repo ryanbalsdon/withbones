@@ -184,6 +184,7 @@ static void run_key_shortcuts(void)
     project_set_mode(MODE_CUT);
     cut_start_new_piece();
   }
+  if (input_take_key(GLFW_KEY_B)) pieces_add_bone();
   if (input_take_key(GLFW_KEY_DELETE) || input_take_key(GLFW_KEY_BACKSPACE)) delete_selected();
   if (project.layer != WB_NO_LAYER)
   {

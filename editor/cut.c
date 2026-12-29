@@ -32,6 +32,7 @@ static struct {
 } joined[MOST_JOINED]; // other layers' corners at the same place, which move too
 static int joined_count;
 static bool is_adding, has_moved;
+static bool is_for_bone; // the new piece is a picture for the selected bone
 static wb_mesh_t* picture;
 
 static void draw_checks(wb_rect_t area, wb_rect_t bounds);
@@ -121,7 +122,7 @@ static void draw_pieces(int hovered)
 {
   for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
   {
-    if (i == project.layer) continue;
+    if (i == project.layer || project_is_bone(i)) continue;
     wb_point_t corners[4];
     shape_get_cut(i, corners);
     bool hidden = wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, i));
@@ -135,7 +136,7 @@ static void draw_pieces(int hovered)
 
 static void draw_handles(int hovered_corner)
 {
-  if (project.layer == WB_NO_LAYER) return;
+  if (project.layer == WB_NO_LAYER || project_is_bone(project.layer)) return;
   wb_point_t corners[4], screen[4], ring[4];
   shape_get_cut(project.layer, corners);
   for (int i = 0; i < 4; i++)
@@ -197,6 +198,12 @@ void cut_run_tools(wb_rect_t area)
 void cut_start_new_piece(void)
 {
   is_adding = !is_adding && project_has_picture();
+  is_for_bone = false;
+}
+
+void cut_start_bone_picture(void)
+{
+  is_adding = is_for_bone = project_has_picture();
 }
 
 bool cut_is_adding(void)
@@ -281,7 +288,10 @@ static void finish_drag(void)
     if (!found) project_say("There is nothing to cut out there. Click a part, or drag a box around one");
     if (found && box.size.width >= smallest && box.size.height >= smallest)
     {
-      pieces_add(box);
+      if (is_for_bone && project_is_bone(project.layer))
+        pieces_give_picture(box);
+      else
+        pieces_add(box);
       is_adding = false;
       ui_focus("layer name");
     }
@@ -291,7 +301,7 @@ static void finish_drag(void)
 
 void cut_nudge(float x, float y)
 {
-  if (project.layer == WB_NO_LAYER) return;
+  if (project.layer == WB_NO_LAYER || project_is_bone(project.layer)) return;
   shape_move_cut(project.layer, wb_point(x / project_pixels(), y / project_pixels()));
   project_changed("Move %s in the picture", project_layer_name(project.layer));
 }
@@ -302,7 +312,7 @@ static void find_joined(void)
   for (int layer = 0; layer < wb_sprite_layer_count(project.sprite); layer++)
   {
     bool hidden = wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer));
-    if (layer == project.layer || hidden) continue;
+    if (layer == project.layer || hidden || project_is_bone(layer)) continue;
     wb_point_t corners[4];
     shape_get_cut(layer, corners);
     for (int i = 0; i < 4; i++)
@@ -324,7 +334,7 @@ static wb_point_t snapped(wb_point_t point)
   for (int layer = 0; layer < wb_sprite_layer_count(project.sprite) && !input.alt; layer++)
   {
     if (layer == project.layer && drag != DRAG_NEW) continue;
-    if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer))) continue;
+    if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer)) || project_is_bone(layer)) continue;
     wb_point_t corners[4];
     shape_get_cut(layer, corners);
     for (int i = 0; i < 4; i++)
@@ -412,7 +422,7 @@ static bool is_solid(wb_image_t image, int pixel)
 
 static int corner_at_mouse(void)
 {
-  if (project.layer == WB_NO_LAYER) return -1;
+  if (project.layer == WB_NO_LAYER || project_is_bone(project.layer)) return -1;
   wb_point_t corners[4];
   shape_get_cut(project.layer, corners);
   int nearest = -1;
@@ -434,6 +444,7 @@ static int piece_at_mouse(void)
   for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
   {
     if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, i)) && i != project.layer) continue;
+    if (project_is_bone(i)) continue;
     wb_point_t corners[4];
     shape_get_cut(i, corners);
     if (!is_inside_corners(canvas_mouse(), corners)) continue;

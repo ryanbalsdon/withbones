@@ -28,6 +28,7 @@ static void run_keyframe_marker(wb_rect_t area, wb_keyframe_type_t type);
 static void run_reset_marker(wb_rect_t area, wb_keyframe_type_t type);
 static void run_keyframes(wb_rect_t* area);
 static void run_corners(wb_rect_t* area);
+static void run_bone(wb_rect_t* area);
 static void run_corner(wb_rect_t* area, int corner);
 static void run_guide(wb_rect_t* area);
 static void heading(wb_rect_t* area, const char* text);
@@ -51,7 +52,10 @@ void inspector_run(wb_rect_t area)
   if (project.layer != WB_NO_LAYER) run_layer(&rest);
   if (project.layer != WB_NO_LAYER && project.mode != MODE_CUT) run_pose(&rest);
   if (project.mode == MODE_ANIMATE && keys_selected_count() > 0) run_keyframes(&rest);
-  if (project.layer != WB_NO_LAYER) run_corners(&rest);
+  if (project_is_bone(project.layer))
+    run_bone(&rest);
+  else if (project.layer != WB_NO_LAYER)
+    run_corners(&rest);
   ui_pop();
   height_last_time = top - top_of(rest) + 12;
   ui_finish_scroll();
@@ -63,7 +67,7 @@ static void run_layer(wb_rect_t* area)
 {
   const int layer = project.layer;
   wb_layer_t* self = wb_sprite_layer_at(project.sprite, layer);
-  heading(area, "LAYER");
+  heading(area, project_is_bone(layer) ? "BONE" : "LAYER");
   char name[WB_NAME_SIZE];
   snprintf(name, sizeof(name), "%s", wb_layer_get_name(self));
   if (ui_text_field(line(area), "layer name", name, sizeof(name), "Name")) pieces_rename(layer, name);
@@ -80,6 +84,7 @@ static void run_layer(wb_rect_t* area)
     return;
   }
 
+  if (project_is_bone(layer)) return; // the rest is about its picture
   row = line(area);
   ui_text(cut_left(&row, 76), "Order", COLOUR_QUIET);
   if (ui_button(cut_left(&row, 50), ICON_NONE, "Back", BUTTON_NORMAL)) pieces_send_to_back(layer);
@@ -111,7 +116,8 @@ static void run_pose(wb_rect_t* area)
   heading(area, animates ? title : "LAYOUT");
   run_pose_line(area, WB_KEYFRAME_TYPE_TRANSLATION);
   run_pose_line(area, WB_KEYFRAME_TYPE_ROTATION);
-  run_pose_line(area, WB_KEYFRAME_TYPE_SCALE);
+  // A layout only scales pictures.
+  if (animates || !project_is_bone(project.layer)) run_pose_line(area, WB_KEYFRAME_TYPE_SCALE);
   run_pose_line(area, WB_KEYFRAME_TYPE_PIVOT);
 }
 
@@ -124,7 +130,9 @@ static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
   ui_push(type);
   wb_rect_t marker = cut_left(&row, 22);
   if (project.mode == MODE_ANIMATE) run_keyframe_marker(marker, type);
-  if (project.mode != MODE_ANIMATE) run_reset_marker(marker, type);
+  // A bone's pivot has no picture to go back to the middle of.
+  bool can_reset = type != WB_KEYFRAME_TYPE_PIVOT || !project_is_bone(layer);
+  if (project.mode != MODE_ANIMATE && can_reset) run_reset_marker(marker, type);
   wb_vertex_t value = pose_get(layer, type);
   ui_text(cut_left(&row, 62), movement_names[type], project.tool == type ? COLOUR_TEXT : COLOUR_QUIET);
   bool changed = false;
@@ -269,6 +277,21 @@ static void run_corners(wb_rect_t* area)
   snprintf(label, sizeof(label), "Join to %s##join", project_layer_name(parent));
   if (ui_button(line(area), ICON_LINK, label, BUTTON_NORMAL)) pieces_join_to_parent(layer);
   ui_tip("Corners that touch the parent's will follow it, so the joint bends without a gap");
+}
+
+static void run_bone(wb_rect_t* area)
+{
+  heading(area, "PICTURE");
+  ui_text(cut_top(area, 21), "None. It only moves the layers", COLOUR_QUIET);
+  ui_text(cut_top(area, 21), "below it in the list.", COLOUR_QUIET);
+  cut_top(area, 4);
+  if (!project_has_picture()) return;
+  if (ui_button(line(area), ICON_SCISSORS, "Cut one out for it", BUTTON_NORMAL))
+  {
+    project_set_mode(MODE_CUT);
+    cut_start_bone_picture();
+  }
+  ui_tip("Its picture goes around its pivot, and nothing else moves");
 }
 
 static void run_corner(wb_rect_t* area, int corner)

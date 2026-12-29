@@ -242,7 +242,7 @@ static void test_mesh_is_drawn_with_the_texture(void)
 static void test_sprite_is_drawn_where_it_is_asked_to_be(void)
 {
   wb_sprite_t* sprite = wb_sprite_alloc();
-  wb_sprite_add_layer(sprite, "body", NULL);
+  wb_layer_set_vertex(wb_sprite_add_layer(sprite, "body", NULL), 0, 1, 1);
   wb_texture_load_image(texture, (wb_image_t){pair, 2, 1});
   wb_sprite_render_at_point(sprite, texture, wb_point(30, 40));
   TEST_ASSERT_EQUAL_FLOAT(30, moved_x);

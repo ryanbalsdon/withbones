@@ -118,7 +118,11 @@ A layer has:
 ## Cut: vertices
 
 List four corners in this order: lower left, lower right, upper left, upper right. They do not
-have to make a rectangle. A layer with no vertices is a bone with no picture.
+have to make a rectangle.
+
+A layer without `vertices` is only a bone. Use one to move several parts together when none of them
+is the natural parent, such as hips that carry the torso and both legs. `--info` marks it with
+"(no picture)".
 
 - `u`, `v`: the corner's place in the image, from (0, 0) at its lower left to (1, 1).
 - `x`, `y`: the corner's place in the layer's shape. Y points up.

@@ -45,6 +45,7 @@ static wb_mesh_t* ghost;
 
 static void draw_ghosts(void);
 static void draw_selection(handle_t hovered);
+static void draw_lines_to_children(int layer);
 static void start_drag(handle_t handle);
 static void continue_drag(void);
 static void move(wb_point_t distance);
@@ -215,10 +216,14 @@ static void draw_selection(handle_t hovered)
   wb_sprite_get_outline(project.sprite, layer, corners);
   for (int i = 0; i < 4; i++)
     screen[i] = canvas_to_screen(corners[i]);
-  canvas_draw_outline(corners, 1.8f, COLOUR_SELECTED);
   wb_point_t pivot = canvas_to_screen(pose_pivot(layer));
+  if (project_is_bone(layer))
+    draw_lines_to_children(layer);
+  else
+    canvas_draw_outline(corners, 1.8f, COLOUR_SELECTED);
   int parent = wb_layer_get_parent(wb_sprite_layer_at(project.sprite, layer));
-  if (parent != WB_NO_LAYER && !wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, parent)))
+  if (parent != WB_NO_LAYER &&
+      (project_is_bone(parent) || !wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, parent))))
   {
     // Shows what it hangs from.
     wb_point_t above = canvas_to_screen(pose_pivot(parent));
@@ -248,7 +253,7 @@ static void draw_selection(handle_t hovered)
     break;
   }
   case WB_KEYFRAME_TYPE_SCALE:
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 4 && !project_is_bone(layer); i++)
     {
       wb_point_t a = screen[around[i]], b = screen[around[(i + 1) % 4]];
       skin_plate(PLATE_FLAT, rect_around(wb_point((a.x + b.x) / 2, (a.y + b.y) / 2), 16, 16), COLOUR_EDGE, 0,
@@ -262,6 +267,17 @@ static void draw_selection(handle_t hovered)
     skin_icon(ICON_PIVOT, pivot, 36, COLOUR_EDGE, on_pivot, held);
     skin_icon(ICON_PIVOT, pivot, 30, ink, on_pivot, held);
     break;
+  }
+}
+
+// Shows what a bone moves, because it has no picture of its own to see.
+static void draw_lines_to_children(int layer)
+{
+  wb_point_t pivot = canvas_to_screen(pose_pivot(layer));
+  for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
+  {
+    if (wb_layer_get_parent(wb_sprite_layer_at(project.sprite, i)) != layer) continue;
+    draw_line(pivot, canvas_to_screen(pose_pivot(i)), 2, COLOUR_SELECTED);
   }
 }
 
@@ -433,6 +449,9 @@ static void move_pivot(wb_point_t distance)
 void pose_nudge(float x, float y)
 {
   if (project.layer == WB_NO_LAYER || (project.mode == MODE_ANIMATE && project.animation[0] == '\0')) return;
+  // A layout only scales pictures.
+  if (project.mode == MODE_LAYOUT && project.tool == WB_KEYFRAME_TYPE_SCALE && project_is_bone(project.layer))
+    return;
   project.is_playing = false;
   pose_mesh(project.time);
   start_drag(HANDLE_PIECE);
@@ -480,6 +499,7 @@ static handle_t handle_at_mouse(void)
   float distance = distance_between(pivot, input.mouse);
   if (project.tool == WB_KEYFRAME_TYPE_SCALE)
   {
+    if (project_is_bone(layer)) return HANDLE_NONE;
     for (int i = 0; i < 4; i++)
       if (distance_between(screen[i], input.mouse) < 11) return HANDLE_CORNER;
     for (int i = 0; i < 4; i++)
@@ -498,7 +518,8 @@ static handle_t handle_at_mouse(void)
     return HANDLE_PIVOT;
   }
   bool hidden = wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer));
-  return !hidden && is_inside_corners(canvas_mouse(), corners) ? HANDLE_PIECE : HANDLE_NONE;
+  return !hidden && !project_is_bone(layer) && is_inside_corners(canvas_mouse(), corners) ? HANDLE_PIECE
+                                                                                          : HANDLE_NONE;
 }
 
 // The one in front, or the next one behind the selected layer.
@@ -531,7 +552,7 @@ int pose_layer_at_mouse(bool behind)
 // Whether the layer has any colour there, and not only its outline.
 static bool is_solid_at_mouse(int layer)
 {
-  if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer))) return false;
+  if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer)) || project_is_bone(layer)) return false;
   static const int triangles[2][3] = {{0, 1, 3}, {0, 3, 2}};
   wb_image_t image = wb_texture_get_image(project.texture);
   wb_point_t corners[4];

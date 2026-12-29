@@ -15,8 +15,9 @@
 //      "children": [more layers]}]}
 //
 // The vertices are what a layer is, the layout is where it goes, and the animations are how
-// it moves from there. There are four vertices, one for each corner. "x" and "y" are its place
-// in the layer's shape. "u" and "v" are its place in the image, from 0 at the lower left to 1.
+// it moves from there. There are four vertices, one for each corner. A layer with none has no
+// picture, and is only a bone that moves its children. "x" and "y" are a corner's place in the
+// layer's shape. "u" and "v" are its place in the image, from 0 at the lower left to 1.
 // "follows" is the name of another layer.
 //
 // Every vertex needs its "u" and "v". Other numbers count as zero if they are missing. Lists
@@ -311,7 +312,6 @@ static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent)
   return true;
 }
 
-// A layer with no vertices is a bone with no picture.
 static bool read_vertices(wb_sprite_t* sprite, wb_layer_t* layer, yyjson_val* list)
 {
   size_t i, count;
@@ -644,7 +644,10 @@ static bool write_layers(const wb_sprite_t* sprite, int parent, yyjson_mut_doc* 
     if (!yyjson_mut_obj_add_str(doc, object, "name", wb_layer_get_name(layer))) return false;
     if (wb_layer_is_hidden(layer) && !yyjson_mut_obj_add_int(doc, object, "hidden", 1)) return false;
     if (!yyjson_mut_obj_add_int(doc, object, "render_order", wb_layer_get_render_order(layer))) return false;
-    if (!write_vertices(sprite, layer, doc, yyjson_mut_obj_add_arr(doc, object, "vertices"))) return false;
+    if (wb_layer_has_picture(layer))
+    {
+      if (!write_vertices(sprite, layer, doc, yyjson_mut_obj_add_arr(doc, object, "vertices"))) return false;
+    }
     if (!write_layout(wb_layer_get_layout(layer), doc, yyjson_mut_obj_add_obj(doc, object, "layout")))
       return false;
     if (has_animations(sprite, i))
