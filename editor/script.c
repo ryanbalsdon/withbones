@@ -24,7 +24,7 @@
 #include "../vendor/stb/stb_image_write.h"
 
 static char *text, *next;
-static int wait;
+static int wait_frames;
 static char shot[PATH_SIZE];
 static bool has_quit;
 static int random_left;
@@ -59,7 +59,7 @@ bool script_has_quit(void)
 
 void script_run(void)
 {
-  if (text == NULL || input_is_waiting() || wait-- > 0) return;
+  if (text == NULL || input_is_waiting() || wait_frames-- > 0) return;
   if (random_left > 0)
   {
     do_anything();
@@ -70,7 +70,7 @@ void script_run(void)
   char* line = next;
   next += strcspn(next, "\n");
   if (*next == '\n') *next++ = '\0';
-  wait = 2; // let the widgets notice
+  wait_frames = 2; // let the widgets notice
   if (line[0] != '\0' && line[0] != '#') run_line(line);
 }
 
@@ -165,7 +165,7 @@ static void run_line(char* line)
   else if (strcmp(line, "scroll") == 0)
     input_add_scroll(x, y);
   else if (strcmp(line, "wait") == 0)
-    wait = x;
+    wait_frames = x;
   else if (strcmp(line, "shot") == 0)
     snprintf(shot, sizeof(shot), "%s", rest);
   else if (strcmp(line, "state") == 0)

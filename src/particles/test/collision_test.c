@@ -66,7 +66,9 @@ static void test_particles_touch_as_circles(void)
   // The corners of the squares overlap here but the circles do not.
   add(wall, 1.5f, 1.5f, 0, 0);
   TEST_ASSERT_FALSE(wb_collision_between_particles(NULL, drops, NULL, wall, NULL));
-  add(wall, 1.2f, 1.6f, 0, 0);
+  // These overlap slightly. Circles that only just touch, such as at (1.2, 1.6), can go either way,
+  // because some processors, such as Apple's, round x * x + y * y once instead of twice.
+  add(wall, 1.1f, 1.6f, 0, 0);
   TEST_ASSERT_TRUE(wb_collision_between_particles(NULL, drops, NULL, wall, NULL));
 }
 

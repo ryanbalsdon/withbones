@@ -54,6 +54,15 @@ void glTexImage2D(GLenum target, GLint level, GLint kept, GLsizei width, GLsizei
   if ((size_t)width * height * 4 <= sizeof(uploaded)) memcpy(uploaded, pixels, (size_t)width * height * 4);
 }
 
+void glTexParameteri(GLenum target, GLenum name, GLint value)
+{
+}
+
+GLenum glGetError(void)
+{
+  return GL_NO_ERROR;
+}
+
 void glVertexPointer(GLint size, GLenum type, GLsizei stride, const GLvoid* values)
 {
   TEST_ASSERT_EQUAL_INT(3, size);

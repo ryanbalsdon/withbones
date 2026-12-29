@@ -62,6 +62,8 @@ bool stage_save_picture(wb_sprite_t* sprite, const char* image, pose_t pose, con
   {
     const wb_size_t size = {PICTURE_SIZE, PICTURE_SIZE};
     start_frame(size);
+    // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
+    glViewport(0, 0, PICTURE_SIZE, PICTURE_SIZE);
     draw_sprite(sprite, pose.time, size);
     worked = save_pixels(save);
   }

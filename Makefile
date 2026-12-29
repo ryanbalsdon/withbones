@@ -2,6 +2,8 @@ CC = clang
 CPPFLAGS += -Iinclude
 CFLAGS ?= -g -O2
 ifeq ($(shell uname -s),Darwin)
+# Apple marks all of OpenGL as deprecated.
+CPPFLAGS += -DGL_SILENCE_DEPRECATION
 LDLIBS += -framework OpenGL -framework Foundation -framework CoreFoundation
 else
 LDLIBS += -lGL -lm
