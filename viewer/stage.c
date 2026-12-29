@@ -247,10 +247,10 @@ static bool open_window(int width, int height, bool is_visible)
   }
   // The size is only a suggestion. These names let the system recognise the window, so that it can
   // open it at the size it had last time. A Mac does that itself once it has a name.
-  glfwWindowHintString(GLFW_COCOA_FRAME_NAME, is_visible ? "withbones-viewer" : "");
-  glfwWindowHintString(GLFW_WAYLAND_APP_ID, "withbones-viewer");
-  glfwWindowHintString(GLFW_X11_CLASS_NAME, "withbones-viewer");
-  glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "withbones-viewer");
+  glfwWindowHintString(GLFW_COCOA_FRAME_NAME, is_visible ? "withbones" : "");
+  glfwWindowHintString(GLFW_WAYLAND_APP_ID, "withbones");
+  glfwWindowHintString(GLFW_X11_CLASS_NAME, "withbones");
+  glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "withbones");
   window = glfwCreateWindow(width, height, "WithBones", NULL, NULL);
   if (window == NULL)
   {

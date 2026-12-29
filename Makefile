@@ -46,20 +46,20 @@ test: $(selected)
 # Clang 19 or later. The library does not need it.
 embeds := -std=gnu23
 
-# Build the viewer. Run ./build/viewer/viewer --help to see what it can do.
-viewer: build/viewer/viewer
+# Build the viewer. Run ./build/viewer/withbones --help to see what it can do.
+viewer: build/viewer/withbones
 
 viewer_objects := $(patsubst %.c,build/%.o,$(wildcard viewer/*.c))
 $(viewer_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
-build/viewer/viewer: $(viewer_objects) build/libwithbones.a
+build/viewer/withbones: $(viewer_objects) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
-# Build the editor. Start it with ./build/editor/editor, and any files to open.
-editor: build/editor/editor
+# Build the editor. Start it with ./build/editor/wbedit, and any files to open.
+editor: build/editor/wbedit
 
 editor_objects := $(patsubst %.c,build/%.o,$(wildcard editor/*.c))
 $(editor_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
-build/editor/editor: $(editor_objects) build/libwithbones.a
+build/editor/wbedit: $(editor_objects) build/libwithbones.a
 	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
 
 # The editor on a web page. It is a single file, so it also opens without a server.

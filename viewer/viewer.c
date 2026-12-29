@@ -18,6 +18,10 @@
 static const char help[] = {
 #embed "help.txt"
     , 0};
+// For AI agents, about how to make a sprite.
+static const char help_skill[] = {
+#embed "help_skill.md"
+    , 0};
 
 typedef struct {
   const char *sprite, *image; // paths
@@ -25,7 +29,7 @@ typedef struct {
   const char* save;           // where to save a picture, or NULL
   bool has_time;
   float time;
-  bool info, help;
+  bool info, help, help_skill;
 } options_t;
 
 static bool read_options(int count, char** arguments, options_t* options);
@@ -38,9 +42,9 @@ int main(int count, char** arguments)
 {
   options_t options = {0};
   if (!read_options(count, arguments, &options)) return 2;
-  if (options.help)
+  if (options.help || options.help_skill)
   {
-    printf("%s", help);
+    printf("%s", options.help_skill ? help_skill : help);
     return 0;
   }
   if (!check_options(&options)) return 2;
@@ -70,6 +74,8 @@ static bool read_options(int count, char** arguments, options_t* options)
       options->info = true;
     else if (strcmp(argument, "--help") == 0 || strcmp(argument, "-h") == 0)
       options->help = true;
+    else if (strcmp(argument, "--help-skill") == 0)
+      options->help_skill = true;
     else if (strcmp(argument, "--animation") == 0 || strcmp(argument, "--time") == 0 ||
              strcmp(argument, "--save") == 0)
     {

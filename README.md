@@ -152,16 +152,16 @@ The original game's versioned sprite file loader is outside this extraction.
 
 ## Check a sprite
 
-The viewer is a command-line tool for checking a sprite's file, for people and for programs
-that write them. It needs GLFW 3.4 or later and pkg-config (`brew install glfw pkg-config` on
+The viewer, `withbones`, is a command-line tool for checking a sprite's file, for people and
+for programs that write them. It needs GLFW 3.4 or later and pkg-config (`brew install glfw pkg-config` on
 a Mac), and Clang 19 or later for C23's `#embed`.
 
 ```sh
 make viewer
-./build/viewer/viewer dino.json --info                    # check the file, and list what is in it
-./build/viewer/viewer dino.json dino.png --save rest.png  # save a picture of it
-./build/viewer/viewer dino.json dino.png --animation walk --time 0.5 --save walk.png
-./build/viewer/viewer dino.json dino.png --animation walk # play it in a window
+./build/viewer/withbones dino.json --info                    # check the file, and list what is in it
+./build/viewer/withbones dino.json dino.png --save rest.png  # save a picture of it
+./build/viewer/withbones dino.json dino.png --animation walk --time 0.5 --save walk.png
+./build/viewer/withbones dino.json dino.png --animation walk # play it in a window
 ```
 
 `--info` lists the animations, then the layers, each indented under its parent. If the file
@@ -174,23 +174,24 @@ dino.json: layer "torso": layout: "rotatoin" does not belong here. These do: piv
 `--save` draws with OpenGL but opens no window. On Linux it does not need a screen either. Every
 picture from one animation has the same scale, so they can be compared.
 
-`--help` explains the options and the whole file format, with an example. It has what a person or
-an AI needs to cut, lay out and animate a sprite by hand. It is also in [help.txt](viewer/help.txt).
+`--help` lists the options. `--help-skill` is for AI agents: it explains the whole file format and
+how to cut, lay out and animate a sprite well. It is also in [help_skill.md](viewer/help_skill.md),
+and is written as a skill file, so it can be saved as one.
 
 The viewer ends with 0 if everything worked, 1 if a file has a problem, and 2 if the command does.
 Problems are printed on stderr.
 
 Everything it needs is inside the one file, apart from the GLFW and OpenGL libraries. To use it
-anywhere, copy it to a folder on your path, such as with `cp build/viewer/viewer ~/.local/bin/`.
+anywhere, copy it to a folder on your path, such as with `cp build/viewer/withbones ~/.local/bin/`.
 
 ## Make a sprite
 
-The editor cuts a picture into layers and animates them. It needs the same things as the
-viewer.
+The editor, `wbedit`, cuts a picture into layers and animates them. It needs the same things
+as the viewer.
 
 ```sh
 make editor
-./build/editor/editor viewer/assets/dino.json
+./build/editor/wbedit viewer/assets/dino.json
 ```
 
 Its fonts, icons and example are inside the program, so it can be copied to another folder too.
