@@ -98,8 +98,8 @@ static void test_followed_layers_are_saved_by_name(void)
   wb_sprite_follow(sprite, "bone", 3, "stranger", false);
   char text[8192];
   TEST_ASSERT_TRUE(wb_sprite_save(sprite, text, sizeof(text)) > 0);
-  TEST_ASSERT_NOT_NULL(strstr(text, "\"follows\":\"grandchild\",\"halfway\":1"));
-  TEST_ASSERT_NOT_NULL(strstr(text, "\"follows\":\"stranger\"}"));
+  TEST_ASSERT_NOT_NULL(strstr(text, "\"follows\":{\"upper right\":\"stranger\"}"));
+  TEST_ASSERT_NOT_NULL(strstr(text, "\"halfway\":{\"lower left\":\"grandchild\"}"));
 
   TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, text));
   wb_sprite_reset_animation_selection(sprite, "pose");

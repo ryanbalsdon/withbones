@@ -51,6 +51,7 @@ wb_sprite_t* wb_sprite_alloc(void)
   if (self == NULL) return NULL;
   self->mesh = wb_mesh_alloc();
   if (self->mesh == NULL) return wb_sprite_free(self);
+  self->image_size = wb_size(1, 1);
   self->scale = 1.0f;
   return self;
 }
@@ -280,6 +281,16 @@ const wb_animations_t* wb_sprite_get_animations(const wb_sprite_t* self)
 const wb_keyframes_t* wb_sprite_get_keyframes(const wb_sprite_t* self)
 {
   return &self->keyframes;
+}
+
+const char* wb_sprite_get_image_file(const wb_sprite_t* self)
+{
+  return self->image_file[0] != '\0' ? self->image_file : NULL;
+}
+
+wb_size_t wb_sprite_get_image_size(const wb_sprite_t* self)
+{
+  return self->image_size;
 }
 
 float wb_sprite_get_scale(const wb_sprite_t* self)

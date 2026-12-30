@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 char* file_read(const char* path)
 {
@@ -35,6 +36,19 @@ const char* file_name(const char* path)
 {
   const char* slash = strrchr(path, '/');
   return slash != NULL ? slash + 1 : path;
+}
+
+bool file_beside(char* found, size_t size, const char* path, const char* reference)
+{
+  int folder = reference[0] == '/' ? 0 : file_name(path) - path;
+  return snprintf(found, size, "%.*s%s", folder, path, reference) < (int)size;
+}
+
+bool file_is_same(const char* a, const char* b)
+{
+  struct stat first, second;
+  if (stat(a, &first) != 0 || stat(b, &second) != 0) return false;
+  return first.st_dev == second.st_dev && first.st_ino == second.st_ino;
 }
 
 bool file_number(char* numbered, size_t size, const char* path, int number, int count)

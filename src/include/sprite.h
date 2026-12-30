@@ -12,11 +12,13 @@
 
 // Only sprite.c uses what is inside. It is here so that json.c can load into one on the stack.
 struct wb_sprite {
-  wb_layers_t layers;         // of every tree, with parents before their children
-  wb_animations_t animations; // of every layer
-  wb_keyframes_t keyframes;   // of every animation, in the same order
-  float scale;                // the size of the whole picture
-  float time;                 // in seconds
+  wb_layers_t layers;                  // of every tree, with parents before their children
+  wb_animations_t animations;          // of every layer
+  wb_keyframes_t keyframes;            // of every animation, in the same order
+  char image_file[WB_IMAGE_FILE_SIZE]; // or empty. Nothing here reads it
+  wb_size_t image_size;                // in pixels. Only files use it
+  float scale;                         // the size of the whole picture
+  float time;                          // in seconds
 
   // What the last draw made. Callers only borrow it. The sprite keeps it so that the
   // next draw can use the same memory, and so that wb_sprite_free can free it.

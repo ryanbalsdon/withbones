@@ -24,28 +24,38 @@ typedef struct wb_layer wb_layer_t;
 // The room for the name of a layer or an animation, including the zero at its end. Longer
 // names are rejected, not cut short.
 enum { WB_NAME_SIZE = 32 };
+// The same for the path of an image.
+enum { WB_IMAGE_FILE_SIZE = 256 };
 
 wb_sprite_t* wb_sprite_alloc(void);
 wb_sprite_t* wb_sprite_free(wb_sprite_t* self);
 
 // ---- Load and save ----
 
-// Pass JSON text, not a file path. It holds a scale and a list of layers, the way
+// Pass JSON text, not a file path. It holds the layers and animations, the way
 // wb_sprite_save writes them. src/sprite/json.c shows what is in it. A failed load returns
 // NULL and leaves the sprite unchanged.
 wb_sprite_t* wb_sprite_load(wb_sprite_t* self, const char* text);
 // Says what was wrong with the text the last time a load failed, and where. For example:
 //
-//   layer "hand": vertices[2]: "u" is missing
+//   animation "wave": layer "hand": keyframes[2]: "time" is missing
 //
 // It is empty if the last load worked. Borrowed until the next load or free.
 const char* wb_sprite_get_load_error(const wb_sprite_t* self);
 // Writes null-terminated JSON and returns its length without the terminator.
 // Writing needs temporary room after the text. Allow an extra 1 KB, plus six
-// times the longest name and 32 bytes per level of nested layers.
+// times the longest name or image file and 32 bytes per level of nested layers.
 // Returns 0 if the buffer is too small, a number is not finite or a name is
 // not UTF-8. Texture, time and animation selections are not saved.
 size_t wb_sprite_save(wb_sprite_t* self, char* buffer, size_t size);
+
+// The image that the sprite was cut from, as a path from the folder of the sprite's file. NULL if
+// the file does not say. Nothing loads it for you, and you can draw the sprite with another image.
+// Borrowed until the next load or free.
+const char* wb_sprite_get_image_file(const wb_sprite_t* self);
+// The size of that image in pixels, which is what places in the file are measured in. The sprite
+// turns them into ratios, so it can be drawn with a larger or smaller copy.
+wb_size_t wb_sprite_get_image_size(const wb_sprite_t* self);
 
 // ---- Choose what to draw. Nothing moves until the next draw ----
 
@@ -60,7 +70,7 @@ void wb_sprite_set_scale(wb_sprite_t* self, float scale);
 float wb_sprite_get_scale(const wb_sprite_t* self);
 
 // Layers can have different lengths for the same animation. This gets the longest, or
-// zero if there is none, and sets them all. Times are in seconds.
+// zero if there is none, and sets them all. Files only have the longest. Times are in seconds.
 float wb_sprite_get_animation_length(wb_sprite_t* self, const char* name);
 void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float length);
 
@@ -124,7 +134,6 @@ const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
 
 bool wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name);
 
-// Files store these numbers, so keep the order.
 typedef enum {
   WB_KEYFRAME_TYPE_TRANSLATION, // x and y
   WB_KEYFRAME_TYPE_ROTATION,    // z, in degrees counterclockwise

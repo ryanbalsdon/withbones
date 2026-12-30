@@ -1,7 +1,8 @@
 // How JSON is laid out
 //
-// tidy_json goes through the text once and only adds spaces. Everything gets its own line,
-// except that each corner, layout and keyframe stays on one. Whole numbers lose their ".0".
+// tidy_json goes through the text once and only adds spaces. Each layer and each keyframe gets a
+// line, with its numbers beside it. The lists of them are open, which means that everything in
+// them starts a new line, and so are the whole file and the layers of an animation.
 
 #include "tidy.h"
 #include <stdbool.h>
@@ -15,6 +16,8 @@ typedef struct {
   bool ran_out;
 } output_t;
 
+static bool should_open(const char* compact, const char* bracket, bool is_in_layers);
+static bool ends_with(const char* start, const char* end, const char* words);
 static void add(output_t* out, const char* text, size_t length);
 static void start_line(output_t* out, int depth);
 static size_t string_length(const char* start);
@@ -23,64 +26,75 @@ static size_t plain_length(const char* start);
 char* tidy_json(const char* compact)
 {
   output_t out = {0};
-  int depth = 0;
-  int line_depth = 0; // of what is being kept on one line, or 0 if nothing is
-  bool is_list_of_lines = false, is_layout = false;
-  for (const char* next = compact; *next != '\0';)
+  // One letter for each bracket that has not ended: an 'o' if it is open, an 'l' if it is open and
+  // holds the layers of an animation, or a '-' if it stays on one line.
+  output_t brackets = {0};
+  add(&brackets, "-", 1); // around the whole text
+  int depth = 0;          // how many are open
+  for (const char* next = compact; *next != '\0' && !brackets.ran_out;)
   {
     size_t length = 1;
+    char around = brackets.text[brackets.length - 1];
     switch (*next)
     {
     case '{':
     case '[':
+      bool opens = should_open(compact, next, around == 'l');
+      bool holds_layers = opens && *next == '{' && next != compact;
+      add(&brackets, holds_layers ? "l" : opens ? "o" : "-", 1);
       add(&out, next, 1);
-      depth++;
-      if (*next == '{' && line_depth == 0 && (is_list_of_lines || is_layout)) line_depth = depth;
-      is_layout = false;
-      if (line_depth == 0) start_line(&out, depth);
+      if (opens) start_line(&out, ++depth);
       break;
     case '}':
     case ']':
-      if (line_depth == 0) start_line(&out, depth - 1);
-      if (line_depth == depth) line_depth = 0;
-      if (*next == ']') is_list_of_lines = false;
-      depth--;
+      if (around != '-') start_line(&out, --depth);
+      brackets.length--;
       add(&out, next, 1);
       break;
     case ',':
       add(&out, ",", 1);
-      if (line_depth > 0) add(&out, " ", 1);
-      if (line_depth == 0) start_line(&out, depth);
+      if (around != '-') start_line(&out, depth);
+      if (around == '-') add(&out, " ", 1);
       break;
     case ':':
       add(&out, ": ", 2);
       break;
     case '"':
       length = string_length(next);
-      // A name could be one of these words too, but a list never comes after a name.
-      if (strncmp(next, "\"vertices\":[", 12) == 0 || strncmp(next, "\"keyframes\":[", 13) == 0)
-        is_list_of_lines = true;
-      if (strncmp(next, "\"layout\":{", 10) == 0) is_layout = true;
       add(&out, next, length);
       break;
     default:
       length = plain_length(next);
-      bool is_whole = length > 2 && strncmp(next + length - 2, ".0", 2) == 0;
-      if (is_whole && strncmp(next, "-0.0", length) == 0)
-        add(&out, "0", 1);
-      else
-        add(&out, next, is_whole ? length - 2 : length);
+      add(&out, next, length);
       break;
     }
     next += length;
   }
   add(&out, "\n", 2); // with the zero at the end
-  if (!out.ran_out) return out.text;
+  bool worked = !out.ran_out && !brackets.ran_out;
+  free(brackets.text);
+  if (worked) return out.text;
   free(out.text);
   return NULL;
 }
 
 // ---- Helpers ----
+
+// Whether what is in this bracket goes on lines of its own.
+static bool should_open(const char* compact, const char* bracket, bool is_in_layers)
+{
+  if (bracket[1] == ']' || bracket[1] == '}') return false;
+  if (bracket == compact) return true;
+  if (is_in_layers) return true; // the keyframes of one layer
+  return ends_with(compact, bracket, "\"layers\":") || ends_with(compact, bracket, "\"children\":") ||
+         ends_with(compact, bracket, "\"animations\":");
+}
+
+static bool ends_with(const char* start, const char* end, const char* words)
+{
+  size_t length = strlen(words);
+  return (size_t)(end - start) >= length && strncmp(end - length, words, length) == 0;
+}
 
 static void add(output_t* out, const char* text, size_t length)
 {

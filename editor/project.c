@@ -1,6 +1,6 @@
 // How the document is kept
 //
-// History is a list of whole sprites, saved as text. That is about 25 KB for a dinosaur, so
+// History is a list of whole sprites, saved as text. That is about 10 KB for a dinosaur, so
 // hundreds of steps cost less than one photograph, and undoing cannot miss anything.
 // project_finish_frame adds a step when something changed and the mouse has let go.
 //
@@ -39,13 +39,16 @@ static char message[320];
 static double message_time;
 
 static void start_history(void);
+static void set_step_text(const char* text);
 static void add_step(char* text);
 static void go_to(int step, const step_t* view);
 static char* to_text(void);
 static bool open_text(const char* text, const char* name);
 static bool load_text(const char* text);
+static void measure_in_picture(void);
 static void forget_picture(void);
 static void find_picture_for(const char* path);
+static void name_picture_from(const char* path);
 static void choose_first_animation(void);
 static bool is_animation(const char* name);
 
@@ -156,12 +159,28 @@ bool project_open_picture(const char* path)
   snprintf(project.picture_path, PATH_SIZE, "%s", path);
   message[0] = '\0'; // it could have been asking for this
 
-  if (wb_sprite_layer_count(project.sprite) == 0) project.mode = MODE_CUT;
+  if (wb_sprite_layer_count(project.sprite) == 0)
+  {
+    project.mode = MODE_CUT;
+    measure_in_picture();
+  }
   return true;
+}
+
+// A new sprite measures in the pixels of its first picture. After that the numbers in its file stay
+// as they are, so that the same picture can be used at any size.
+static void measure_in_picture(void)
+{
+  wb_image_t image = wb_texture_get_image(project.texture);
+  wb_sprite_set_image_size(project.sprite, wb_size(image.width, image.height));
+  bool is_untouched = step_count == 1 && !has_changed;
+  if (is_untouched) start_history(); // so that there is nothing to undo or save yet
+  if (!is_untouched) project_changed("Open a picture");
 }
 
 bool project_save(const char* path)
 {
+  name_picture_from(path);
   char* text = to_text();
   char* tidy = text != NULL ? tidy_json(text) : NULL;
   bool worked = tidy != NULL && file_write(path, tidy);
@@ -173,6 +192,7 @@ bool project_save(const char* path)
   }
   free(saved_text);
   saved_text = text;
+  if (!has_changed) set_step_text(text);
   if (path != project.path) snprintf(project.path, PATH_SIZE, "%s", path);
   return true;
 }
@@ -190,11 +210,30 @@ static void forget_picture(void)
   project.picture_path[0] = '\0';
 }
 
-// The one in the same folder whose name starts most like the sprite's.
+// Writes how to get to the open picture from the sprite's file into the sprite.
+static void name_picture_from(const char* path)
+{
+  if (project.picture_path[0] == '\0') return;
+  char folder[PATH_SIZE], relative[PATH_SIZE];
+  file_folder(path, folder);
+  file_relative(project.picture_path, folder, relative);
+  wb_sprite_set_image_file(project.sprite, relative);
+}
+
+// Opens the one that the sprite names. If that is not there, it opens the one in the same folder
+// whose name starts most like the sprite's.
 static void find_picture_for(const char* path)
 {
   char folder[PATH_SIZE], best_path[PATH_SIZE] = "";
   file_folder(path, folder);
+  const char* named = wb_sprite_get_image_file(project.sprite);
+  if (named != NULL)
+  {
+    if (named[0] == '/') snprintf(best_path, PATH_SIZE, "%s", named);
+    if (named[0] != '/') file_join(folder, named, best_path);
+    if (file_exists(best_path) && project_open_picture(best_path)) return;
+    best_path[0] = '\0';
+  }
   const char* name = file_name(path);
   int stem = strcspn(name, "."), best = 2;
   file_entry_t* entries;
@@ -299,6 +338,15 @@ static void start_history(void)
   add_step(to_text());
   free(saved_text);
   saved_text = to_text();
+}
+
+// Saving can change which picture the sprite names. That is not a step to undo.
+static void set_step_text(const char* text)
+{
+  char* copy = strdup(text);
+  if (copy == NULL) return;
+  free(steps[current_step].text);
+  steps[current_step].text = copy;
 }
 
 // Anything that was undone is lost.

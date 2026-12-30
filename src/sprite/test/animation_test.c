@@ -170,11 +170,37 @@ static void test_everything_about_an_animation_survives_a_reload(void)
   }
   char first[4096], second[4096];
   reload(first);
-  TEST_ASSERT_NOT_NULL(strstr(first, "{\"x\":4.0,\"y\":13.0,\"z\":23.0,\"time\":1.5,"));
+  // The image is one pixel wide and high, and files measure down.
+  TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":0,\"translation\":[1,-10]}"));
+  TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":0.5,\"rotation\":21}"));
+  TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":1,\"pivot\":[3,-12]}"));
+  TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":1.5,\"scale\":[4,13]}"));
   TEST_ASSERT_EQUAL_FLOAT(3, wb_sprite_get_animation_length(sprite, "walk"));
   TEST_ASSERT_EQUAL_FLOAT(body_x(1), body_x(4)); // it still loops
   reload(second);
   TEST_ASSERT_EQUAL_STRING(first, second);
+}
+
+static void test_movements_at_the_same_time_are_saved_together(void)
+{
+  wb_sprite_add_animation(sprite, "walk", "body");
+  const wb_keyframe_t keyframes[] = {
+      {.type = WB_KEYFRAME_TYPE_SCALE, .time = 1, .x = 2, .y = 3, .ease_in = true},
+      {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 1, .x = 8, .ease_in = true}, // replaced below
+      {.type = WB_KEYFRAME_TYPE_PIVOT, .time = 1, .x = 5},                        // eases differently
+      {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 1, .x = 7, .ease_in = true},
+  };
+  for (int i = 0; i < 4; i++)
+    wb_sprite_add_keyframe(sprite, "walk", "body", keyframes[i]);
+  wb_sprite_reset_animation_selection(sprite, "walk");
+  float before = body_x(1);
+  char text[4096], again[4096];
+  reload(text);
+  TEST_ASSERT_NOT_NULL(strstr(text, "[{\"time\":1,\"translation\":[7,0],\"scale\":[2,3],\"ease_in\":true},"
+                                    "{\"time\":1,\"pivot\":[5,0]}]"));
+  TEST_ASSERT_EQUAL_FLOAT(before, body_x(1));
+  reload(again);
+  TEST_ASSERT_EQUAL_STRING(text, again);
 }
 
 static void test_name_can_be_replaced_with_part_of_itself(void)
@@ -246,6 +272,7 @@ int main(void)
   RUN_TEST(test_unknown_kinds_of_keyframe_are_ignored);
   RUN_TEST(test_easing_survives_a_reload);
   RUN_TEST(test_everything_about_an_animation_survives_a_reload);
+  RUN_TEST(test_movements_at_the_same_time_are_saved_together);
   RUN_TEST(test_name_can_be_replaced_with_part_of_itself);
   RUN_TEST(test_long_animations_use_every_keyframe);
   RUN_TEST(test_missing_kinds_change_nothing_on_any_axis);

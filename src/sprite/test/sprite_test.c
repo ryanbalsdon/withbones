@@ -2,7 +2,7 @@
 #include "animation.h"
 #include "json.h"
 #include "layer.h"
-#include <withbones/sprite.h>
+#include <withbones/edit.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -74,17 +74,17 @@ static void test_animation_requires_existing_layer_and_unique_track(void)
 
 static void test_length_is_the_longest_of_every_layer(void)
 {
-  TEST_ASSERT_TRUE(wb_sprite_load(
-      sprite, "{\"scale\": 1, \"layers\": [{\"name\": \"body\", \"animations\": [{\"name\": \"move\", "
-              "\"length\": 2}], \"children\": [{\"name\": \"head\", \"animations\": [{\"name\": \"move\", "
-              "\"length\": 4}]}]}]}"));
+  add_moving_body();
+  wb_sprite_set_animation_length(sprite, "move", 4);
+  TEST_ASSERT_TRUE(wb_sprite_add_animation(sprite, "move", "head")); // a new one is 2 seconds long
   TEST_ASSERT_EQUAL_FLOAT(4, wb_sprite_get_animation_length(sprite, "move"));
+  // Files have one length for both.
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  const char* first = strstr(saved, "\"length\":4");
+  TEST_ASSERT_NOT_NULL(first);
+  TEST_ASSERT_NULL(strstr(first + 1, "\"length\""));
   wb_sprite_set_animation_length(sprite, "move", 3);
   TEST_ASSERT_EQUAL_FLOAT(3, wb_sprite_get_animation_length(sprite, "move"));
-  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
-  const char* first = strstr(saved, "\"length\":3");
-  TEST_ASSERT_NOT_NULL(first);
-  TEST_ASSERT_NOT_NULL(strstr(first + 1, "\"length\":3"));
 }
 
 static void test_child_inherits_scaled_motion(void)
@@ -112,8 +112,8 @@ static void test_reload_orders_children_across_roots(void)
   yyjson_mut_doc* doc = yyjson_doc_mut_copy(parsed, NULL);
   yyjson_mut_val* body = yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_doc_get_root(doc), "layers"), 0);
   yyjson_mut_val* head = yyjson_mut_arr_get(yyjson_mut_obj_get(body, "children"), 0);
-  TEST_ASSERT_TRUE(yyjson_mut_set_int(yyjson_mut_obj_get(body, "render_order"), 12));
-  TEST_ASSERT_TRUE(yyjson_mut_set_int(yyjson_mut_obj_get(head, "render_order"), -2));
+  TEST_ASSERT_TRUE(yyjson_mut_obj_add_int(doc, body, "render_order", 12));
+  TEST_ASSERT_TRUE(yyjson_mut_obj_add_int(doc, head, "render_order", -2));
   TEST_ASSERT_TRUE(yyjson_mut_write_buf(saved, sizeof(saved), doc, 0, NULL) > 0);
   yyjson_mut_doc_free(doc);
   yyjson_doc_free(parsed);
@@ -136,28 +136,25 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "[]",
       "{}",
       "{\"layers\": []}",
-      "{layers=[{name='old format'; animation_controller={};};];};",
-      "{\"scale\": 1}",
-      "{\"scale\": 1, \"layers\": [{\"render_order\": 1}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": 1}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"old format\", \"animation_controller\": {\"animations\": "
-      "[]}}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"lost\", "
-      "\"vertices\": [{\"u\": 0, \"v\": 0, \"follows\": \"nobody\"}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"not a name\", "
-      "\"vertices\": [{\"u\": 0, \"v\": 0, \"follows\": 1}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"no place in the image\", "
-      "\"vertices\": [{\"x\": 1, \"y\": 1}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"twin\", "
-      "\"children\": [{\"name\": \"twin\"}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"a layer name that is far too long\", "
-      "\"render_order\": 1}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animations\": "
-      "[{\"name\": \"an animation name that is too long\"}]}]}",
-      "{\"scale\": 1, \"layers\": [{\"name\": \"layer\", \"animations\": "
-      "[{\"name\": \"twin\"}, {\"name\": \"twin\"}]}]}",
-      "{\"layers\": [{\"name\": \"no scale\"}]}",
-      "{\"scale\": 1, \"name\": \"a layer on its own\"}",
+      "{\"image\": {\"size\": [1, 1]}}",
+      "{\"image\": {\"size\": [1, 0]}, \"layers\": []}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"render_order\": 1}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": 1}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"lost\", \"cut\": [0, 0, 1, 1], "
+      "\"follows\": {\"upper left\": \"nobody\"}}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"not a name\", \"cut\": [0, 0, 1, 1], "
+      "\"follows\": {\"upper left\": 1}}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"no place in the image\", \"shape\": [0, 0, "
+      "1, 1]}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"twin\", \"children\": [{\"name\": "
+      "\"twin\"}]}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"a layer name that is far too long\"}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"a\"}], \"animations\": "
+      "[{\"name\": \"an animation name that is too long\", \"length\": 1, \"layers\": {\"a\": []}}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"a\"}], \"animations\": "
+      "[{\"name\": \"twin\", \"length\": 1, \"layers\": {\"a\": []}}, "
+      "{\"name\": \"twin\", \"length\": 1, \"layers\": {\"a\": []}}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"name\": \"a layer on its own\"}",
   };
   for (size_t i = 0; i < sizeof(invalid) / sizeof(*invalid); i++)
   {
@@ -312,6 +309,58 @@ static void test_loading_starts_from_the_beginning(void)
   TEST_ASSERT_EQUAL_FLOAT(0, wb_mesh_bounds(render_mesh(12)).origin.x);
 }
 
+// Files measure in pixels, but a sprite is the same size however many its image has.
+static void test_the_size_of_the_image_only_changes_the_file(void)
+{
+  add_moving_body();
+  wb_layer_set_layout(wb_sprite_get_layer(sprite, "head"),
+                      (wb_layout_t){.pivot = {0.5f, 0.25f}, .position = {0.25f, 0.125f}, .rotation = 90});
+  wb_sprite_set_image_size(sprite, wb_size(200, 100));
+  wb_sprite_set_image_size(sprite, wb_size(0, 100)); // not a size
+  float before[12 * 3];
+  memcpy(before, wb_mesh_get_positions(render_mesh(12)), sizeof(before));
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  TEST_ASSERT_NOT_NULL(strstr(saved, "{\"image\":{\"size\":[200,100]},\"layers\":"));
+  TEST_ASSERT_NOT_NULL(strstr(saved, "\"pivot\":[100,50],\"translation\":[50,-25],\"rotation\":90}"));
+  // The shape is a square as wide as the image, which is only half as high.
+  TEST_ASSERT_NOT_NULL(strstr(saved, "\"cut\":[0,0,200,100],\"shape\":[0,-100,200,100]"));
+  TEST_ASSERT_NOT_NULL(strstr(saved, "{\"time\":2,\"translation\":[200,0]}"));
+
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, saved));
+  TEST_ASSERT_EQUAL_FLOAT(200, wb_sprite_get_image_size(sprite).width);
+  TEST_ASSERT_EQUAL_FLOAT(100, wb_sprite_get_image_size(sprite).height);
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(before, wb_mesh_get_positions(render_mesh(12)), 12 * 3);
+}
+
+static void test_the_image_file_is_kept_for_whoever_loads_it(void)
+{
+  TEST_ASSERT_NULL(wb_sprite_get_image_file(sprite));
+  TEST_ASSERT_TRUE(wb_sprite_set_image_file(sprite, "art/hero.png"));
+  char too_long[WB_IMAGE_FILE_SIZE + 1] = "";
+  memset(too_long, 'p', WB_IMAGE_FILE_SIZE);
+  TEST_ASSERT_FALSE(wb_sprite_set_image_file(sprite, too_long));
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  TEST_ASSERT_EQUAL_STRING("{\"image\":{\"file\":\"art/hero.png\",\"size\":[1,1]},\"layers\":[]}", saved);
+  TEST_ASSERT_TRUE(wb_sprite_set_image_file(sprite, NULL));
+  TEST_ASSERT_NULL(wb_sprite_get_image_file(sprite));
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, saved));
+  TEST_ASSERT_EQUAL_STRING("art/hero.png", wb_sprite_get_image_file(sprite));
+}
+
+static void test_a_scale_is_only_saved_if_it_changes_something(void)
+{
+  add_moving_body();
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  TEST_ASSERT_NULL(strstr(saved, "\"scale\""));
+  wb_sprite_set_scale(sprite, 2.5f);
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, text, sizeof(text)) > 0);
+  TEST_ASSERT_NOT_NULL(strstr(text, "\"scale\":2.5"));
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, saved));
+  TEST_ASSERT_EQUAL_FLOAT(1, wb_sprite_get_scale(sprite));
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, text));
+  TEST_ASSERT_EQUAL_FLOAT(2.5f, wb_sprite_get_scale(sprite));
+}
+
 static void test_save_needs_somewhere_to_write(void)
 {
   add_moving_body();
@@ -340,6 +389,9 @@ int main(void)
   RUN_TEST(test_names_that_are_too_long_are_rejected);
   RUN_TEST(test_animation_length_ignores_impossible_values);
   RUN_TEST(test_loading_starts_from_the_beginning);
+  RUN_TEST(test_the_size_of_the_image_only_changes_the_file);
+  RUN_TEST(test_the_image_file_is_kept_for_whoever_loads_it);
+  RUN_TEST(test_a_scale_is_only_saved_if_it_changes_something);
   RUN_TEST(test_save_needs_somewhere_to_write);
   return UNITY_END();
 }

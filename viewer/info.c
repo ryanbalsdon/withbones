@@ -12,6 +12,9 @@ void info_print(wb_sprite_t* sprite, const char* path)
 {
   int layers = wb_sprite_layer_count(sprite), animations = wb_sprite_animation_count(sprite);
   printf("%s is a valid sprite\n", path);
+  const char* file = wb_sprite_get_image_file(sprite);
+  const wb_size_t size = wb_sprite_get_image_size(sprite);
+  printf("image %s, %g by %g pixels\n", file != NULL ? file : "with no file", size.width, size.height);
   printf("scale %g, %d layer%s, %d animation%s\n", wb_sprite_get_scale(sprite), layers, plural(layers),
          animations, plural(animations));
 

@@ -31,6 +31,9 @@ const char* file_name(const char* path);
 // Everything before it, or "." if there is no slash.
 void file_folder(const char* path, char folder[PATH_SIZE]);
 void file_join(const char* folder, const char* name, char path[PATH_SIZE]);
+// How to get to a file from a folder, such as ../art/hero.png. On a web page it is only the name,
+// because files are downloaded side by side.
+void file_relative(const char* path, const char* folder, char relative[PATH_SIZE]);
 bool file_ends_with(const char* path, const char* ending);
 
 // On a web page, asks for files. They arrive through file_take_arrival, and any that are

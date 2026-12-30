@@ -143,6 +143,31 @@ void file_join(const char* folder, const char* name, char path[PATH_SIZE])
   snprintf(path, PATH_SIZE, "%s%s%s", folder, has_slash ? "" : "/", name);
 }
 
+void file_relative(const char* path, const char* folder, char relative[PATH_SIZE])
+{
+#ifdef __EMSCRIPTEN__
+  (void)folder;
+  snprintf(relative, PATH_SIZE, "%s", file_name(path));
+#else
+  char to[PATH_SIZE], from[PATH_SIZE];
+  file_full_path(path, to);
+  file_full_path(folder, from);
+  strncat(from, "/", sizeof(from) - strlen(from) - 1);
+  // Leave out the folders that both are in, and go up from the others.
+  int shared = 0;
+  for (int i = 0; to[i] != '\0' && to[i] == from[i]; i++)
+  {
+    if (to[i] == '/') shared = i + 1;
+  }
+  relative[0] = '\0';
+  for (const char* next = from + shared; *next != '\0'; next++)
+  {
+    if (*next == '/') strncat(relative, "../", PATH_SIZE - strlen(relative) - 1);
+  }
+  strncat(relative, to + shared, PATH_SIZE - strlen(relative) - 1);
+#endif
+}
+
 bool file_ends_with(const char* path, const char* ending)
 {
   size_t length = strlen(path), ending_length = strlen(ending);

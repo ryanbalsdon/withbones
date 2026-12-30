@@ -2,8 +2,10 @@ withbones checks, shows and takes pictures of an animated sprite.
 
 Usage:
   withbones SPRITE.json --info                 check the file and list what is in it
-  withbones SPRITE.json IMAGE                  show it in a window
-  withbones SPRITE.json IMAGE --save OUT.png   save a transparent PNG, without opening a window
+  withbones SPRITE.json [IMAGE]                show it in a window
+  withbones SPRITE.json [IMAGE] --save OUT.png save a transparent PNG, without opening a window
+
+Without an IMAGE it uses the one that the sprite's file names.
 
 Options:
   --animation NAME   play this animation. Without it, the sprite rests in its layout
@@ -15,6 +17,6 @@ Options:
                      file format. Read it before making or changing a sprite
 
 Example:
-  withbones dino.json dino.png --animation walk --time 0.5 --save walk.png
+  withbones dino.json --animation walk --time 0.5 --save walk.png
 
 Ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.

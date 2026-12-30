@@ -114,10 +114,12 @@ static void test_a_sprite_can_run_out_of_memory_at_any_point(void)
 static void test_loading_allocates_each_list_once(void)
 {
   static const char text[] =
-      "{\"scale\": 2, \"layers\": [{\"name\": \"a\", \"children\": [{\"name\": \"b\", \"animations\": ["
-      "{\"name\": \"1\", \"keyframes\": [{}, {}, {}]}, {\"name\": \"2\"}, {\"name\": \"3\"}]}, "
-      "{\"name\": \"c\", \"children\": [{\"name\": \"d\", \"animations\": ["
-      "{\"name\": \"1\", \"keyframes\": [{}, {}, {}]}, {\"name\": \"2\"}]}]}]}, {\"name\": \"e\"}]}";
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"a\", \"children\": [{\"name\": \"b\"}, "
+      "{\"name\": \"c\", \"children\": [{\"name\": \"d\"}]}]}, {\"name\": \"e\"}], \"animations\": ["
+      "{\"name\": \"1\", \"length\": 1, \"layers\": {"
+      "\"b\": [{\"time\": 0, \"rotation\": 1, \"scale\": [1, 1]}, {\"time\": 1, \"pivot\": [1, 1]}], "
+      "\"d\": [{\"time\": 0, \"rotation\": 1, \"translation\": [1, 1], \"ease_in\": true}], \"a\": []}}, "
+      "{\"name\": \"2\", \"length\": 1, \"layers\": {\"a\": [], \"b\": []}}]}";
   const int needed = 4; // the parsed text and three lists
   for (int i = 0; i <= needed; i++)
   {

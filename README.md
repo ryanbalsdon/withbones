@@ -106,7 +106,7 @@ a spelling mistake is not missed. `wb_sprite_get_load_error` says what is wrong 
 
 ```c
 if (!wb_sprite_load(sprite, text)) puts(wb_sprite_get_load_error(sprite));
-// layer "hand": animation "wave": keyframes[3]: "time" should be a number, not text
+// animation "wave": layer "hand": keyframes[3]: "time" should be a number, not text
 ```
 
 `wb_sprite_save`
@@ -116,6 +116,11 @@ writes into a buffer you supply and returns the length, or 0 on failure. See
 Each call makes one temporary allocation for the JSON document. For loading it
 is about 13 times the length of the text. The loaded sprite allocates its own
 layers, animations and keyframes.
+
+A file names the image it was cut from and gives its size, because the places in it are pixels of
+that image. The sprite turns them into ratios, so it can be drawn with a copy of any size.
+Nothing loads the image for you. `wb_sprite_get_image_file` returns its path, which starts from
+the folder of the sprite's file.
 
 ## Build and test
 
@@ -159,16 +164,17 @@ a Mac), and Clang 19 or later for C23's `#embed`.
 ```sh
 make viewer
 ./build/viewer/withbones dino.json --info                    # check the file, and list what is in it
-./build/viewer/withbones dino.json dino.png --save rest.png  # save a picture of it
-./build/viewer/withbones dino.json dino.png --animation walk --time 0.5 --save walk.png
-./build/viewer/withbones dino.json dino.png --animation walk # play it in a window
+./build/viewer/withbones dino.json --save rest.png           # save a picture of it
+./build/viewer/withbones dino.json --animation walk --time 0.5 --save walk.png
+./build/viewer/withbones dino.json --animation walk          # play it in a window
+./build/viewer/withbones dino.json dino_red.png              # use another image
 ```
 
 `--info` lists the animations, then the layers, each indented under its parent. If the file
 has a problem it says where:
 
 ```
-dino.json: layer "torso": layout: "rotatoin" does not belong here. These do: pivot, position, rotation
+dino.json: animation "walk": "lenght" does not belong here. These do: name, length, looping, layers
 ```
 
 `--save` writes a PNG with a transparent background. It draws with OpenGL but opens no window. On

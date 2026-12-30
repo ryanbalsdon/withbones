@@ -24,7 +24,7 @@ static const char help_skill[] = {
     , 0};
 
 typedef struct {
-  const char *sprite, *image; // paths
+  const char *sprite, *image; // paths. The image can be NULL, for the one that the sprite names
   const char* animation;      // NULL to play nothing
   const char* save;           // where to save a picture, or NULL
   float* times;               // in seconds, or NULL if none are given
@@ -37,6 +37,7 @@ static bool check_options(const options_t* options);
 static bool replaces_own_file(const options_t* options);
 static bool read_times(const char* text, options_t* options);
 static wb_sprite_t* load_sprite(const char* path);
+static bool find_image(const wb_sprite_t* sprite, options_t* options);
 static bool has_animation(const wb_sprite_t* sprite, const char* name);
 
 int main(int count, char** arguments)
@@ -58,6 +59,7 @@ int main(int count, char** arguments)
                          .times = has_times ? options.times : &start,
                          .count = has_times ? options.time_count : 1};
   bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
+  if (worked && !options.info) worked = find_image(sprite, &options);
   if (worked && options.info)
     info_print(sprite, options.sprite);
   else if (worked && options.save != NULL)
@@ -120,14 +122,10 @@ static bool check_options(const options_t* options)
     problem = "Give the sprite's JSON file.";
   else if (options->info && options->save != NULL)
     problem = "Use either --info or --save, not both.";
-  else if (!options->info && options->image == NULL)
-    problem = "Give the sprite's image after its JSON file, or use --info to only check the JSON.";
   else if (options->times != NULL && options->animation == NULL)
     problem = "--time needs an --animation. Nothing moves without one.";
   else if (options->time_count > 1 && options->save == NULL)
     problem = "Several times need --save. A window shows one.";
-  else if (options->save != NULL && replaces_own_file(options))
-    problem = "--save would replace one of the sprite's own files.";
   if (problem == NULL) return true;
   fprintf(stderr, "%s See --help.\n", problem);
   return false;
@@ -141,7 +139,7 @@ static bool replaces_own_file(const options_t* options)
   {
     char path[MOST_PATH];
     if (!file_number(path, sizeof(path), options->save, i + 1, count)) continue; // it is not saved
-    if (strcmp(path, options->sprite) == 0 || strcmp(path, options->image) == 0) return true;
+    if (file_is_same(path, options->sprite) || file_is_same(path, options->image)) return true;
   }
   return false;
 }
@@ -194,6 +192,31 @@ static wb_sprite_t* load_sprite(const char* path)
   }
   free(text);
   return sprite;
+}
+
+// Uses the image that the sprite names, unless the command has another. Then nothing may be saved over
+// either file.
+static bool find_image(const wb_sprite_t* sprite, options_t* options)
+{
+  static char path[MOST_PATH];
+  const char* file = wb_sprite_get_image_file(sprite);
+  if (options->image == NULL && file == NULL)
+  {
+    fprintf(stderr, "%s: its \"image\" has no \"file\", so give an image after it\n", options->sprite);
+    return false;
+  }
+  if (options->image == NULL)
+  {
+    if (!file_beside(path, sizeof(path), options->sprite, file))
+    {
+      fprintf(stderr, "%s: the path of its image is too long\n", options->sprite);
+      return false;
+    }
+    options->image = path;
+  }
+  if (options->save == NULL || !replaces_own_file(options)) return true;
+  fprintf(stderr, "--save would replace one of the sprite's own files\n");
+  return false;
 }
 
 static bool has_animation(const wb_sprite_t* sprite, const char* name)

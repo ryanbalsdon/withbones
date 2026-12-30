@@ -19,6 +19,22 @@ static bool is_usable_name(const char* name);
 static void remove_animation_at(wb_sprite_t* self, int index);
 static int first_index_of(const wb_sprite_t* self, const char* name);
 
+// ---- The image ----
+
+bool wb_sprite_set_image_file(wb_sprite_t* self, const char* path)
+{
+  if (path == NULL) path = "";
+  size_t length = strlen(path);
+  if (length >= WB_IMAGE_FILE_SIZE) return false;
+  memmove(self->image_file, path, length + 1);
+  return true;
+}
+
+void wb_sprite_set_image_size(wb_sprite_t* self, wb_size_t size)
+{
+  if (size.width > 0 && size.height > 0) self->image_size = size;
+}
+
 // ---- Layers ----
 
 int wb_sprite_layer_count(const wb_sprite_t* self)

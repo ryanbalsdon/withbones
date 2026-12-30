@@ -14,6 +14,15 @@
 // Stands for no layer, where a place is expected.
 enum { WB_NO_LAYER = -1 };
 
+// ---- The image ----
+
+// The path is relative to the sprite's own file. Pass NULL to have none. Returns false and changes
+// nothing if it is too long.
+bool wb_sprite_set_image_file(wb_sprite_t* self, const char* path);
+// Set this before saving a sprite that was built in code, or everything is saved as a part of an
+// image one pixel wide and high. It does not change how the sprite is drawn.
+void wb_sprite_set_image_size(wb_sprite_t* self, wb_size_t size);
+
 // ---- Layers ----
 
 int wb_sprite_layer_count(const wb_sprite_t* self);

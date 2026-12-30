@@ -102,9 +102,8 @@ static void test_layouts_are_saved(void)
 static void test_a_missing_layout_leaves_the_layer_alone(void)
 {
   TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite,
-                                      "{\"scale\": 1, \"layers\": [{\"name\": \"arm\", \"vertices\": "
-                                      "[{\"x\": 7, \"y\": 8, \"u\": 0, \"v\": 0}, {\"u\": 0, \"v\": 0}, "
-                                      "{\"u\": 0, \"v\": 0}, {\"u\": 0, \"v\": 0}]}]}"));
+                                      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"arm\", "
+                                      "\"cut\": [0, 0, 1, 1], \"shape\": [7, -9, 8, -7]}]}"));
   assert_corner("arm", 0, 7, 8);
 }
 
