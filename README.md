@@ -181,6 +181,7 @@ viewer/assets/dino.json: animation "walk": "lenght" does not belong here. These 
 `--save` writes a PNG with a transparent background. It draws with OpenGL but opens no window. On
 Linux it does not need a screen either. Every picture of a sprite has the same scale and place, so they
 can be compared. Both come from its layout, so an animation that moves far outside it is cut off.
+It says so when that happens, and which margin has room for everything.
 `--margin 2` leaves more room: twice the sprite's own size on each side.
 `--size 1440` saves a picture 1440 pixels wide and high, instead of 800.
 

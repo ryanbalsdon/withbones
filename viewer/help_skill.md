@@ -25,8 +25,9 @@ what is wrong before the next one.
 - `--save` writes a PNG with a transparent background, 800 pixels wide and high unless `--size 1440` or
   another size is given. Every picture of a sprite has the same scale and place, which come from the
   corners of its layers in the layout, even where those are transparent. Anything that moves far outside
-  is cut off. `--margin 2` leaves twice the sprite's size on each side, instead of 0.35. Use the same
-  margin for pictures that you compare.
+  is cut off, and it says so. `--margin 2` leaves twice the sprite's size on each side, instead of 0.35.
+  Use the same margin for pictures that you compare. A person sees it with 0.15, unless they give a margin
+  too. Never add a layer to make room.
 - Several times save numbered pictures, such as pose-1.png to pose-3.png, or pose-01.png to pose-12.png.
 - Always use one of these. Without them it shows the sprite to a person, and waits for them.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
@@ -109,7 +110,8 @@ A layer needs a `name`. The rest is optional:
 - `cut`: the left, top, right and bottom of the layer's box in the image.
 - `shape`: the box to draw it at, if that is not the same. Use it to correct a part that was drawn
   at the wrong size or the wrong way round, or to join strips that are apart in the image.
-  Cut those half a pixel inside the edges that join, or a faint line shows between them.
+  Cut those half a pixel inside the edges that join, or a faint line shows between them. Make that a
+  whole pixel if there is a copy of the image at half the size.
 
 Each can be four corners instead, in this order: lower left, lower right, upper left, upper right.
 For example, `[[10, 90], [40, 95], [12, 20], [38, 22]]`. They do not have to make a rectangle.
@@ -174,6 +176,9 @@ their layout.
 - `looping`: true to start again at the end. Otherwise it holds the last pose.
 - `layers`: the name of each layer that moves, with a list of its keyframes.
 
+Write only the keyframes where a movement changes, and let the easing do the rest, so that a person can
+edit them.
+
 A keyframe has a `time` in seconds, from 0 to the length, and at least one of these. They have the
 same names as in the layout and are added to it, so an arm at rest has a rotation of 0 even if its
 layout turns it by 30:
@@ -216,7 +221,7 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
 - Run `--info`, and check that the tree of layers is what you meant.
 - In the layout, check that every layer is whole, in its place, and in front of the right ones.
 - Save poses at the keyframes and between them, at each joint's widest turn, and just before and after a
-  swap. Look for gaps, seams and parts that turn the wrong way.
+  swap. Look for gaps, seams, strips that fold over themselves and parts that turn the wrong way.
 - Look at the pictures over a bright colour, because dark hides gaps.
 - For a loop, compare a time just before the end with time 0. The length itself shows time 0 again.
   Look just after the start too, and where hidden parts reappear.

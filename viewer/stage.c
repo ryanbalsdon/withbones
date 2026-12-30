@@ -41,6 +41,8 @@ static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
 
 static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path);
+static void report_cut_off(wb_sprite_t* sprite, const char* path);
+static float find_needed_margin(const wb_sprite_t* sprite, int layer);
 static bool send_picture(wb_sprite_t* sprite, float time, int size);
 static unsigned char* draw_picture(wb_sprite_t* sprite, float time, int size);
 static float find_time(wb_sprite_t* sprite, const char* animation);
@@ -75,6 +77,7 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
       worked = save_picture(sprite, poses.times[i], poses.size, path);
     else
       fprintf(stderr, "%s: this path is too long\n", save);
+    if (worked) report_cut_off(sprite, path);
   }
   close_window();
   return worked;
@@ -89,6 +92,47 @@ static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* 
   if (!worked) fprintf(stderr, "%s: cannot write this file\n", path);
   free(pixels);
   return worked;
+}
+
+// Says which layers the last picture had no room for, so that nobody mistakes it for a bad pose. It goes by
+// their corners, so a layer with an empty edge can be named when nothing that shows is missing.
+static void report_cut_off(wb_sprite_t* sprite, const char* path)
+{
+  wb_sprite_set_scale(sprite, file_scale); // the scale of the bounds
+  wb_sprite_render_to_mesh(sprite);        // the same pose again
+  const float rounding = 0.001f;
+  float needed = margin + rounding;
+  int count = 0, furthest = WB_NO_LAYER;
+  for (int i = 0; i < wb_sprite_layer_count(sprite); i++)
+  {
+    const wb_layer_t* layer = wb_sprite_layer_at(sprite, i);
+    if (wb_layer_is_hidden(layer) || !wb_layer_has_picture(layer)) continue;
+    if (wb_layer_get_movement(layer, WB_KEYFRAME_TYPE_ALPHA).x <= 0) continue;
+    const float own = find_needed_margin(sprite, i);
+    if (own > margin + rounding) count++;
+    if (own <= needed) continue;
+    needed = own;
+    furthest = i;
+  }
+  if (count == 0) return;
+  fprintf(stderr, "%s: \"%s\"", path, wb_layer_get_name(wb_sprite_layer_at(sprite, furthest)));
+  if (count > 1) fprintf(stderr, " and %d other layer%s", count - 1, count == 2 ? "" : "s");
+  fprintf(stderr, " %s outside the picture. --margin %.2f has room for %s\n",
+          count == 1 ? "reaches" : "reach", ceilf(needed * 100) / 100, count == 1 ? "it" : "them");
+}
+
+// The smallest margin that a square picture needs to have the whole layer in it.
+static float find_needed_margin(const wb_sprite_t* sprite, int layer)
+{
+  const float longest = fmaxf(bounds.size.width, bounds.size.height);
+  const wb_point_t middle = {bounds.origin.x + bounds.size.width / 2,
+                             bounds.origin.y + bounds.size.height / 2};
+  wb_point_t corners[4];
+  wb_sprite_get_outline(sprite, layer, corners);
+  float reach = 0;
+  for (int i = 0; i < 4; i++)
+    reach = fmaxf(reach, fmaxf(fabsf(corners[i].x - middle.x), fabsf(corners[i].y - middle.y)));
+  return reach / longest - 0.5f;
 }
 
 // ---- Show it in the terminal ----

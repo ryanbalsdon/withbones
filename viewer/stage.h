@@ -16,7 +16,8 @@ typedef struct {
 } poses_t;
 
 // Saves a picture of each pose, at one scale. If there are several, their files are numbered by
-// file_number. Opens no window, and does not need a screen on Linux.
+// file_number. Says so if a pose does not fit in its picture. Opens no window, and does not need a screen on
+// Linux.
 bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, const char* save);
 
 // Plays the animation in the terminal, which has to be open, until a key is pressed, and closes it. If it is
