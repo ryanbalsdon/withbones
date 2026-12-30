@@ -14,7 +14,8 @@ To let a person look at a sprite and change it, open it in the editor, which loa
 
 Options:
   --animation NAME   play this animation. Without it, the sprite rests in its layout
-  --time SECONDS     stop at this time in the animation. A picture starts at 0.
+  --time SECONDS     stop at this time in the animation. A picture starts at 0. With --info it
+                     lists the order that the layers are drawn in then.
                      With --save it can be several, such as 0,0.5,1. They are saved as
                      OUT-1.png, OUT-2.png and OUT-3.png
   --margin SIZES     how much room to leave on each side of the layout, for animations to move in.

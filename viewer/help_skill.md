@@ -15,19 +15,20 @@ what is wrong before the next one.
 ## Commands
 
     withbones SPRITE.json --info
+    withbones SPRITE.json --info --animation NAME --time SECONDS
     withbones SPRITE.json --save layout.png
     withbones SPRITE.json --animation NAME --time SECONDS --save pose.png
     withbones SPRITE.json --animation NAME --time 0,0.25,0.5 --save pose.png
 
 - `--info` says what is wrong and where, or lists the animations, the tree of layers and the order they
-  are drawn in.
+  are drawn in, in the layout or at that time.
 - `--save` writes a PNG with a transparent background, 800 pixels wide and high unless `--size 1440` or
   another size is given. Every picture of a sprite has the same scale and place, which come from the
   corners of its layers in the layout, even where those are transparent. Anything that moves far outside
   is cut off. `--margin 2` leaves twice the sprite's size on each side, instead of 0.35. Use the same
   margin for pictures that you compare.
 - Several times save numbered pictures, such as pose-1.png to pose-3.png, or pose-01.png to pose-12.png.
-- Always use one of these. Without them it opens a window and waits for a person to close it.
+- Always use one of these. Without them it shows the sprite to a person, and waits for them.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
 
 To show a person your work, do not build a page or a tool for it. Open the sprite in the editor, where
@@ -200,7 +201,9 @@ layout turns it by 30:
 - `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
   for the layer and for children without their own.
 - `z`: a whole number, added to the layout's. Its children come with it. Layers swap when their totals
-  cross, so going from 1 to -1 swaps them halfway. To choose the moment, use the easing `"hold"`.
+  cross, so going from 1 to -1 swaps them halfway. To choose the moment, use the easing `"hold"`. To
+  switch sides during a movement, give `z` keyframes of its own, at other times than the movement's. The
+  movement goes on past them. Swap two layers when they overlap least, or the change shows as a jump.
 - `easing`: how everything in the keyframe goes on to the next one.
   - `"ease_in_out_sine"`, the default, starts and stops slowly.
   - `"ease_in_sine"` starts slowly and is fastest at the end, such as for a fall or a hit.
@@ -218,7 +221,8 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
   in its layout, and end its keyframes with an alpha of 0. To repeat it, move it back to its start while
   it is invisible.
 - To swap two drawings at once, change both alphas in keyframes at the same time, and give every one of
-  them the easing `"hold"`. That also works for any other sudden change.
+  them the easing `"hold"`. That also works for any other sudden change. Line up the joints of the two
+  drawings, not their boxes.
 - When a character turns around, do not put its front view under the part that shrinks.
 - Overlapping layers show through each other while they are half faded, so fade a whole character
   quickly.
@@ -234,5 +238,6 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
 - When one part passes another, such as a tongue between teeth, save the moment when they cross.
 - Look at every joint at its widest turn. A pivot in the wrong place may not show in the layout.
 - For a loop, compare a time just before the end with time 0. The length itself shows time 0 again.
+  Look just after the start too, and where hidden parts reappear.
 - Shrink the pictures to the real size, because `--save` usually enlarges the sprite. If two poses
   look the same there, the movement is too small.

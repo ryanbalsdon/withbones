@@ -71,7 +71,7 @@ int main(int count, char** arguments)
   bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
   if (worked && !options.info) worked = find_image(sprite, &options);
   if (worked && options.info)
-    info_print(sprite, options.sprite);
+    info_print(sprite, options.sprite, poses.animation, poses.times[0]);
   else if (worked && options.save != NULL)
     worked = stage_save_pictures(sprite, options.image, poses, options.save);
   else if (worked && !options.window && terminal_open())

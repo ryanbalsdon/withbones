@@ -172,7 +172,7 @@ make viewer
 ```
 
 `--info` lists the animations, then the layers, each indented under its parent, and then the order they
-are drawn in. If the file has a problem it says where:
+are drawn in. With `--animation walk --time 0.5` that is the order at that time. If the file has a problem it says where:
 
 ```
 dino.json: animation "walk": "lenght" does not belong here. These do: name, length, looping, layers
