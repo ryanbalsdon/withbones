@@ -163,19 +163,19 @@ a Mac, which has zlib), and Clang 19 or later for C23's `#embed`.
 
 ```sh
 make viewer
-./build/viewer/withbones dino.json --info                    # check the file, and list what is in it
-./build/viewer/withbones dino.json --save rest.png           # save a picture of it
-./build/viewer/withbones dino.json --animation walk --time 0.5 --save walk.png
-./build/viewer/withbones dino.json --animation walk          # play it in the terminal or a window
-./build/viewer/withbones dino.json --animation walk --window # play it in a window
-./build/viewer/withbones dino.json dino_red.png              # use another image
+./build/viewer/withbones viewer/assets/dino.json --info                     # check the file, and list what is in it
+./build/viewer/withbones viewer/assets/dino.json --save rest.png            # save a picture of it
+./build/viewer/withbones viewer/assets/dino.json --animation walk --time 0.5 --save walk.png
+./build/viewer/withbones viewer/assets/dino.json --animation walk           # play it in the terminal or a window
+./build/viewer/withbones viewer/assets/dino.json --animation walk --window  # play it in a window
+./build/viewer/withbones viewer/assets/dino.json viewer/assets/dino_red.png # use another image
 ```
 
 `--info` lists the animations, then the layers, each indented under its parent, and then the order they
 are drawn in. With `--animation walk --time 0.5` that is the order at that time. If the file has a problem it says where:
 
 ```
-dino.json: animation "walk": "lenght" does not belong here. These do: name, length, looping, layers
+viewer/assets/dino.json: animation "walk": "lenght" does not belong here. These do: name, length, looping, layers
 ```
 
 `--save` writes a PNG with a transparent background. It draws with OpenGL but opens no window. On
@@ -251,7 +251,6 @@ program. The buttons and icons are sprites too. See [skin.c](editor/skin.c).
 
 ## License
 
-WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. yyjson, stb, Unity and FFF retain their own notices. The logo
-uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
+WithBones code is GPL-3.0-or-later. See [LICENSE](LICENSE). yyjson, stb and Unity keep their
+own licenses. The logo uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
 editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt).

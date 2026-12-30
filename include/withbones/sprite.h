@@ -1,4 +1,4 @@
-// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
 
 #ifndef WB_SPRITE_H
 #define WB_SPRITE_H

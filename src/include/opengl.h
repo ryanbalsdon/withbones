@@ -1,4 +1,4 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
 
 #ifndef WB_OPENGL_H
 #define WB_OPENGL_H

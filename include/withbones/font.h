@@ -1,4 +1,4 @@
-// Copyright 2026 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+// Copyright 2026 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
 
 #ifndef WB_FONT_H
 #define WB_FONT_H

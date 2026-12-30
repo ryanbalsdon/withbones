@@ -1,4 +1,4 @@
-// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See COPYING.
+// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
 
 // Matrices that move, turn and stretch points in 2D. Each function stands alone.
 //
