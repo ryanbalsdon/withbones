@@ -31,7 +31,7 @@ typedef struct {
   const char* save;           // where to save a picture, or NULL
   float* times;               // in seconds, or NULL if none are given
   int time_count;
-  float margin; // see poses_t
+  float margin; // see poses_t. It is -1 if it is not given
   int size;     // of a picture in pixels, or 0 if it is not given
   bool info, window, help, help_skill;
 } options_t;
@@ -48,7 +48,7 @@ static bool has_animation(const wb_sprite_t* sprite, const char* name);
 
 int main(int count, char** arguments)
 {
-  options_t options = {.margin = 0.35f};
+  options_t options = {.margin = -1};
   if (!read_options(count, arguments, &options)) return 2;
   if (options.help || options.help_skill)
   {
@@ -61,6 +61,8 @@ int main(int count, char** arguments)
   if (sprite == NULL) return 1;
   const float start = 0;
   bool has_times = options.times != NULL;
+  // Saved pictures have more room, because they are for checking that nothing goes wrong far outside.
+  if (options.margin < 0) options.margin = options.save != NULL ? 0.35f : 0.15f;
   const poses_t poses = {.animation = options.animation,
                          .times = has_times ? options.times : &start,
                          .count = has_times ? options.time_count : 1,

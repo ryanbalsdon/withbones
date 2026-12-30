@@ -19,7 +19,8 @@ Options:
                      With --save it can be several, such as 0,0.5,1. They are saved as
                      OUT-1.png, OUT-2.png and OUT-3.png
   --margin SIZES     how much room to leave on each side of the layout, for animations to move in.
-                     1 is as much as the sprite's own size. It is 0.35 without this
+                     1 is as much as the sprite's own size. Without this it is 0.35 to
+                     save, and 0.15 to show
   --size PIXELS      how wide and high to save a picture, or to draw one for the terminal, which
                      stretches it to fit. Without this it is 800 to save, and 600 for the
                      terminal

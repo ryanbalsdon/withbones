@@ -52,7 +52,7 @@ static bool load_logo(void);
 static bool find_bounds(wb_sprite_t* sprite);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
-static void draw_logo(wb_size_t size);
+static void draw_logo(wb_size_t size, float scale, float space);
 static unsigned char* read_pixels(int size);
 
 // ---- Save pictures ----
@@ -98,7 +98,7 @@ bool stage_show_in_terminal(wb_sprite_t* sprite, const char* image, poses_t pose
   margin = poses.margin;
   bool worked = open_hidden(poses.size);
   if (!worked) fprintf(stderr, "Cannot start OpenGL to draw %d pixels wide and high\n", poses.size);
-  worked = worked && load_image(image) && find_bounds(sprite);
+  worked = worked && load_image(image) && find_bounds(sprite) && load_logo();
   wb_sprite_reset_animation_selection(sprite, poses.animation);
   glfwSetTime(0);
   if (worked && is_paused) worked = send_picture(sprite, poses.times[0], poses.size);
@@ -152,8 +152,8 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
     glfwGetWindowSize(window, &width, &height);
     const wb_size_t size = {width, height};
     start_frame(size);
-    draw_logo(size); // first, so that it is behind a sprite that reaches it
-    draw_sprite(sprite, time, size);
+    draw_logo(size, 1, LOGO_MARGIN);
+    draw_sprite(sprite, time, size); // after the logo, so that it is in front where they meet
     glfwSwapBuffers(window);
     glfwPollEvents();
   }
@@ -203,21 +203,25 @@ static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size)
   wb_sprite_render_at_point(sprite, texture, lower_left);
 }
 
-// Draws it over OpenGL's clear color, and returns the pixels, with the bottom row first. Free them
-// afterwards.
+// Draws it over OpenGL's clear color, and the logo if that is loaded, and returns the pixels, with the bottom
+// row first. Free them afterwards.
 static unsigned char* draw_picture(wb_sprite_t* sprite, float time, int size)
 {
   start_frame(wb_size(size, size));
   // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
   glViewport(0, 0, size, size);
+  // It covers the same part of the picture at any size.
+  if (logo != NULL) draw_logo(wb_size(size, size), size / 430.0f, size / 40.0f);
   draw_sprite(sprite, time, wb_size(size, size));
   return read_pixels(size);
 }
 
-static void draw_logo(wb_size_t size)
+// Leaves some space above it and to its left.
+static void draw_logo(wb_size_t size, float scale, float space)
 {
   glPushMatrix();
-  glTranslatef(LOGO_MARGIN, size.height - LOGO_MARGIN, 0);
+  glTranslatef(space, size.height - space, 0);
+  glScalef(scale, scale, 1);
   wb_mesh_render_with_tex_id(logo, wb_texture_get_id(logo_texture));
   glPopMatrix();
 }
