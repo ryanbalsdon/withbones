@@ -30,7 +30,7 @@ static int selected_count;
 static copied_t copied[MOST_SELECTED];
 static int copied_count;
 
-static wb_vertex_t no_movement(wb_keyframe_type_t type);
+static wb_vertex_t pose_at_start(int layer, wb_keyframe_type_t type);
 static void give_animation(int layer, const char* animation);
 static void free_name(const char* wanted, char name[WB_NAME_SIZE]);
 static void remove_key(int layer, int index);
@@ -58,35 +58,26 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
   if (animation[0] == '\0' || layer == WB_NO_LAYER) return;
   give_animation(layer, animation);
 
-  wb_keyframe_t key = {.type = type,
-                       .time = project.time,
-                       .x = value.x,
-                       .y = value.y,
-                       .z = value.z,
-                       .enter = WB_ENTER_EASE,
-                       .leave = WB_LEAVE_EASE};
+  wb_keyframe_t key = {.type = type, .time = project.time, .x = value.x, .y = value.y, .z = value.z};
   int index = keys_find(animation, layer, type, key.time);
   if (index >= 0)
   {
     wb_keyframe_t old = keys_get(layer, index);
     key.time = old.time;
-    key.enter = old.enter;
-    key.leave = old.leave;
+    key.easing = old.easing;
     wb_sprite_set_keyframe(project.sprite, animation, layer, index, key);
     return;
   }
 
-  // The first keyframe of its kind would hold its pose all the way through. Someone who
+  // Nothing moves until the first keyframe of its kind, and then it jumps there. Someone who
   // starts in the middle wants to get there from the pose they can see at the start.
   bool is_first = true;
   for (int i = 0; i < keys_count(layer); i++)
     is_first = is_first && keys_get(layer, i).type != (int)type;
   if (is_first && key.time > same_time)
   {
-    wb_vertex_t rest = no_movement(type);
-    if (type == WB_KEYFRAME_TYPE_ALPHA) rest.x = keys_find_alpha(layer, animation, 0);
-    wb_keyframe_t start = {
-        .type = type, .x = rest.x, .y = rest.y, .z = rest.z, .enter = WB_ENTER_EASE, .leave = WB_LEAVE_EASE};
+    wb_vertex_t pose = pose_at_start(layer, type);
+    wb_keyframe_t start = {.type = type, .x = pose.x, .y = pose.y, .z = pose.z};
     wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), start);
     static bool has_said;
     if (!has_said) project_say("Also added a keyframe at the start, so that it moves from there");
@@ -114,10 +105,10 @@ float keys_drawn_time(const char* animation, float time)
   return time;
 }
 
-static wb_vertex_t no_movement(wb_keyframe_type_t type)
+static wb_vertex_t pose_at_start(int layer, wb_keyframe_type_t type)
 {
-  if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = 1, .y = 1, .z = 1};
-  return (wb_vertex_t){.x = 0, .y = 0, .z = 0};
+  if (type == WB_KEYFRAME_TYPE_ALPHA) return (wb_vertex_t){.x = keys_find_alpha(layer, project.animation, 0)};
+  return wb_sprite_sample_animation(project.sprite, project.animation, layer, type, 0);
 }
 
 // ---- Find ----
@@ -275,26 +266,15 @@ static void remove_key(int layer, int index)
     if (selected[i].layer == layer && selected[i].index > index) selected[i].index--;
 }
 
-void keys_set_enter(wb_enter_t enter)
+void keys_set_easing(wb_easing_t easing)
 {
   for (int i = 0; i < selected_count; i++)
   {
     wb_keyframe_t key = keys_get(selected[i].layer, selected[i].index);
-    key.enter = enter;
+    key.easing = easing;
     wb_sprite_set_keyframe(project.sprite, project.animation, selected[i].layer, selected[i].index, key);
   }
-  project_changed("Change how keyframes are entered");
-}
-
-void keys_set_leave(wb_leave_t leave)
-{
-  for (int i = 0; i < selected_count; i++)
-  {
-    wb_keyframe_t key = keys_get(selected[i].layer, selected[i].index);
-    key.leave = leave;
-    wb_sprite_set_keyframe(project.sprite, project.animation, selected[i].layer, selected[i].index, key);
-  }
-  project_changed("Change how keyframes are left");
+  project_changed("Change easing");
 }
 
 void keys_copy(void)
@@ -360,6 +340,14 @@ void keys_match_ends(void)
           first = i;
       if (first < 0) continue;
       wb_keyframe_t key = keys_get(layer, first);
+      if (key.time > same_time)
+      {
+        // It has not moved yet at the start.
+        wb_vertex_t pose = pose_at_start(layer, type);
+        key.x = pose.x;
+        key.y = pose.y;
+        key.z = pose.z;
+      }
       key.time = length;
       int there = keys_find(animation, layer, type, length);
       if (there == first) continue;

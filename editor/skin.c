@@ -226,8 +226,9 @@ static void add_key(wb_sprite_t* sprite, const char* animation, const char* laye
   if (!wb_sprite_has_animation(sprite, animation, wb_sprite_find_layer(sprite, layer)))
     wb_sprite_add_animation(sprite, animation, layer);
   wb_sprite_set_animation_length(sprite, animation, longest);
-  wb_sprite_add_keyframe(sprite, animation, layer,
-                         (wb_keyframe_t){.type = type, .time = time, .x = x, .y = y, .z = z});
+  // Linear, so that a time in the animation is a size.
+  const wb_keyframe_t key = {.type = type, .time = time, .x = x, .y = y, .z = z, .easing = WB_EASING_LINEAR};
+  wb_sprite_add_keyframe(sprite, animation, layer, key);
 }
 
 static void add_scaling(wb_sprite_t* sprite, const char* animation, const char* layer, float scale)

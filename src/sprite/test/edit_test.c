@@ -139,7 +139,7 @@ static void test_keyframes_can_be_changed_and_removed(void)
       60, wb_sprite_sample_animation(sprite, "walk", body, WB_KEYFRAME_TYPE_TRANSLATION, 1).x);
   wb_sprite_remove_keyframe(sprite, "walk", body, 0);
   TEST_ASSERT_EQUAL_INT(1, wb_sprite_keyframe_count(sprite, "walk", body));
-  TEST_ASSERT_EQUAL_FLOAT(60, walk_at_start("body"));
+  TEST_ASSERT_EQUAL_FLOAT(0, walk_at_start("body")); // the one that is left is later
   TEST_ASSERT_EQUAL_FLOAT(2, walk_at_start("arm"));
   TEST_ASSERT_EQUAL_FLOAT(4, walk_at_start("hand"));
 }

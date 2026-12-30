@@ -14,9 +14,7 @@
 #include <string.h>
 
 static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, float time);
-static float progress(float amount, wb_leave_t leave, wb_enter_t enter);
-static float ease(float amount);
-static float smoothstep(float amount);
+static float ease(wb_easing_t easing, float amount);
 static float lerp(float from, float to, float amount);
 
 // ---- Create ----
@@ -58,8 +56,8 @@ void wb_animation_sample(const wb_animation_t* self, const wb_keyframes_t* keyfr
 
   for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
   {
-    // Hold the first keyframe until its time, and the last one after it.
-    const wb_keyframe_t* from = before[type] != NULL ? before[type] : after[type];
+    // Stay in the layout until the first keyframe, and hold the last one after it.
+    const wb_keyframe_t* from = before[type];
     const wb_keyframe_t* to = after[type] != NULL ? after[type] : before[type];
     movements[type] = from != NULL ? blend(from, to, time) : wb_layer_no_movement(type);
   }
@@ -169,33 +167,29 @@ static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, flo
 {
   float duration = to->time - from->time;
   float amount = duration == 0 ? 0 : (time - from->time) / duration;
-  amount = progress(amount, from->leave, to->enter);
+  amount = ease(from->easing, amount);
   return (wb_vertex_t){.x = lerp(from->x, to->x, amount),
                        .y = lerp(from->y, to->y, amount),
                        .z = lerp(from->z, to->z, amount)};
 }
 
-// Turns how much of the time has passed into how much of the movement is done. It follows the way out
-// of the first keyframe at the start, the way in to the second at the end, and is between the two on
-// the way.
-static float progress(float amount, wb_leave_t leave, wb_enter_t enter)
+// Turns how much of the time has passed into how much of the movement is done.
+static float ease(wb_easing_t easing, float amount)
 {
-  if (leave == WB_LEAVE_HOLD) return 0;
-  float leaving = leave == WB_LEAVE_EASE ? ease(amount) : amount;
-  float entering = enter == WB_ENTER_EASE ? ease(amount) : amount;
-  return lerp(leaving, entering, smoothstep(amount));
-}
-
-// Part of a sine wave, which starts and stops slowly.
-static float ease(float amount)
-{
-  return 0.5f - 0.5f * cosf(amount * (float)M_PI);
-}
-
-// Goes from 0 to 1 and is flat at both ends, so that each end keeps the speed that its keyframe asks for.
-static float smoothstep(float amount)
-{
-  return amount * amount * (3 - 2 * amount);
+  const float pi = (float)M_PI;
+  switch (easing)
+  {
+  case WB_EASING_IN_SINE:
+    return 1 - cosf(amount * pi / 2);
+  case WB_EASING_OUT_SINE:
+    return sinf(amount * pi / 2);
+  case WB_EASING_IN_OUT_SINE:
+    return 0.5f - 0.5f * cosf(amount * pi);
+  case WB_EASING_HOLD:
+    return 0;
+  default:
+    return amount;
+  }
 }
 
 static float lerp(float from, float to, float amount)

@@ -118,7 +118,8 @@ static void test_loading_allocates_each_list_once(void)
       "{\"name\": \"c\", \"children\": [{\"name\": \"d\"}]}]}, {\"name\": \"e\"}], \"animations\": ["
       "{\"name\": \"1\", \"length\": 1, \"layers\": {"
       "\"b\": [{\"time\": 0, \"rotation\": 1, \"scale\": [1, 1]}, {\"time\": 1, \"pivot\": [1, 1]}], "
-      "\"d\": [{\"time\": 0, \"rotation\": 1, \"translation\": [1, 1], \"enter\": \"ease\"}], \"a\": []}}, "
+      "\"d\": [{\"time\": 0, \"rotation\": 1, \"translation\": [1, 1], \"easing\": \"linear\"}], \"a\": "
+      "[]}}, "
       "{\"name\": \"2\", \"length\": 1, \"layers\": {\"a\": [], \"b\": []}}]}";
   const int needed = 4; // the parsed text and three lists
   for (int i = 0; i <= needed; i++)

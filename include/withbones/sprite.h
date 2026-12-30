@@ -138,7 +138,8 @@ const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
 //
 // An animation moves one layer away from its layout. Its keyframes say how far at certain
 // times, one kind of movement at a time. Alpha counts as one too, but it replaces the layer's
-// alpha instead of adding to it. Animations with the same name in several
+// alpha instead of adding to it. Until its first keyframe, a kind of movement changes nothing, and after
+// the last it stays there. Animations with the same name in several
 // layers play together.
 
 bool wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name);
@@ -152,20 +153,21 @@ typedef enum {
   WB_KEYFRAME_TYPE_COUNT
 } wb_keyframe_type_t;
 
-// How a movement goes from one keyframe to the next. Linear keeps one speed, and ease starts and stops
-// slowly. If a keyframe leaves in one way and the next is entered in the other, the movement changes
-// smoothly from the first to the second.
-//
-// Hold does not move at all, and jumps when it gets to the next keyframe, however that is entered.
-typedef enum { WB_LEAVE_LINEAR, WB_LEAVE_EASE, WB_LEAVE_HOLD } wb_leave_t;
-typedef enum { WB_ENTER_LINEAR, WB_ENTER_EASE } wb_enter_t;
+// How a movement goes from a keyframe to the next one of its type. https://easings.net draws the first three.
+typedef enum {
+  WB_EASING_IN_OUT_SINE, // starts and stops slowly
+  WB_EASING_IN_SINE,     // starts slowly
+  WB_EASING_OUT_SINE,    // stops slowly
+  WB_EASING_LINEAR,      // keeps one speed
+  WB_EASING_HOLD,        // stays still, and jumps at the next keyframe
+  WB_EASING_COUNT
+} wb_easing_t;
 
 typedef struct {
   int type;
   float time;
   float x, y, z;
-  wb_enter_t enter; // on the way here from the keyframe before
-  wb_leave_t leave; // on the way to the next one
+  wb_easing_t easing; // on the way to the next one
 } wb_keyframe_t;
 
 // Adds to the animation of one layer. Returns false if that layer has no such animation, or

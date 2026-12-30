@@ -79,9 +79,9 @@ lies beside it, pointing right, with its shoulder at its left end.
   "animations": [
     {"name": "wave", "length": 1, "looping": true, "layers": {
       "arm": [
-        {"time": 0, "rotation": 0, "enter": "ease", "leave": "ease"},
-        {"time": 0.5, "rotation": 75, "enter": "ease", "leave": "ease"},
-        {"time": 1, "rotation": 0, "enter": "ease", "leave": "ease"}
+        {"time": 0, "rotation": 0},
+        {"time": 0.5, "rotation": 75},
+        {"time": 1, "rotation": 0}
       ]
     }}
   ]
@@ -186,22 +186,24 @@ layout turns it by 30:
 - `scale`: across and up, around the pivot. These multiply, so 1 is no change.
 - `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
   for the layer and for children without their own.
-- `enter`: how it arrives here from the keyframe before. `"ease"` slows down to a stop, and `"linear"`,
-  the default, does not slow down.
-- `leave`: how it goes on to the next keyframe. `"ease"` starts slowly, and `"linear"`, the default, starts
-  at full speed. `"hold"` stays as it is, and jumps when the next keyframe comes.
+- `easing`: how everything in the keyframe goes on to the next one.
+  - `"ease_in_out_sine"`, the default, starts and stops slowly.
+  - `"ease_in_sine"` starts slowly and is fastest at the end, such as for a fall or a hit.
+  - `"ease_out_sine"` starts fast and stops slowly.
+  - `"linear"` keeps one speed. Use it when a thing keeps moving through several keyframes.
+  - `"hold"` stays as it is, and jumps when the next keyframe comes.
 
-Both are for everything in the keyframe. Each kind of movement goes from one keyframe that has it to the
-next one that does. A keyframe that leaves one out says nothing about it, and does not put it back to 0.
-Before the first and after the last, it holds. Turning from 350 to 10 goes the long way back: write -10
-to 10.
+Each kind of movement goes from one keyframe that has it to the next one that does. A keyframe that
+leaves one out says nothing about it, and does not put it back to 0. Until its first keyframe a layer is
+as it is in the layout, and then it jumps there, so start at time 0 unless you want that. After the last
+keyframe it stays there. Turning from 350 to 10 goes the long way back: write -10 to 10.
 
 - For a loop, give each kind of movement the same values at time 0 and at the length.
 - For something that only appears sometimes, such as a flash or a second mouth, give it an alpha of 0
-  in its layout, and start and end its keyframes with 0 too. The first one holds from time 0, so without
-  that it shows too early. To repeat it, move it back to its start while it is invisible.
-- To swap two drawings at once, change both alphas in keyframes at the same time, and leave every one of
-  them with `"hold"`. That also works for any other sudden change.
+  in its layout, and end its keyframes with an alpha of 0. To repeat it, move it back to its start while
+  it is invisible.
+- To swap two drawings at once, change both alphas in keyframes at the same time, and give every one of
+  them the easing `"hold"`. That also works for any other sudden change.
 - Overlapping layers show through each other while they are half faded, so fade a whole character
   quickly.
 - To move the whole sprite, such as for a jump, animate the layer that has all the others below it.
