@@ -73,13 +73,14 @@ void top_bar_run(wb_rect_t area)
 // Everything but the name, in the width of a phone.
 static void run_compact(wb_rect_t area)
 {
-  const float wide = fminf(area.size.width / 9, 48);
+  const float wide = fminf((area.size.width - 8) / 9, 48);
   bool can_save = wb_sprite_layer_count(project.sprite) > 0;
   if (ui_icon_button(cut_left(&area, wide), ICON_PLUS, "New", false)) dialogs_new();
   if (ui_icon_button(cut_left(&area, wide), ICON_FOLDER, "Open", false)) dialogs_open();
   wb_rect_t save = cut_left(&area, wide);
   if (!can_save) ui_icon_button_off(save, ICON_DISK, "Save");
   if (can_save && ui_icon_button(save, ICON_DISK, "Save", false)) dialogs_save(false);
+  if (ui_icon_button(cut_right(&area, wide), ICON_HELP, "Help", false)) dialogs_help();
   wb_rect_t redo = cut_right(&area, wide), undo = cut_right(&area, wide);
   if (project_undo_name() == NULL)
     ui_icon_button_off(undo, ICON_UNDO, "Undo");

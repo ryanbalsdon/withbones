@@ -34,6 +34,8 @@ static const bool is_web = true;
 static const bool is_web = false;
 #endif
 
+#define BUTTON_HEIGHT (ui_is_compact() ? 40 : 34)
+
 static dialog_t dialog;
 static pending_t pending; // what to do once unsaved changes are dealt with
 static char pending_path[PATH_SIZE];
@@ -58,6 +60,7 @@ static bool run_file_list(wb_rect_t area);
 static void show_folder(const char* path);
 static void go_up(void);
 static wb_rect_t panel(wb_rect_t window, float width, float height, const char* title);
+static float write_lines(wb_rect_t area, const char* text, float line, wb_colour_t ink);
 static bool is_picture(const char* path);
 
 void dialogs_run(wb_rect_t window)
@@ -234,7 +237,7 @@ static void run_welcome(wb_rect_t window)
   draw_text_in(FONT_BODY, "Cut a picture into pieces and bring it to life", cut_top(&area, 26), ALIGN_CENTRE,
                COLOUR_QUIET);
   cut_top(&area, 22);
-  wb_rect_t middle = rect_around(centre_of(area), 300, area.size.height);
+  wb_rect_t middle = rect_around(centre_of(area), fminf(300, area.size.width), area.size.height);
   wb_rect_t button = cut_top(&middle, 42);
   if (ui_button(button, ICON_FOLDER, "Open a picture or sprite", BUTTON_BRIGHT)) dialogs_open();
   cut_top(&middle, 10);
@@ -246,8 +249,9 @@ static void run_welcome(wb_rect_t window)
   }
   cut_top(&middle, 10);
   if (ui_button(cut_top(&middle, 32), ICON_NONE, "Start with nothing", BUTTON_BARE)) dialog = DIALOG_NONE;
-  draw_text_in(FONT_SMALL, "You can also drop files on this window", cut_bottom(&area, 20), ALIGN_CENTRE,
-               COLOUR_FAINT);
+  if (!ui_is_compact())
+    draw_text_in(FONT_SMALL, "You can also drop files on this window", cut_bottom(&area, 20), ALIGN_CENTRE,
+                 COLOUR_FAINT);
 }
 
 // ---- Files ----
@@ -256,14 +260,16 @@ static void run_files(wb_rect_t window)
 {
   // A web page has no folders to show, only a name to download with.
   bool saves = dialog == DIALOG_SAVE;
-  wb_rect_t area = panel(window, 620, is_web ? 180 : 480, saves ? "Save sprite" : "Open a picture or sprite");
+  wb_rect_t area = panel(window, 620, is_web ? (ui_is_compact() ? 130 : 180) : 480,
+                         saves ? "Save sprite" : "Open a picture or sprite");
   if (!is_web) run_folder(cut_top(&area, 38));
 
-  wb_rect_t buttons = cut_bottom(&area, 34);
+  wb_rect_t buttons = cut_bottom(&area, BUTTON_HEIGHT);
+  const float widest = (buttons.size.width - 8) / 2;
   if (saves)
   {
     cut_bottom(&area, 10);
-    wb_rect_t name = cut_bottom(&area, 30);
+    wb_rect_t name = cut_bottom(&area, ui_is_compact() ? 38 : 30);
     ui_text(cut_left(&name, 56), "Name", COLOUR_QUIET);
     ui_text_field(name, "file name", chosen, sizeof(chosen), "sprite.json");
   }
@@ -272,11 +278,12 @@ static void run_files(wb_rect_t window)
 
   if (!ui_is_busy() && input_take_key(GLFW_KEY_ENTER)) accepts = true;
   if (chosen[0] == '\0')
-    ui_button_off(cut_right(&buttons, 110), ICON_NONE, saves ? "Save" : "Open");
-  else if (ui_button(cut_right(&buttons, 110), ICON_NONE, saves ? "Save" : "Open", BUTTON_BRIGHT))
+    ui_button_off(cut_right(&buttons, fminf(110, widest)), ICON_NONE, saves ? "Save" : "Open");
+  else if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, saves ? "Save" : "Open",
+                     BUTTON_BRIGHT))
     accepts = true;
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Cancel", BUTTON_NORMAL))
+  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, "Cancel", BUTTON_NORMAL))
   {
     dialog = DIALOG_NONE;
     pending = NOTHING;
@@ -369,13 +376,18 @@ static void run_unsaved(wb_rect_t window)
   const char* name = project.path[0] != '\0' ? file_name(project.path) : "This sprite";
   char text[320];
   snprintf(text, sizeof(text), "%s has changes that are not saved.", name);
-  ui_text(cut_top(&area, 24), text, COLOUR_QUIET);
-  wb_rect_t buttons = cut_bottom(&area, 34);
-  if (ui_button(cut_right(&buttons, 110), ICON_DISK, "Save", BUTTON_BRIGHT)) dialogs_save(false);
+  write_lines(area, text, 24, COLOUR_QUIET);
+  wb_rect_t buttons = cut_bottom(&area, BUTTON_HEIGHT);
+  // Cancel is the shortest word, so it gives way first.
+  const float widest = (buttons.size.width - 16 - 64) / 2;
+  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_DISK, "Save", BUTTON_BRIGHT))
+    dialogs_save(false);
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Do not save", BUTTON_NORMAL)) do_pending();
+  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, "Do not save", BUTTON_NORMAL))
+    do_pending();
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Cancel", BUTTON_NORMAL)) dialog = DIALOG_NONE;
+  if (ui_button(cut_right(&buttons, fminf(110, buttons.size.width)), ICON_NONE, "Cancel", BUTTON_NORMAL))
+    dialog = DIALOG_NONE;
 }
 
 static void run_replace(wb_rect_t window)
@@ -383,41 +395,46 @@ static void run_replace(wb_rect_t window)
   wb_rect_t area = panel(window, 440, 170, "Replace this file?");
   char text[320];
   snprintf(text, sizeof(text), "There is already a file called %.250s.", chosen);
-  ui_text(cut_top(&area, 24), text, COLOUR_QUIET);
-  wb_rect_t buttons = cut_bottom(&area, 34);
+  write_lines(area, text, 24, COLOUR_QUIET);
+  wb_rect_t buttons = cut_bottom(&area, BUTTON_HEIGHT);
+  const float widest = (buttons.size.width - 8) / 2;
   char path[PATH_SIZE];
   file_join(folder, chosen, path);
-  if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Replace", BUTTON_DANGER)) save_to(path);
+  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, "Replace", BUTTON_DANGER)) save_to(path);
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Go back", BUTTON_NORMAL)) dialog = DIALOG_SAVE;
+  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, "Go back", BUTTON_NORMAL))
+    dialog = DIALOG_SAVE;
 }
 
 static void run_picture(wb_rect_t window)
 {
   wb_rect_t area = panel(window, 460, 170, "What is this picture for?");
-  ui_text(cut_top(&area, 24), "The sprite can wear it instead, with the same pieces.", COLOUR_QUIET);
-  wb_rect_t buttons = cut_bottom(&area, 34);
-  if (ui_button(cut_right(&buttons, 120), ICON_NONE, "This sprite", BUTTON_BRIGHT))
+  write_lines(area, "The sprite can wear it instead, with the same pieces.", 24, COLOUR_QUIET);
+  wb_rect_t buttons = cut_bottom(&area, BUTTON_HEIGHT);
+  // Cancel is the shortest word, so it gives way first.
+  const float widest = (buttons.size.width - 16 - 64) / 2;
+  if (ui_button(cut_right(&buttons, fminf(120, widest)), ICON_NONE, "This sprite", BUTTON_BRIGHT))
   {
     dialog = DIALOG_NONE;
     open_now(pending_path);
     return;
   }
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, 120), ICON_NONE, "A new sprite", BUTTON_NORMAL))
+  if (ui_button(cut_right(&buttons, fminf(120, widest)), ICON_NONE, "A new sprite", BUTTON_NORMAL))
   {
     do_or_ask(OPEN_IN_NEW);
     return;
   }
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, 100), ICON_NONE, "Cancel", BUTTON_NORMAL)) dialog = DIALOG_NONE;
+  if (ui_button(cut_right(&buttons, fminf(100, buttons.size.width)), ICON_NONE, "Cancel", BUTTON_NORMAL))
+    dialog = DIALOG_NONE;
 }
 
 // ---- Help ----
 
 static void run_help(wb_rect_t window)
 {
-  static const char* const lines[][2] = {
+  static const char* const keys[][2] = {
       {"1  2  3", "Cut, Layout, Animate"},
       {"W  E  R  T", "Move, rotate, scale, pivot"},
       {"N", "New piece"},
@@ -436,15 +453,36 @@ static void run_help(wb_rect_t window)
       {"Scroll", "Zoom. In the timeline, with Ctrl"},
       {"Right drag", "Pan. So does dragging empty space"},
   };
-  const int count = sizeof(lines) / sizeof(lines[0]);
-  wb_rect_t area = panel(window, 560, count * 23 + 126, "Shortcuts");
+  static const char* const touches[][2] = {
+      {"Tap", "Choose a piece"},
+      {"Drag", "Move, turn or scale it with the tool on the left"},
+      {"Two fingers", "Pan and zoom. Dragging empty space pans too"},
+      {"Hold a layer", "Pick it up, then drop it on another to move with it"},
+      {"Drag a number", "Change it. Tap it to type instead"},
+      {"Drag a keyframe", "Change when it happens"},
+      {"Tap an open tab", "Close it, for more room"},
+  };
+  const bool is_touch = input.is_touch;
+  const char* const(*lines)[2] = is_touch ? touches : keys;
+  const int count = is_touch ? sizeof(touches) / sizeof(touches[0]) : sizeof(keys) / sizeof(keys[0]);
+  const float line = 23, gap = is_touch ? 8 : 0, left = is_touch ? 130 : 170;
+  static float height = 0; // of the lines, once they have been drawn
+  wb_rect_t area = panel(window, 560, fmaxf(height, count * line) + 126, is_touch ? "Fingers" : "Shortcuts");
+  wb_rect_t buttons = cut_bottom(&area, BUTTON_HEIGHT);
+  cut_bottom(&area, 8);
+  wb_rect_t rest = ui_start_scroll(area, "help", height);
+  const float top = top_of(rest);
+  cut_right(&rest, ui_is_compact() ? 10 : 0); // for the scroll bar
   for (int i = 0; i < count; i++)
   {
-    wb_rect_t row = cut_top(&area, 23);
-    ui_text(cut_left(&row, 170), lines[i][0], COLOUR_CREAM);
-    ui_text(row, lines[i][1], COLOUR_QUIET);
+    wb_rect_t row = rest;
+    ui_text(cut_top(&row, line), lines[i][0], COLOUR_CREAM);
+    row = rest;
+    cut_left(&row, left);
+    cut_top(&rest, write_lines(row, lines[i][1], line, COLOUR_QUIET) + gap);
   }
-  wb_rect_t buttons = cut_bottom(&area, 34);
+  height = top - top_of(rest);
+  ui_finish_scroll();
   if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Close", BUTTON_BRIGHT)) dialog = DIALOG_NONE;
 }
 
@@ -453,16 +491,44 @@ static void run_help(wb_rect_t window)
 // Returns the area inside it.
 static wb_rect_t panel(wb_rect_t window, float width, float height, const char* title)
 {
+  if (ui_is_compact()) height += 30; // its words take more lines, and its buttons are taller
   wb_rect_t rect = rect_around(centre_of(window), fminf(width, window.size.width - 20),
                                fminf(height, window.size.height - 20));
+  // Leave room below for the keyboard on the screen.
+  if (ui_is_compact() && dialog == DIALOG_SAVE) rect.origin.y = top_of(window) - rect.size.height - 10;
   ui_touch("dialog", rect);
   skin_plate(PLATE_SHADOW, inside(rect, -10), faded(colour(0), 0.6f), 0, 0);
   skin_plate(PLATE_FLAT, rect, colour(0x2C3742), 0, 0);
-  wb_rect_t area = inside(rect, 20);
+  wb_rect_t area = inside(rect, ui_is_compact() ? 10 : 20);
   if (title == NULL) return area;
   ui_text(cut_top(&area, 26), title, COLOUR_CREAM);
   cut_top(&area, 8);
   return area;
+}
+
+// Starts a new line wherever the next word would not fit. Returns the height of them all.
+static float write_lines(wb_rect_t area, const char* text, float line, wb_colour_t ink)
+{
+  const float top = top_of(area);
+  while (*text != '\0')
+  {
+    char part[320];
+    size_t length = 0;
+    while (text[length] != '\0')
+    {
+      size_t next = length + strspn(text + length, " ");
+      next += strcspn(text + next, " ");
+      snprintf(part, sizeof(part), "%.*s", (int)next, text);
+      // A word that is too long for any line is shortened when it is drawn.
+      if (length > 0 && text_width(FONT_BODY, part) > area.size.width) break;
+      length = next;
+    }
+    snprintf(part, sizeof(part), "%.*s", (int)length, text);
+    ui_text(cut_top(&area, line), part, ink);
+    text += length;
+    text += strspn(text, " ");
+  }
+  return top - top_of(area);
 }
 
 static bool is_picture(const char* path)

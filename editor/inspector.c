@@ -385,7 +385,7 @@ static void run_guide(wb_rect_t* area)
        "In the list, drag an arm onto", "the torso to make it move too.", "Then put its pivot (T) on the",
        "shoulder."},
       {"ANIMATE", "Pick a time, click a piece and", "drag it. That makes a keyframe,",
-       "and the pose changes smoothly", "from one to the next.", "Press Space to play.", NULL, NULL}};
+       "and the pose changes smoothly", "from one to the next.", "Press Play to see it.", NULL, NULL}};
   heading(area, guides[project.mode][0]);
   for (int i = 1; i < 8 && guides[project.mode][i] != NULL; i++)
     ui_text(cut_top(area, 21), guides[project.mode][i], COLOUR_QUIET);

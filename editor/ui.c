@@ -739,7 +739,9 @@ wb_rect_t ui_start_scroll(wb_rect_t rect, const char* label, float content_heigh
   if (input.is_touch && input.down && !input.pressed && rect_contains(rect, finger.start))
   {
     float x = fabsf(input.mouse.x - finger.start.x), y = fabsf(input.mouse.y - finger.start.y);
-    bool can_start = finger.scrolls == 0 && !finger.is_long_press && scroll->highest > 0;
+    // Something in front, such as a dialog, keeps the finger from what is behind it.
+    bool can_start =
+        finger.scrolls == 0 && !finger.is_long_press && scroll_owner == scroll_id && scroll->highest > 0;
     if (can_start && y > FINGER_SLIP && y > 1.5f * x) active = finger.scrolls = scroll_id;
     if (finger.scrolls == scroll_id) scroll->offset += input.moved.y;
   }

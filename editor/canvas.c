@@ -194,6 +194,7 @@ static void draw_empty(void)
   skin_icon(ICON_PICTURE, wb_point(middle.x, middle.y + 26), 64, COLOUR_FAINT, 0, 0);
   draw_text_in(FONT_BODY, "Open a picture to cut into pieces, or a sprite to change",
                wb_rect(area.origin.x, middle.y - 40, area.size.width, 24), ALIGN_CENTRE, COLOUR_QUIET);
+  if (ui_is_compact()) return; // there is seldom anywhere to drop them from
   draw_text_in(FONT_SMALL, "You can also drop files on this window",
                wb_rect(area.origin.x, middle.y - 62, area.size.width, 20), ALIGN_CENTRE, COLOUR_FAINT);
 }
