@@ -121,7 +121,7 @@ static void test_loading_allocates_each_list_once(void)
       "\"d\": [{\"time\": 0, \"rotation\": 1, \"translation\": [1, 1], \"easing\": \"linear\"}], \"a\": "
       "[]}}, "
       "{\"name\": \"2\", \"length\": 1, \"layers\": {\"a\": [], \"b\": []}}]}";
-  const int needed = 4; // the parsed text and three lists
+  const int needed = 5; // the parsed text and four lists
   for (int i = 0; i <= needed; i++)
   {
     until_failure = 100;
@@ -144,7 +144,7 @@ static void test_only_the_first_draw_allocates(void)
   const char* names[] = {"a", "b", "c", "d", "e", "f", "g", "h", "i"};
   for (int i = 0; i < 9; i++)
     wb_layer_set_vertex(wb_sprite_add_layer(sprite, names[i], NULL), 0, 1, 1);
-  until_failure = 3; // positions, uvs and colours
+  until_failure = 4; // the turns, positions, uvs and colours
   TEST_ASSERT_EQUAL_INT(9 * 6, wb_mesh_vertex_count(wb_sprite_render_to_mesh(sprite)));
   // Stretching the layers doubles their triangles, and there is already room for those.
   for (int i = 0; i < 9; i++)

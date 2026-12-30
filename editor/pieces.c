@@ -8,16 +8,14 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "../src/include/storage.h"
 #include "canvas.h"
 #include "geometry.h"
 #include "keys.h"
 #include "layout.h"
 #include "pose.h"
+#include "room.h"
 
-WB_DEFINE_ARRAY(places, int)
-
-static places_t drawn; // every layer from back to front, once list_in_drawing_order has been called
+static int* drawn; // every layer from back to front, once list_in_drawing_order has been called
 
 static bool add_beside_selected(const char* wanted_name);
 static void cut_out(int layer, wb_rect_t rect, wb_point_t lower_left);
@@ -184,8 +182,8 @@ void pieces_send_backward(int layer)
 void pieces_bring_to_front(int layer)
 {
   int count = list_in_drawing_order();
-  if (count == 0 || places_get(&drawn, count - 1) == layer) return;
-  int highest = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, places_get(&drawn, count - 1)));
+  if (count == 0 || drawn[count - 1] == layer) return;
+  int highest = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[count - 1]));
   wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, layer), highest + 1);
   project_changed("Bring %s to front", project_layer_name(layer));
 }
@@ -193,8 +191,8 @@ void pieces_bring_to_front(int layer)
 void pieces_send_to_back(int layer)
 {
   int count = list_in_drawing_order();
-  if (count == 0 || places_get(&drawn, 0) == layer) return;
-  int lowest = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, places_get(&drawn, 0)));
+  if (count == 0 || drawn[0] == layer) return;
+  int lowest = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[0]));
   wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, layer), lowest - 1);
   project_changed("Send %s to back", project_layer_name(layer));
 }
@@ -206,13 +204,12 @@ static void move_past_next(int layer, int step)
   pose_mesh(project.time);
   int count = list_in_drawing_order(), from = 0;
   if (count == 0) return;
-  int* places = places_at(&drawn, 0);
-  while (from < count && places[from] != layer)
+  while (from < count && drawn[from] != layer)
     from++;
   int to = from + step;
   while (to >= 0 && to < count &&
-         (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, places[to])) || project_is_bone(places[to]) ||
-          !outlines_overlap(layer, places[to])))
+         (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, drawn[to])) || project_is_bone(drawn[to]) ||
+          !outlines_overlap(layer, drawn[to])))
     to += step;
   if (to < 0 || to >= count)
   {
@@ -221,10 +218,10 @@ static void move_past_next(int layer, int step)
                 project_layer_name(layer));
     return;
   }
-  project_say(step > 0 ? "Now in front of %s" : "Now behind %s", project_layer_name(places[to]));
+  project_say(step > 0 ? "Now in front of %s" : "Now behind %s", project_layer_name(drawn[to]));
   for (int i = from; i != to; i += step)
-    places[i] = places[i + step];
-  places[to] = layer;
+    drawn[i] = drawn[i + step];
+  drawn[to] = layer;
   number_in_order(to, to - step);
   project_changed(step > 0 ? "Bring %s forward" : "Send %s backward", project_layer_name(layer));
 }
@@ -233,15 +230,19 @@ static void move_past_next(int layer, int step)
 static int list_in_drawing_order(void)
 {
   const int count = wb_sprite_layer_count(project.sprite);
-  places_shrink_to(&drawn, 0);
-  if (!places_reserve(&drawn, count)) return 0;
+  static int room;
+  int* longer = with_room(drawn, &room, count, sizeof(*drawn));
+  if (longer == NULL) return 0;
+  drawn = longer;
   for (int i = 0; i < count; i++)
   {
     int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i)), at = i;
-    while (at > 0 &&
-           wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, places_get(&drawn, at - 1))) > order)
+    while (at > 0 && wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[at - 1])) > order)
+    {
+      drawn[at] = drawn[at - 1];
       at--;
-    places_insert(&drawn, at, i);
+    }
+    drawn[at] = i;
   }
   return count;
 }
@@ -250,14 +251,13 @@ static int list_in_drawing_order(void)
 // order. Layers with the same number are drawn in the order of the list.
 static void number_in_order(int moved, int neighbour)
 {
-  const int* places = places_at(&drawn, 0);
-  int number = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, places[neighbour]));
-  wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, places[moved]), number);
-  for (int i = 1; i < places_count(&drawn); i++)
+  int number = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[neighbour]));
+  wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, drawn[moved]), number);
+  for (int i = 1; i < wb_sprite_layer_count(project.sprite); i++)
   {
-    wb_layer_t* layer = wb_sprite_layer_at(project.sprite, places[i]);
-    int before = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, places[i - 1]));
-    int lowest = places[i] > places[i - 1] ? before : before + 1;
+    wb_layer_t* layer = wb_sprite_layer_at(project.sprite, drawn[i]);
+    int before = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[i - 1]));
+    int lowest = drawn[i] > drawn[i - 1] ? before : before + 1;
     if (wb_layer_get_render_order(layer) < lowest) wb_layer_set_render_order(layer, lowest);
   }
 }

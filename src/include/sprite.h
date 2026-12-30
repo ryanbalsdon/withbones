@@ -10,11 +10,18 @@
 #include "animation.h"
 #include "layer.h"
 
+// A layer's turn to be drawn.
+typedef struct {
+  int render_order, layer;
+} wb_turn_t;
+WB_DEFINE_ARRAY(wb_turns, wb_turn_t)
+
 // Only sprite.c uses what is inside. It is here so that json.c can load into one on the stack.
 struct wb_sprite {
   wb_layers_t layers;                  // of every tree, with parents before their children
   wb_animations_t animations;          // of every layer
   wb_keyframes_t keyframes;            // of every animation, in the same order
+  wb_turns_t turns;                    // of every layer, from back to front. Each draw sorts them
   char image_file[WB_IMAGE_FILE_SIZE]; // or empty. Nothing here reads it
   wb_size_t image_size;                // in pixels. Only files use it
   float scale;                         // the size of the whole picture

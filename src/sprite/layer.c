@@ -10,7 +10,7 @@
 // it adds up what they say. Alpha is the exception: an animation's replaces the layer's own,
 // and a layer that has none takes its parent's. From there, drawing takes three steps. wb_layer_move_bone
 // finds where the bone is. Then wb_layer_place_corners stretches the piece, once every bone has moved,
-// because a corner can follow any other layer's. Last, wb_layer_render_pass adds the triangles to a mesh.
+// because a corner can follow any other layer's. Last, wb_layer_add_to_mesh adds the triangles to a mesh.
 // sprite.c keeps the list of layers and starts each step.
 
 #include "layer.h"
@@ -18,7 +18,6 @@
 #include <string.h>
 
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
-static void add_triangles(const wb_layer_t* self, wb_mesh_t* mesh);
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner);
 static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
                               const wb_vertex_t shape[4], wb_vertex_t triangles[12]);
@@ -54,10 +53,9 @@ void wb_layer_start_movements(wb_layer_t* self)
   self->movements[WB_KEYFRAME_TYPE_ALPHA] = (wb_vertex_t){.x = self->alpha};
 }
 
-void wb_layer_add_movements(wb_layer_t* self, const wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
+void wb_layer_add_movement(wb_layer_t* self, wb_keyframe_type_t type, wb_vertex_t movement)
 {
-  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
-    self->movements[type] = combine(type, self->movements[type], movements[type]);
+  self->movements[type] = combine(type, self->movements[type], movement);
 }
 
 wb_vertex_t wb_layer_no_movement(wb_keyframe_type_t type)
@@ -102,16 +100,9 @@ void wb_layer_get_placed_corners(const wb_layer_t* self, const wb_layers_t* laye
   }
 }
 
-int wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, int order)
+void wb_layer_add_to_mesh(const wb_layer_t* self, wb_mesh_t* mesh)
 {
-  if (self->hidden || !self->has_picture) return INT_MAX;
-  if (self->render_order > order) return self->render_order;
-  if (self->render_order == order) add_triangles(self, mesh);
-  return INT_MAX;
-}
-
-static void add_triangles(const wb_layer_t* self, wb_mesh_t* mesh)
-{
+  if (self->hidden || !self->has_picture) return;
   float alpha = self->movements[WB_KEYFRAME_TYPE_ALPHA].x;
   if (alpha == 0) return;
   wb_colour_t colours[WB_LAYER_MOST_VERTICES];

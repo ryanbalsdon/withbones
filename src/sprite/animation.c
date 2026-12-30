@@ -13,6 +13,14 @@
 #include <math.h>
 #include <string.h>
 
+// The keyframes on each side of a time, for each kind of movement. One exactly on it is both. They are
+// NULL until the first keyframe of that kind.
+typedef struct {
+  const wb_keyframe_t *before[WB_KEYFRAME_TYPE_COUNT], *after[WB_KEYFRAME_TYPE_COUNT];
+} neighbours_t;
+
+static float time_in_loop(const wb_animation_t* self, float time);
+static neighbours_t find_neighbours(const wb_animation_t* self, const wb_keyframes_t* keyframes, float time);
 static wb_vertex_t blend(const wb_keyframe_t* from, const wb_keyframe_t* to, float time);
 static float ease(wb_easing_t easing, float amount);
 static float lerp(float from, float to, float amount);
@@ -31,18 +39,38 @@ void wb_animation_move_layer(const wb_animation_t* self, const wb_keyframes_t* k
                              const wb_layers_t* layers, float time)
 {
   if (!self->selected) return;
-  wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT];
-  wb_animation_sample(self, keyframes, time + self->start_offset, movements);
-  wb_layer_add_movements(wb_layers_at(layers, self->layer), movements);
+  time = time_in_loop(self, time + self->start_offset);
+  const neighbours_t neighbours = find_neighbours(self, keyframes, time);
+  wb_layer_t* layer = wb_layers_at(layers, self->layer);
+  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
+  {
+    const wb_keyframe_t *from = neighbours.before[type], *to = neighbours.after[type];
+    if (from != NULL) wb_layer_add_movement(layer, type, blend(from, to, time));
+  }
 }
 
 void wb_animation_sample(const wb_animation_t* self, const wb_keyframes_t* keyframes, float time,
                          wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
 {
-  if (self->do_loop && self->length > 0 && time >= self->length) time = fmodf(time, self->length);
+  time = time_in_loop(self, time);
+  const neighbours_t neighbours = find_neighbours(self, keyframes, time);
+  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
+  {
+    const wb_keyframe_t *from = neighbours.before[type], *to = neighbours.after[type];
+    movements[type] = from != NULL ? blend(from, to, time) : wb_layer_no_movement(type);
+  }
+}
 
-  // Find the keyframes on each side of the time. One exactly on it is both.
-  const wb_keyframe_t *before[WB_KEYFRAME_TYPE_COUNT] = {0}, *after[WB_KEYFRAME_TYPE_COUNT] = {0};
+static float time_in_loop(const wb_animation_t* self, float time)
+{
+  if (self->do_loop && self->length > 0 && time >= self->length) return fmodf(time, self->length);
+  return time;
+}
+
+static neighbours_t find_neighbours(const wb_animation_t* self, const wb_keyframes_t* keyframes, float time)
+{
+  neighbours_t found = {0};
+  const wb_keyframe_t **before = found.before, **after = found.after;
   for (int i = 0; i < self->keyframe_count; i++)
   {
     const wb_keyframe_t* keyframe = wb_keyframes_at(keyframes, self->first_keyframe + i);
@@ -57,10 +85,10 @@ void wb_animation_sample(const wb_animation_t* self, const wb_keyframes_t* keyfr
   for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
   {
     // Stay in the layout until the first keyframe, and hold the last one after it.
-    const wb_keyframe_t* from = before[type];
-    const wb_keyframe_t* to = after[type] != NULL ? after[type] : before[type];
-    movements[type] = from != NULL ? blend(from, to, time) : wb_layer_no_movement(type);
+    if (before[type] == NULL) after[type] = NULL;
+    if (after[type] == NULL) after[type] = before[type];
   }
+  return found;
 }
 
 // ---- Select ----

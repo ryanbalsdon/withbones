@@ -35,13 +35,13 @@
 // OpenGL. Loading and saving are in json.c.
 
 #include "sprite.h"
-#include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 static bool is_usable_name(const char* name);
-static int min(int a, int b);
+static bool sort_turns(wb_sprite_t* self);
+static bool is_later(wb_turn_t a, wb_turn_t b);
 
 // ---- Create and free ----
 
@@ -87,18 +87,47 @@ wb_mesh_t* wb_sprite_render_to_mesh(wb_sprite_t* self)
   for (int i = 0; i < count; i++)
     wb_layer_place_corners(wb_layers_at(layers, i), layers);
 
-  // Each pass adds the layers that share one render order, and finds the next order up.
+  // Add the pieces to the mesh from back to front.
   wb_mesh_remove_vertices(self->mesh);
+  if (!sort_turns(self)) return self->mesh;
   wb_mesh_increase_capacity_to(self->mesh, count * WB_LAYER_MOST_VERTICES);
-  int order = INT_MIN;
-  while (order < INT_MAX)
-  {
-    int next_order = INT_MAX;
-    for (int i = 0; i < count; i++)
-      next_order = min(next_order, wb_layer_render_pass(wb_layers_at(layers, i), self->mesh, order));
-    order = next_order;
-  }
+  for (int i = 0; i < count; i++)
+    wb_layer_add_to_mesh(wb_layers_at(layers, wb_turns_get(&self->turns, i).layer), self->mesh);
   return self->mesh;
+}
+
+// Puts each turn after those that go before it. They are nearly always in order already from the last
+// draw, and then this only looks at each one once. Returns false if memory runs out.
+static bool sort_turns(wb_sprite_t* self)
+{
+  const int count = wb_layers_count(&self->layers);
+  if (wb_turns_count(&self->turns) != count)
+  {
+    wb_turns_shrink_to(&self->turns, 0);
+    if (!wb_turns_reserve(&self->turns, count)) return false;
+    for (int i = 0; i < count; i++)
+      wb_turns_add(&self->turns, (wb_turn_t){.layer = i});
+  }
+  for (int i = 0; i < count; i++)
+  {
+    wb_turn_t turn = wb_turns_get(&self->turns, i);
+    turn.render_order = wb_layer_get_render_order(wb_layers_at(&self->layers, turn.layer));
+    int place = i;
+    while (place > 0 && is_later(wb_turns_get(&self->turns, place - 1), turn))
+    {
+      *wb_turns_at(&self->turns, place) = wb_turns_get(&self->turns, place - 1);
+      place--;
+    }
+    *wb_turns_at(&self->turns, place) = turn;
+  }
+  return true;
+}
+
+// Layers with the same render order are drawn in the order of the list.
+static bool is_later(wb_turn_t a, wb_turn_t b)
+{
+  if (a.render_order != b.render_order) return a.render_order > b.render_order;
+  return a.layer > b.layer;
 }
 
 // These only choose what to draw. Nothing moves until the next draw.
@@ -215,6 +244,7 @@ void wb_sprite_set_animation_length(wb_sprite_t* self, const char* name, float l
 bool wb_sprite_reserve(wb_sprite_t* self, wb_sprite_counts_t counts)
 {
   if (!wb_layers_reserve(&self->layers, counts.layers)) return false;
+  if (!wb_turns_reserve(&self->turns, counts.layers)) return false;
   if (!wb_animations_reserve(&self->animations, counts.animations)) return false;
   return wb_keyframes_reserve(&self->keyframes, counts.keyframes);
 }
@@ -254,6 +284,7 @@ bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_key
 void wb_sprite_free_contents(wb_sprite_t* self)
 {
   wb_layers_free(&self->layers);
+  wb_turns_free(&self->turns);
   wb_animations_free(&self->animations);
   wb_keyframes_free(&self->keyframes);
 }
@@ -304,9 +335,4 @@ static bool is_usable_name(const char* name)
 {
   if (name == NULL || name[0] == '\0') return false;
   return strlen(name) < WB_NAME_SIZE;
-}
-
-static int min(int a, int b)
-{
-  return a < b ? a : b;
 }

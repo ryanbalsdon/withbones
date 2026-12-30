@@ -103,6 +103,33 @@ static void test_layers_are_drawn_in_the_order_they_are_added(void)
   assert_quad(vertices + 36, 0.5f, 1);
 }
 
+// Finds which layer was drawn at each turn, by where its lower left corner is.
+static void assert_drawn(float first, float second, float third)
+{
+  const wb_vertex_t* corners = wb_mesh_get_positions(wb_sprite_render_to_mesh(sprite));
+  TEST_ASSERT_EQUAL_FLOAT(first, corners[0].x);
+  TEST_ASSERT_EQUAL_FLOAT(second, corners[6].x);
+  TEST_ASSERT_EQUAL_FLOAT(third, corners[12].x);
+}
+
+static void test_the_render_order_can_change_between_draws(void)
+{
+  add_layer("second", NULL, 0.25f);
+  add_layer("third", "parent", 0.5f);
+  assert_drawn(0, 0.25f, 0.5f);
+  wb_layer_set_render_order(wb_sprite_get_layer(sprite, "parent"), 1);
+  assert_drawn(0.25f, 0.5f, 0);
+  wb_layer_set_render_order(wb_sprite_get_layer(sprite, "third"), -1);
+  assert_drawn(0.5f, 0.25f, 0);
+  // Layers with the same number go back to the order they were added in.
+  wb_layer_set_render_order(wb_sprite_get_layer(sprite, "parent"), 0);
+  wb_layer_set_render_order(wb_sprite_get_layer(sprite, "third"), 0);
+  assert_drawn(0, 0.25f, 0.5f);
+  add_layer("fourth", NULL, 0.75f);
+  wb_layer_set_render_order(wb_sprite_get_layer(sprite, "fourth"), -1);
+  assert_drawn(0.75f, 0, 0.25f);
+}
+
 static void test_replacing_selection_clears_child_scale(void)
 {
   add_animated_child();
@@ -226,6 +253,7 @@ int main(void)
   RUN_TEST(test_unit_quad_covers_every_pixel);
   RUN_TEST(test_child_inherits_parent_scale);
   RUN_TEST(test_layers_are_drawn_in_the_order_they_are_added);
+  RUN_TEST(test_the_render_order_can_change_between_draws);
   RUN_TEST(test_replacing_selection_clears_child_scale);
   RUN_TEST(test_selections_combine_on_every_layer);
   RUN_TEST(test_a_corner_can_follow_the_parent);

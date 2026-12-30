@@ -14,9 +14,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../src/include/storage.h"
 #include "input.h"
 #include "rect.h"
+#include "room.h"
 #include "theme.h"
 
 typedef unsigned int widget_id_t; // a number for a label. Zero is nothing
@@ -76,13 +76,12 @@ static struct {
 typedef struct {
   char text[ITEM_SIZE];
 } item_t;
-WB_DEFINE_ARRAY(items, item_t)
 
 static struct {
   widget_id_t id;
   wb_rect_t from; // the button that opened it
-  items_t items;
-  int choice;
+  item_t* items;
+  int count, room, choice;
   double opened;
   bool was_refreshed; // by the button, which is still being drawn
 } menu;
@@ -628,13 +627,11 @@ static int open_menu_from(widget_id_t id, wb_rect_t rect, bool clicked, const ch
   if (menu.id != id) return -1;
   menu.was_refreshed = true;
   menu.from = rect;
-  items_shrink_to(&menu.items, 0);
-  for (int i = 0; i < count; i++)
-  {
-    item_t item;
-    snprintf(item.text, ITEM_SIZE, "%s", items[i]);
-    items_add(&menu.items, item);
-  }
+  item_t* longer = with_room(menu.items, &menu.room, count, sizeof(*longer));
+  menu.count = longer != NULL ? count : 0;
+  if (longer != NULL) menu.items = longer;
+  for (int i = 0; i < menu.count; i++)
+    snprintf(menu.items[i].text, ITEM_SIZE, "%s", items[i]);
   if (menu.choice < 0) return -1;
   menu.id = 0;
   return menu.choice;
@@ -656,9 +653,9 @@ static void run_menu(void)
   }
   float width = fmaxf(menu.from.size.width, 120);
   float items_height = 0;
-  for (int i = 0; i < items_count(&menu.items); i++)
+  for (int i = 0; i < menu.count; i++)
   {
-    const char* item = items_at(&menu.items, i)->text;
+    const char* item = menu.items[i].text;
     width = fmaxf(width, text_width(FONT_BODY, item) + 34);
     items_height += is_divider(item) ? DIVIDER_HEIGHT : ITEM_HEIGHT;
   }
@@ -682,9 +679,9 @@ static void run_menu(void)
   wb_rect_t area =
       ui_start_scroll(wb_rect(rect.origin.x, rect.origin.y + 5, width, fmaxf(rect.size.height - 10, 0)),
                       "menu", items_height);
-  for (int i = 0; i < items_count(&menu.items); i++)
+  for (int i = 0; i < menu.count; i++)
   {
-    const char* item = items_at(&menu.items, i)->text;
+    const char* item = menu.items[i].text;
     wb_rect_t row = cut_top(&area, is_divider(item) ? DIVIDER_HEIGHT : ITEM_HEIGHT);
     if (!ui_is_in_sight(row)) continue;
     char label[ITEM_SIZE + 16];

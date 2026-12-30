@@ -10,7 +10,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "../src/include/storage.h"
 #include "canvas.h"
 #include "geometry.h"
 #include "input.h"
@@ -18,6 +17,7 @@
 #include "panels.h"
 #include "pose.h"
 #include "rect.h"
+#include "room.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -32,7 +32,6 @@ typedef struct {
   int lane;     // a kind of movement, or NO_LANE for all of them
   float middle; // of its height, on the screen
 } row_t;
-WB_DEFINE_ARRAY(row_list, row_t)
 
 // The lanes are in the order of the tools. Alpha has none.
 static const wb_keyframe_type_t lanes[WB_KEYFRAME_TYPE_COUNT] = {
@@ -344,11 +343,13 @@ static void run_ruler(wb_rect_t area)
 
 static void run_rows(wb_rect_t area)
 {
-  static row_list_t list; // kept from one frame to the next, so that it seldom needs more memory
-  static int last_layer = WB_NO_LAYER;
+  static row_t* rows; // kept from one frame to the next, so that it seldom needs more memory
+  static int room, last_layer = WB_NO_LAYER;
   const int layers = wb_sprite_layer_count(project.sprite);
-  row_list_shrink_to(&list, 0);
-  if (!row_list_reserve(&list, 1 + layers + WB_KEYFRAME_TYPE_COUNT)) return;
+  row_t* longer = with_room(rows, &room, 1 + layers + WB_KEYFRAME_TYPE_COUNT, sizeof(*rows));
+  if (longer == NULL) return;
+  rows = longer;
+  int count = 0;
   float height = (layers + 1) * ROW_HEIGHT + rows_below(layers) * LANE_HEIGHT + 8;
   if (project.layer != last_layer && project.layer != WB_NO_LAYER)
     ui_scroll_to("timeline rows", (project.layer + 1) * ROW_HEIGHT,
@@ -358,20 +359,18 @@ static void run_rows(wb_rect_t area)
   wb_rect_t content = ui_start_scroll(area, "timeline rows", height);
   const float top = top_of(content);
   float y = top;
-  row_list_add(&list, (row_t){ALL_LAYERS, NO_LANE, y - ROW_HEIGHT / 2.0f});
+  rows[count++] = (row_t){ALL_LAYERS, NO_LANE, y - ROW_HEIGHT / 2.0f};
   y -= ROW_HEIGHT;
   for (int layer = 0; layer < layers; layer++)
   {
-    row_list_add(&list, (row_t){layer, NO_LANE, y - ROW_HEIGHT / 2.0f});
+    rows[count++] = (row_t){layer, NO_LANE, y - ROW_HEIGHT / 2.0f};
     y -= ROW_HEIGHT;
     for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT && layer == project.layer; i++)
     {
-      row_list_add(&list, (row_t){layer, lanes[i], y - LANE_HEIGHT / 2.0f});
+      rows[count++] = (row_t){layer, lanes[i], y - LANE_HEIGHT / 2.0f};
       y -= LANE_HEIGHT;
     }
   }
-  const row_t* rows = row_list_at(&list, 0);
-  const int count = row_list_count(&list);
 
   wb_rect_t whole = wb_rect(times.origin.x - 8, area.origin.y, times.size.width + 8, area.size.height);
   touch_t touch = ui_touch("keyframes", whole);

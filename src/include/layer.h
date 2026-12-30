@@ -48,8 +48,8 @@ wb_layer_t wb_layer_make(int parent);
 
 // Forgets how the last draw moved the layer, and starts again from its layout.
 void wb_layer_start_movements(wb_layer_t* self);
-// Adds one animation's movements, with an entry for each kind.
-void wb_layer_add_movements(wb_layer_t* self, const wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]);
+// Adds one kind of movement from one animation.
+void wb_layer_add_movement(wb_layer_t* self, wb_keyframe_type_t type, wb_vertex_t movement);
 // Moves the layer's bone by its movements, and gives it its parent's alpha if it has none. The
 // parent's bone has to move first. The sprite's matrix moves the layers that have no parent.
 void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_matrix_t* sprite);
@@ -57,10 +57,8 @@ void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_ma
 void wb_layer_place_corners(wb_layer_t* self, const wb_layers_t* layers);
 // Where wb_layer_place_corners puts them.
 void wb_layer_get_placed_corners(const wb_layer_t* self, const wb_layers_t* layers, wb_vertex_t placed[4]);
-// Adds the layer's triangles if it has this render order. Returns its render order if its
-// turn is still to come, or INT_MAX if not. That means a layer whose render order is
-// INT_MAX is never drawn.
-int wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, int order);
+// Adds the layer's triangles, if there is anything of it to see.
+void wb_layer_add_to_mesh(const wb_layer_t* self, wb_mesh_t* mesh);
 
 // The entry for a kind of movement that changes nothing.
 wb_vertex_t wb_layer_no_movement(wb_keyframe_type_t type);
