@@ -61,8 +61,14 @@ static void set(wb_keyframe_type_t type, wb_vertex_t value);
 
 wb_colour_t pose_colour(wb_keyframe_type_t type)
 {
-  static const unsigned int colours[WB_KEYFRAME_TYPE_COUNT] = {0x62B6FF, 0xFF7A66, 0xFFC94D, 0x6FDC8C};
+  static const unsigned int colours[WB_KEYFRAME_TYPE_COUNT] = {0x62B6FF, 0xFF7A66, 0xFFC94D, 0x6FDC8C,
+                                                               0xC79BFF};
   return colour(colours[type]);
+}
+
+void pose_choose_tool(wb_keyframe_type_t type)
+{
+  if (type != WB_KEYFRAME_TYPE_ALPHA) project.tool = type;
 }
 
 bool pose_run(wb_rect_t area, touch_t touch)
@@ -138,6 +144,8 @@ wb_vertex_t pose_get(int layer, wb_keyframe_type_t type)
     return wb_vertex_z(layout.rotation);
   case WB_KEYFRAME_TYPE_SCALE:
     return shape_get_scale(layer);
+  case WB_KEYFRAME_TYPE_ALPHA:
+    return (wb_vertex_t){.x = keys_find_alpha(layer, "", 0)};
   default:
     return wb_vertex_xy(layout.pivot.x, layout.pivot.y);
   }
@@ -165,6 +173,9 @@ void pose_set(int layer, wb_keyframe_type_t type, wb_vertex_t value)
     break;
   case WB_KEYFRAME_TYPE_SCALE:
     layout_scale(layer, value.x / scale.x, value.y / scale.y);
+    break;
+  case WB_KEYFRAME_TYPE_ALPHA:
+    wb_layer_set_alpha(self, value.x);
     break;
   default:
     layout_move_pivot(layer, wb_point(value.x, value.y));
@@ -197,13 +208,19 @@ static void draw_ghosts(void)
     tint.alpha = abs(order[i]) == 1 ? 0.35f : 0.18f;
     const wb_mesh_t* mesh = pose_mesh(time);
     wb_colour_t colours[AT_ONCE];
-    for (int j = 0; j < AT_ONCE; j++)
-      colours[j] = tint;
     wb_mesh_remove_vertices(ghost);
     int total = wb_mesh_vertex_count(mesh);
     for (int start = 0; start < total; start += AT_ONCE)
+    {
+      int count = total - start < AT_ONCE ? total - start : AT_ONCE;
+      for (int j = 0; j < count; j++)
+      {
+        colours[j] = tint;
+        colours[j].alpha *= wb_mesh_get_colours(mesh)[start + j].alpha;
+      }
       wb_mesh_add_vertices(ghost, wb_mesh_get_positions(mesh) + start, wb_mesh_get_uvs(mesh) + start, colours,
-                           total - start < AT_ONCE ? total - start : AT_ONCE);
+                           count);
+    }
     draw_picture(ghost, project.texture, canvas_origin(), canvas_zoom());
   }
 }
@@ -549,10 +566,11 @@ int pose_layer_at_mouse(bool behind)
   return behind && next != WB_NO_LAYER ? next : front;
 }
 
-// Whether the layer has any colour there, and not only its outline.
+// Whether the layer shows any colour there, and not only its outline.
 static bool is_solid_at_mouse(int layer)
 {
   if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer)) || project_is_bone(layer)) return false;
+  if (movement_of(layer, WB_KEYFRAME_TYPE_ALPHA).x == 0) return false;
   static const int triangles[2][3] = {{0, 1, 3}, {0, 3, 2}};
   wb_image_t image = wb_texture_get_image(project.texture);
   wb_point_t corners[4];

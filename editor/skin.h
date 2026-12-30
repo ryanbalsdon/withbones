@@ -59,7 +59,7 @@ typedef enum {
   ICON_FLAG,
   ICON_BONE,
   ICON_KEY, // one for each kind of keyframe, in the order of wb_keyframe_type_t
-  ICON_COUNT = ICON_KEY + 4,
+  ICON_COUNT = ICON_KEY + WB_KEYFRAME_TYPE_COUNT,
   ICON_NONE = -1
 } icon_t;
 

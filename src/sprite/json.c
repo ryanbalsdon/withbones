@@ -13,14 +13,14 @@
 //       "shape": [left, top, right, bottom],
 //       "follows": {"upper left", and the other corners},
 //       "halfway": {"upper left", and the other corners},
-//       "pivot": [x, y], "translation": [x, y], "rotation",
+//       "pivot": [x, y], "translation": [x, y], "rotation", "alpha",
 //       "children": [more layers]}],
 //    "animations": [
 //      {"name", "length", "looping",
 //       "layers": {
 //         "the name of a layer": [
 //           {"time", "translation": [x, y], "rotation", "pivot": [x, y], "scale": [x, y],
-//            "ease_in", "ease_out"}]}}]}
+//            "alpha", "ease_in", "ease_out"}]}}]}
 //
 // The cut is where a layer is in the image, and the shape is where it is drawn before anything
 // moves it. They are the same if there is no shape. Without a cut a layer has no picture, and is
@@ -28,7 +28,9 @@
 // lower right, upper left and upper right.
 //
 // The pivot, translation and rotation of a layer are its layout, and those of a keyframe are
-// added to it. "follows" and "halfway" hold the names of the layers that corners move with.
+// added to it. An "alpha" goes from 0, for invisible, to 1. That of a keyframe replaces the layer's own,
+// and a layer with neither has its parent's. "follows" and "halfway" hold the names of the layers that
+// corners move with.
 //
 // The "size" of the image, the "name" of anything, the "length" and "layers" of an animation, and the "time"
 // of a keyframe have to be there. Scales are 1 if they are missing, and other numbers are 0.
@@ -88,6 +90,7 @@ enum {
   LAYER_PIVOT,
   LAYER_TRANSLATION,
   LAYER_ROTATION,
+  LAYER_ALPHA,
   LAYER_CHILDREN,
   LAYER_FIELDS
 };
@@ -102,6 +105,7 @@ static const field_t layer_fields[] = {
     [LAYER_PIVOT] = {"pivot", TWO_NUMBERS},
     [LAYER_TRANSLATION] = {"translation", TWO_NUMBERS},
     [LAYER_ROTATION] = {"rotation", NUMBER},
+    [LAYER_ALPHA] = {"alpha", NUMBER},
     [LAYER_CHILDREN] = {"children", LIST},
 };
 
@@ -125,21 +129,23 @@ enum {
   KEYFRAME_ROTATION,
   KEYFRAME_PIVOT,
   KEYFRAME_SCALE,
+  KEYFRAME_ALPHA,
   KEYFRAME_EASE_IN,
   KEYFRAME_EASE_OUT,
   KEYFRAME_FIELDS
 };
 static const field_t keyframe_fields[] = {
-    [KEYFRAME_TIME] = {"time", NUMBER, true},      [KEYFRAME_TRANSLATION] = {"translation", TWO_NUMBERS},
-    [KEYFRAME_ROTATION] = {"rotation", NUMBER},    [KEYFRAME_PIVOT] = {"pivot", TWO_NUMBERS},
-    [KEYFRAME_SCALE] = {"scale", TWO_NUMBERS},     [KEYFRAME_EASE_IN] = {"ease_in", YES_OR_NO},
-    [KEYFRAME_EASE_OUT] = {"ease_out", YES_OR_NO},
+    [KEYFRAME_TIME] = {"time", NUMBER, true},    [KEYFRAME_TRANSLATION] = {"translation", TWO_NUMBERS},
+    [KEYFRAME_ROTATION] = {"rotation", NUMBER},  [KEYFRAME_PIVOT] = {"pivot", TWO_NUMBERS},
+    [KEYFRAME_SCALE] = {"scale", TWO_NUMBERS},   [KEYFRAME_ALPHA] = {"alpha", NUMBER},
+    [KEYFRAME_EASE_IN] = {"ease_in", YES_OR_NO}, [KEYFRAME_EASE_OUT] = {"ease_out", YES_OR_NO},
 };
 static const int movement_fields[WB_KEYFRAME_TYPE_COUNT] = {
     [WB_KEYFRAME_TYPE_TRANSLATION] = KEYFRAME_TRANSLATION,
     [WB_KEYFRAME_TYPE_ROTATION] = KEYFRAME_ROTATION,
     [WB_KEYFRAME_TYPE_PIVOT] = KEYFRAME_PIVOT,
     [WB_KEYFRAME_TYPE_SCALE] = KEYFRAME_SCALE,
+    [WB_KEYFRAME_TYPE_ALPHA] = KEYFRAME_ALPHA,
 };
 
 static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object);
@@ -168,6 +174,7 @@ static bool is_yes(yyjson_val* value);
 static bool has_name(yyjson_val* object);
 static const char* get_name(yyjson_val* object);
 static bool check_name(wb_sprite_t* sprite, const char* name);
+static bool check_alpha(wb_sprite_t* sprite, yyjson_val* alpha);
 static bool is_kind(yyjson_val* value, kind_t kind);
 static bool are_numbers(yyjson_val* list, size_t count);
 static bool is_whole(double number);
@@ -369,6 +376,8 @@ static bool read_layer(wb_sprite_t* sprite, yyjson_val* object, int parent)
   if (layer == NULL) return false;
   wb_layer_set_render_order(layer, (int)yyjson_get_num(values[LAYER_RENDER_ORDER]));
   wb_layer_set_hidden(layer, is_yes(values[LAYER_HIDDEN]));
+  if (!check_alpha(sprite, values[LAYER_ALPHA])) return false;
+  if (values[LAYER_ALPHA] != NULL) wb_layer_set_alpha(layer, get_float(values[LAYER_ALPHA]));
 
   const wb_size_t image = wb_sprite_get_image_size(sprite);
   wb_layer_set_layout(layer,
@@ -518,7 +527,9 @@ static bool read_keyframes(wb_sprite_t* sprite, wb_animation_t* animation, yyjso
   if (!yyjson_is_arr(list))
     return fail(sprite, "its keyframes should be a list, not %s", describe_value(list));
   // The latest time so far of each kind of movement.
-  float latest[WB_KEYFRAME_TYPE_COUNT] = {-INFINITY, -INFINITY, -INFINITY, -INFINITY};
+  float latest[WB_KEYFRAME_TYPE_COUNT];
+  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
+    latest[type] = -INFINITY;
   size_t i, count;
   yyjson_val* keyframe;
   yyjson_arr_foreach(list, i, count, keyframe)
@@ -534,6 +545,7 @@ static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson
 {
   yyjson_val* values[KEYFRAME_FIELDS];
   if (!find_values(sprite, object, keyframe_fields, KEYFRAME_FIELDS, values)) return false;
+  if (!check_alpha(sprite, values[KEYFRAME_ALPHA])) return false;
   const wb_size_t image = wb_sprite_get_image_size(sprite);
   bool moves = false;
   for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
@@ -554,17 +566,14 @@ static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson
     wb_point_t point = get_point(value);
     if (type == WB_KEYFRAME_TYPE_TRANSLATION || type == WB_KEYFRAME_TYPE_PIVOT)
       point = distance_from_pixels(point, image);
-    if (type == WB_KEYFRAME_TYPE_ROTATION)
-      keyframe.z = get_float(value);
-    else
-    {
-      keyframe.x = point.x;
-      keyframe.y = point.y;
-    }
+    keyframe.x = point.x;
+    keyframe.y = point.y;
+    if (type == WB_KEYFRAME_TYPE_ALPHA) keyframe.x = get_float(value);
+    if (type == WB_KEYFRAME_TYPE_ROTATION) keyframe.z = get_float(value);
     if (!wb_sprite_new_keyframe(sprite, animation, keyframe)) return false;
   }
   if (moves) return true;
-  return fail(sprite, "it needs a \"translation\", \"rotation\", \"pivot\" or \"scale\"");
+  return fail(sprite, "it needs a \"translation\", \"rotation\", \"pivot\", \"scale\" or \"alpha\"");
 }
 
 static bool has_keyframe(const wb_sprite_t* sprite, const wb_animation_t* animation, int type, float time)
@@ -658,6 +667,13 @@ static bool check_name(wb_sprite_t* sprite, const char* name)
   size_t length = strlen(name);
   if (length < WB_NAME_SIZE) return true;
   return fail(sprite, "its name is %zu bytes long, but the most is %d", length, WB_NAME_SIZE - 1);
+}
+
+// It can be missing.
+static bool check_alpha(wb_sprite_t* sprite, yyjson_val* alpha)
+{
+  float number = get_float(alpha);
+  return (number >= 0 && number <= 1) || fail(sprite, "\"alpha\" should be from 0 to 1");
 }
 
 static bool is_kind(yyjson_val* value, kind_t kind)
@@ -869,6 +885,8 @@ static bool write_layers(const wb_sprite_t* sprite, int parent, yyjson_mut_doc* 
     if (wb_layer_has_picture(layer) && !write_corners(sprite, layer, doc, object)) return false;
     if (!write_layout(wb_layer_get_layout(layer), wb_sprite_get_image_size(sprite), doc, object))
       return false;
+    float alpha = wb_layer_get_alpha(layer);
+    if (alpha >= 0 && !write_number("alpha", alpha, doc, object)) return false;
     if (has_children(sprite, i))
     {
       if (!write_layers(sprite, i, doc, yyjson_mut_obj_add_arr(doc, object, "children"))) return false;
@@ -1013,6 +1031,7 @@ static bool write_movement(const wb_keyframe_t* keyframe, wb_size_t image, yyjso
 {
   const char* key = keyframe_fields[movement_fields[keyframe->type]].key;
   if (keyframe->type == WB_KEYFRAME_TYPE_ROTATION) return write_number(key, keyframe->z, doc, object);
+  if (keyframe->type == WB_KEYFRAME_TYPE_ALPHA) return write_number(key, keyframe->x, doc, object);
   const wb_point_t point = {keyframe->x, keyframe->y};
   bool is_distance = keyframe->type != WB_KEYFRAME_TYPE_SCALE;
   return write_point(key, is_distance ? distance_to_pixels(point, image) : point, doc, object);

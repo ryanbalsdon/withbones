@@ -14,6 +14,9 @@ extern const char* const movement_names[WB_KEYFRAME_TYPE_COUNT];
 wb_vertex_t keys_get_pose(int layer, wb_keyframe_type_t type);
 // Changes the keyframe at this time, or makes one.
 void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value);
+// How solid an animation makes the layer, which can come from its layout or its parent. An empty
+// name means no animation.
+float keys_find_alpha(int layer, const char* animation, float time);
 // The time to draw, which is just before the end if the animation would start again there.
 float keys_drawn_time(const char* animation, float time);
 

@@ -50,6 +50,7 @@ static void print_layers(const wb_sprite_t* sprite, int parent, int depth)
     printf("%*s%s", depth * 2, "", wb_layer_get_name(layer));
     if (wb_layer_is_hidden(layer)) printf(" (hidden)");
     if (!wb_layer_has_picture(layer)) printf(" (no picture)");
+    if (wb_layer_get_alpha(layer) >= 0) printf(" (alpha %g)", wb_layer_get_alpha(layer));
     printf("\n");
     print_layers(sprite, i, depth + 1);
   }

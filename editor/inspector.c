@@ -119,12 +119,13 @@ static void run_pose(wb_rect_t* area)
   // A layout only scales pictures.
   if (animates || !project_is_bone(project.layer)) run_pose_line(area, WB_KEYFRAME_TYPE_SCALE);
   run_pose_line(area, WB_KEYFRAME_TYPE_PIVOT);
+  run_pose_line(area, WB_KEYFRAME_TYPE_ALPHA);
 }
 
 static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
 {
   const number_style_t pixels = {0.25f, -100000, 100000, 1, NULL}, degrees = {1, -100000, 100000, 1, "°"},
-                       percent = {1, -10000, 10000, 0, "%"};
+                       percent = {1, -10000, 10000, 0, "%"}, alpha = {1, 0, 100, 0, "%"};
   const int layer = project.layer;
   wb_rect_t row = line(area);
   ui_push(type);
@@ -139,6 +140,13 @@ static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
   if (type == WB_KEYFRAME_TYPE_ROTATION)
   {
     changed = ui_number(row, "##angle", &value.z, &degrees);
+  }
+  else if (type == WB_KEYFRAME_TYPE_ALPHA)
+  {
+    float solid = value.x * 100;
+    changed = ui_number(row, "##alpha", &solid, &alpha);
+    if (changed) value.x = solid / 100;
+    ui_tip("From invisible to solid. Layers below it are the same, unless they have their own");
   }
   else if (type == WB_KEYFRAME_TYPE_SCALE && project.mode != MODE_ANIMATE && !shape_has_two_scales(layer))
   {
@@ -167,7 +175,7 @@ static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
   if (changed)
   {
     project.is_playing = false;
-    project.tool = type;
+    pose_choose_tool(type);
     pose_set(layer, type, value);
     project_changed("%s %s", movement_names[type], project_layer_name(layer));
   }
@@ -198,13 +206,18 @@ static void run_keyframe_marker(wb_rect_t area, wb_keyframe_type_t type)
 // Shows whether the layout does this to the layer, and undoes it.
 static void run_reset_marker(wb_rect_t area, wb_keyframe_type_t type)
 {
-  static const char* const tips[WB_KEYFRAME_TYPE_COUNT] = {"Take this movement away", "Take this turn away",
-                                                           "Put the pivot back in the middle",
-                                                           "Back to its size in the picture"};
+  static const char* const tips[WB_KEYFRAME_TYPE_COUNT] = {
+      "Take this movement away", "Take this turn away", "Put the pivot back in the middle",
+      "Back to its size in the picture", "Use its parent's alpha again"};
   const int layer = project.layer;
   wb_vertex_t value = pose_get(layer, type), start = wb_vertex_xy(0, 0);
   if (type == WB_KEYFRAME_TYPE_SCALE) start = (wb_vertex_t){.x = 1, .y = 1, .z = 1};
   if (type == WB_KEYFRAME_TYPE_PIVOT) start = shape_get_middle(layer);
+  if (type == WB_KEYFRAME_TYPE_ALPHA)
+  {
+    value.x = wb_layer_get_alpha(wb_sprite_layer_at(project.sprite, layer));
+    start.x = WB_NO_ALPHA;
+  }
   float distance = fmaxf(fmaxf(fabsf(value.x - start.x), fabsf(value.y - start.y)), fabsf(value.z - start.z));
   bool has_changed = distance > 1e-4f;
   touch_t touch = {0};

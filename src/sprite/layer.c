@@ -7,16 +7,18 @@
 // parent, and moves with it.
 //
 // Its layout says where it goes when nothing is playing. Animations move it from there, and
-// it adds up what they say. From there, drawing takes three steps. wb_layer_move_bone finds
-// where the bone is. Then wb_layer_place_corners stretches the piece, once every bone has
-// moved, because a corner can follow any other layer's. Last, wb_layer_render_pass adds the
-// triangles to a mesh. sprite.c keeps the list of layers and starts each step.
+// it adds up what they say. Alpha is the exception: an animation's replaces the layer's own,
+// and a layer that has none takes its parent's. From there, drawing takes three steps. wb_layer_move_bone
+// finds where the bone is. Then wb_layer_place_corners stretches the piece, once every bone has moved,
+// because a corner can follow any other layer's. Last, wb_layer_render_pass adds the triangles to a mesh.
+// sprite.c keeps the list of layers and starts each step.
 
 #include "layer.h"
 #include <math.h>
 #include <string.h>
 
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
+static void add_triangles(const wb_layer_t* self, wb_mesh_t* mesh);
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner);
 static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
                               const wb_vertex_t shape[4], wb_vertex_t triangles[12]);
@@ -29,7 +31,10 @@ static void update_triangle_uvs(wb_layer_t* self);
 
 wb_layer_t wb_layer_make(int parent)
 {
-  wb_layer_t layer = {.name = "Unnamed Layer", .parent = parent, .current_matrix = wb_matrix_identity()};
+  wb_layer_t layer = {.name = "Unnamed Layer",
+                      .parent = parent,
+                      .alpha = WB_NO_ALPHA,
+                      .current_matrix = wb_matrix_identity()};
   for (int i = 0; i < 4; i++)
     layer.corners[i].follows = WB_NO_LAYER;
   wb_layer_start_movements(&layer);
@@ -46,6 +51,7 @@ void wb_layer_start_movements(wb_layer_t* self)
   self->movements[WB_KEYFRAME_TYPE_ROTATION] = wb_vertex_z(layout->rotation);
   self->movements[WB_KEYFRAME_TYPE_PIVOT] = wb_vertex_xy(layout->pivot.x, layout->pivot.y);
   self->movements[WB_KEYFRAME_TYPE_SCALE] = wb_layer_no_movement(WB_KEYFRAME_TYPE_SCALE);
+  self->movements[WB_KEYFRAME_TYPE_ALPHA] = (wb_vertex_t){.x = self->alpha};
 }
 
 void wb_layer_add_movements(wb_layer_t* self, const wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT])
@@ -57,14 +63,22 @@ void wb_layer_add_movements(wb_layer_t* self, const wb_vertex_t movements[WB_KEY
 wb_vertex_t wb_layer_no_movement(wb_keyframe_type_t type)
 {
   if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = 1, .y = 1, .z = 1};
+  if (type == WB_KEYFRAME_TYPE_ALPHA) return (wb_vertex_t){.x = WB_NO_ALPHA};
   return (wb_vertex_t){.x = 0, .y = 0, .z = 0};
 }
 
 void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_matrix_t* sprite)
 {
-  const wb_vertex_t* movements = self->movements;
+  wb_vertex_t* movements = self->movements;
   self->current_matrix = *sprite;
-  if (self->parent != WB_NO_LAYER) self->current_matrix = wb_layers_at(layers, self->parent)->current_matrix;
+  float parent_alpha = 1;
+  if (self->parent != WB_NO_LAYER)
+  {
+    const wb_layer_t* parent = wb_layers_at(layers, self->parent);
+    self->current_matrix = parent->current_matrix;
+    parent_alpha = parent->movements[WB_KEYFRAME_TYPE_ALPHA].x;
+  }
+  if (movements[WB_KEYFRAME_TYPE_ALPHA].x < 0) movements[WB_KEYFRAME_TYPE_ALPHA].x = parent_alpha;
   wb_matrix_transform(&self->current_matrix, movements[WB_KEYFRAME_TYPE_TRANSLATION],
                       movements[WB_KEYFRAME_TYPE_PIVOT], movements[WB_KEYFRAME_TYPE_SCALE],
                       movements[WB_KEYFRAME_TYPE_ROTATION]);
@@ -92,10 +106,19 @@ int wb_layer_render_pass(wb_layer_t* self, wb_mesh_t* mesh, int order)
 {
   if (self->hidden || !self->has_picture) return INT_MAX;
   if (self->render_order > order) return self->render_order;
-  if (self->render_order == order)
-    wb_mesh_add_vertices(mesh, self->triangle_positions, self->triangle_uvs, self->triangle_colours,
-                         self->triangle_vertex_count);
+  if (self->render_order == order) add_triangles(self, mesh);
   return INT_MAX;
+}
+
+static void add_triangles(const wb_layer_t* self, wb_mesh_t* mesh)
+{
+  float alpha = self->movements[WB_KEYFRAME_TYPE_ALPHA].x;
+  if (alpha == 0) return;
+  wb_colour_t colours[WB_LAYER_MOST_VERTICES];
+  for (int i = 0; i < self->triangle_vertex_count && alpha < 1; i++)
+    colours[i] = (wb_colour_t){1, 1, 1, alpha};
+  wb_mesh_add_vertices(mesh, self->triangle_positions, self->triangle_uvs, alpha < 1 ? colours : NULL,
+                       self->triangle_vertex_count);
 }
 
 const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self)
@@ -126,6 +149,11 @@ void wb_layer_set_uv(wb_layer_t* self, int corner, float u, float v)
 void wb_layer_set_layout(wb_layer_t* self, wb_layout_t layout)
 {
   self->layout = layout;
+}
+
+void wb_layer_set_alpha(wb_layer_t* self, float alpha)
+{
+  self->alpha = alpha;
 }
 
 void wb_layer_follow(wb_layer_t* self, int corner, int other, bool halfway)
@@ -182,6 +210,11 @@ bool wb_layer_is_hidden(const wb_layer_t* self)
   return self->hidden;
 }
 
+float wb_layer_get_alpha(const wb_layer_t* self)
+{
+  return self->alpha;
+}
+
 bool wb_layer_has_picture(const wb_layer_t* self)
 {
   return self->has_picture;
@@ -216,10 +249,11 @@ int wb_layers_find(const wb_layers_t* layers, const char* name)
 
 // ---- Helpers for moving ----
 
-// Movements add up and scales multiply.
+// Movements add up, scales multiply, and the later alpha replaces the earlier one.
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b)
 {
   if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = a.x * b.x, .y = a.y * b.y, .z = a.z * b.z};
+  if (type == WB_KEYFRAME_TYPE_ALPHA) return b.x < 0 ? a : b;
   return (wb_vertex_t){.x = a.x + b.x, .y = a.y + b.y, .z = a.z + b.z};
 }
 

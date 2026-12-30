@@ -102,7 +102,7 @@ A layer needs a `name`. The rest is optional:
   and those with the same number in the order of the file. So -1 is behind all the others, 1 is in
   front of them, and an arm can be behind its own body.
 - `hidden`: true to not draw this layer. Its children still show.
-- `cut`, `shape`, `pivot`, `translation`, `rotation`, `follows`, `halfway`: see below.
+- `cut`, `shape`, `pivot`, `translation`, `rotation`, `alpha`, `follows`, `halfway`: see below.
 - `children`: layers that move with this one. They have the same keys.
 
 ## Cut: where each layer is in the image
@@ -128,6 +128,8 @@ the natural parent, such as hips that carry the torso and both legs. `--info` ma
   Put it inside the overlap with its parent.
 - `translation`: how far to move the layer, right and down. It is not the place it ends up.
 - `rotation`: how far to turn it around the pivot.
+- `alpha`: from 0 for invisible to 1 for solid. Its children are the same, apart from those with an
+  alpha of their own. Leave it out to use the parent's.
 
 A child gets everything its parent does, so leave the parent's own movement out of these. A part
 that is already in the right place beside its parent in the image needs no translation. For others:
@@ -177,6 +179,8 @@ layout turns it by 30:
 - `pivot`: how far to move the pivot, right and down. It helps when a thing turns around one place
   and then another, such as a box that tips from corner to corner.
 - `scale`: across and up, around the pivot. These multiply, so 1 is no change.
+- `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
+  for the layer and for children without their own.
 - `ease_in`, `ease_out`: true to slow down on the way to this keyframe, or to start slowly from it.
 
 Each kind of movement goes evenly from one keyframe that has it to the next. A keyframe that leaves
@@ -184,8 +188,11 @@ one out says nothing about it, and does not put it back to 0. Before the first a
 holds. Turning from 350 to 10 goes the long way back: write -10 to 10.
 
 - For a loop, give each kind of movement the same values at time 0 and at the length.
-- To swap drawings, such as two mouths, scale one to [0, 0] and the other to [1, 1], with two
-  keyframes 0.001 seconds apart. Do it in every animation. The plain layout still shows both.
+- For something that only appears sometimes, such as a flash or a second mouth, give it an alpha of 0
+  in its layout and keyframes where it shows. To swap two drawings at once, change both alphas with
+  two keyframes 0.001 seconds apart.
+- Overlapping layers show through each other while they are half faded, so fade a whole character
+  quickly.
 - To move the whole sprite, such as for a jump, animate the layer that has all the others below it.
 
 ## Check your work

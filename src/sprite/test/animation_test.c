@@ -120,7 +120,6 @@ static void test_easing_changes_progress_on_all_axes(void)
   TEST_ASSERT_GREATER_THAN_FLOAT(0.25f, progress_at(0.25f));
 }
 
-// Old files can have colour and alpha keyframes, which were kinds 4 and 5.
 static void test_unknown_kinds_of_keyframe_are_ignored(void)
 {
   add_keyframe(WB_KEYFRAME_TYPE_COUNT, 0)->x = 5;
@@ -166,6 +165,7 @@ static void test_everything_about_an_animation_survives_a_reload(void)
   for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT; i++)
   {
     wb_keyframe_t keyframe = {.type = i, .time = 0.5f * i, .x = 1 + i, .y = 10 + i, .z = 20 + i};
+    if (i == WB_KEYFRAME_TYPE_ALPHA) keyframe.x = 0.25f;
     TEST_ASSERT_TRUE(wb_sprite_add_keyframe(sprite, "walk", "body", keyframe));
   }
   char first[4096], second[4096];
@@ -175,6 +175,7 @@ static void test_everything_about_an_animation_survives_a_reload(void)
   TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":0.5,\"rotation\":21}"));
   TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":1,\"pivot\":[3,-12]}"));
   TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":1.5,\"scale\":[4,13]}"));
+  TEST_ASSERT_NOT_NULL(strstr(first, "{\"time\":2,\"alpha\":0.25}"));
   TEST_ASSERT_EQUAL_FLOAT(3, wb_sprite_get_animation_length(sprite, "walk"));
   TEST_ASSERT_EQUAL_FLOAT(body_x(1), body_x(4)); // it still loops
   reload(second);

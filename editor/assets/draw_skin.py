@@ -352,6 +352,7 @@ diamond = marker([(0, -13), (13, 0), (0, 13), (-13, 0)])
 circle = marker(radius=10)
 triangle = marker([(0, -12), (12, 10), (-12, 10)])
 square = marker([(-10, -10), (10, -10), (10, 10), (-10, 10)])
+drop = marker([(0, -14), (9, 1), (8, 7), (4, 11), (0, 12), (-4, 11), (-8, 7), (-9, 1)])
 
 
 def flag(pen):
@@ -369,7 +370,7 @@ icons = [plus, folder, disk, undo, redo, eye, eye_shut, bin_, move, rotate,
          scale, pivot, play, pause, to_start, to_end, previous, next_, loop, scissors,
          figure, film, chevron, check, cross, link, copy, magnet, ghosts, picture,
          fit, more, help_, forward, backward, flag, bone]
-markers = [diamond, circle, triangle, square]
+markers = [diamond, circle, triangle, square, drop]
 
 for draw in (raised, flat, inset, ring, shadow, pill, knob, line):
     draw()

@@ -121,6 +121,14 @@ typedef struct {
 // Starts as all zeros, which leaves the shape where it is inside its parent.
 void wb_layer_set_layout(wb_layer_t* self, wb_layout_t layout);
 
+// Stands for a layer that does not have an alpha of its own.
+enum { WB_NO_ALPHA = -1 };
+
+// How solid the layer is when nothing is playing, from 0 for invisible to 1. Its children are the
+// same, apart from any that have an alpha of their own. A layer starts with WB_NO_ALPHA, which
+// gives it its parent's, or 1 if there is no parent.
+void wb_layer_set_alpha(wb_layer_t* self, float alpha);
+
 // Where the layer's bone was when the sprite was last drawn, including the sprite's
 // scale. Use it to attach other things to the bone. Borrowed until
 // another layer is added, or the sprite is reloaded or freed.
@@ -129,7 +137,8 @@ const wb_matrix_t* wb_layer_get_matrix(const wb_layer_t* self);
 // ---- Build in code: animations ----
 //
 // An animation moves one layer away from its layout. Its keyframes say how far at certain
-// times, one kind of movement at a time. Animations with the same name in several
+// times, one kind of movement at a time. Alpha counts as one too, but it replaces the layer's
+// alpha instead of adding to it. Animations with the same name in several
 // layers play together.
 
 bool wb_sprite_add_animation(wb_sprite_t* self, const char* name, const char* layer_name);
@@ -139,6 +148,7 @@ typedef enum {
   WB_KEYFRAME_TYPE_ROTATION,    // z, in degrees counterclockwise
   WB_KEYFRAME_TYPE_PIVOT,       // x and y
   WB_KEYFRAME_TYPE_SCALE,       // x and y, which multiply
+  WB_KEYFRAME_TYPE_ALPHA,       // x, from 0 to 1. If several animations have it, the last one added wins
   WB_KEYFRAME_TYPE_COUNT
 } wb_keyframe_type_t;
 

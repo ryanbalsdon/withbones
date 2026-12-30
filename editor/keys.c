@@ -20,7 +20,7 @@ typedef struct {
   wb_keyframe_t keyframe;
 } copied_t;
 
-const char* const movement_names[WB_KEYFRAME_TYPE_COUNT] = {"Move", "Rotate", "Pivot", "Scale"};
+const char* const movement_names[WB_KEYFRAME_TYPE_COUNT] = {"Move", "Rotate", "Pivot", "Scale", "Alpha"};
 
 static const float same_time = 0.004f; // closer than this counts as the same
 
@@ -47,6 +47,8 @@ wb_vertex_t keys_get_pose(int layer, wb_keyframe_type_t type)
     return (wb_vertex_t){.x = key.x, .y = key.y, .z = key.z};
   }
   float time = keys_drawn_time(project.animation, project.time);
+  if (type == WB_KEYFRAME_TYPE_ALPHA)
+    return (wb_vertex_t){.x = keys_find_alpha(layer, project.animation, time)};
   return wb_sprite_sample_animation(project.sprite, project.animation, layer, type, time);
 }
 
@@ -82,6 +84,7 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
   if (is_first && key.time > same_time)
   {
     wb_vertex_t rest = no_movement(type);
+    if (type == WB_KEYFRAME_TYPE_ALPHA) rest.x = keys_find_alpha(layer, animation, 0);
     wb_keyframe_t start = {
         .type = type, .x = rest.x, .y = rest.y, .z = rest.z, .ease_in = true, .ease_out = true};
     wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), start);
@@ -90,6 +93,18 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
     has_said = true;
   }
   wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), key);
+}
+
+float keys_find_alpha(int layer, const char* animation, float time)
+{
+  for (int i = layer; i != WB_NO_LAYER; i = wb_layer_get_parent(wb_sprite_layer_at(project.sprite, i)))
+  {
+    float moving = wb_sprite_sample_animation(project.sprite, animation, i, WB_KEYFRAME_TYPE_ALPHA, time).x;
+    if (moving >= 0) return moving;
+    float still = wb_layer_get_alpha(wb_sprite_layer_at(project.sprite, i));
+    if (still >= 0) return still;
+  }
+  return 1;
 }
 
 float keys_drawn_time(const char* animation, float time)

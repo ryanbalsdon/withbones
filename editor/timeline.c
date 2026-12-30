@@ -29,9 +29,10 @@ typedef struct {
   float middle; // of its height, on the screen
 } row_t;
 
-// The lanes are in the order of the tools.
+// The lanes are in the order of the tools. Alpha has none.
 static const wb_keyframe_type_t lanes[WB_KEYFRAME_TYPE_COUNT] = {
-    WB_KEYFRAME_TYPE_TRANSLATION, WB_KEYFRAME_TYPE_ROTATION, WB_KEYFRAME_TYPE_SCALE, WB_KEYFRAME_TYPE_PIVOT};
+    WB_KEYFRAME_TYPE_TRANSLATION, WB_KEYFRAME_TYPE_ROTATION, WB_KEYFRAME_TYPE_SCALE, WB_KEYFRAME_TYPE_PIVOT,
+    WB_KEYFRAME_TYPE_ALPHA};
 static const float snap = 0.05f; // in seconds
 
 static float first_time, points_per_second;
@@ -303,7 +304,8 @@ static void run_rows(wb_rect_t area)
   int layers = wb_sprite_layer_count(project.sprite), count = 0;
   float height = (layers + 1) * ROW_HEIGHT + rows_below(layers) * LANE_HEIGHT + 8;
   if (project.layer != last_layer && project.layer != WB_NO_LAYER)
-    ui_scroll_to("timeline rows", (project.layer + 1) * ROW_HEIGHT, ROW_HEIGHT + 4 * LANE_HEIGHT);
+    ui_scroll_to("timeline rows", (project.layer + 1) * ROW_HEIGHT,
+                 ROW_HEIGHT + WB_KEYFRAME_TYPE_COUNT * LANE_HEIGHT);
   last_layer = project.layer;
 
   wb_rect_t content = ui_start_scroll(area, "timeline rows", height);
@@ -311,7 +313,7 @@ static void run_rows(wb_rect_t area)
   float y = top;
   rows[count++] = (row_t){ALL_LAYERS, NO_LANE, y - ROW_HEIGHT / 2.0f};
   y -= ROW_HEIGHT;
-  for (int layer = 0; layer < layers && count + 5 < MOST_ROWS; layer++)
+  for (int layer = 0; layer < layers && count + 1 + WB_KEYFRAME_TYPE_COUNT <= MOST_ROWS; layer++)
   {
     rows[count++] = (row_t){layer, NO_LANE, y - ROW_HEIGHT / 2.0f};
     y -= ROW_HEIGHT;
@@ -343,7 +345,7 @@ static void run_rows(wb_rect_t area)
     {
       if (rows[i].lane == NO_LANE || fabsf(rows[i].middle - input.mouse.y) > LANE_HEIGHT / 2.0f) continue;
       project.time = fminf(fmaxf(snapped(time_at(input.mouse.x)), 0), length);
-      project.tool = rows[i].lane;
+      pose_choose_tool(rows[i].lane);
       keys_set_pose(rows[i].layer, rows[i].lane, keys_get_pose(rows[i].layer, rows[i].lane));
       project_changed("Add keyframe");
     }
@@ -486,7 +488,7 @@ static void press_marker(key_place_t place, bool is_summary)
     for (int i = 0; i < keys_count(layer); i++)
       if (fabsf(keys_get(layer, i).time - key.time) < 0.004f) keys_select(layer, i);
   if (!is_summary) project_select(place.layer);
-  if (!is_summary) project.tool = key.type;
+  if (!is_summary) pose_choose_tool(key.type);
   project.is_playing = false;
   project.time = key.time;
   pressed_key = place;

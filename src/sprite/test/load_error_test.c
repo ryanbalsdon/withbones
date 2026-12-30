@@ -84,14 +84,15 @@ static void test_missing_things_are_named(void)
   assert_animation_error("its \"layers\" has none in it", "\"length\": 1, \"layers\": {}");
   assert_keyframe_error("keyframes[1]: \"time\" is missing",
                         "{\"time\": 0, \"rotation\": 1}, {\"rotation\": 1}");
-  assert_keyframe_error("keyframes[0]: it needs a \"translation\", \"rotation\", \"pivot\" or \"scale\"",
-                        "{\"time\": 0}");
+  assert_keyframe_error(
+      "keyframes[0]: it needs a \"translation\", \"rotation\", \"pivot\", \"scale\" or \"alpha\"",
+      "{\"time\": 0}");
 }
 
 static void test_unknown_keys_list_the_ones_that_belong(void)
 {
   assert_layer_error("\"rotatoin\" does not belong here. These do: name, render_order, hidden, cut, shape, "
-                     "follows, halfway, pivot, translation, rotation, children",
+                     "follows, halfway, pivot, translation, rotation, alpha, children",
                      "\"rotatoin\": 5");
   assert_layer_error("follows: \"top left\" does not belong here. These do: lower left, lower right, upper "
                      "left, upper right",
@@ -116,6 +117,8 @@ static void test_values_of_the_wrong_kind_say_what_was_expected(void)
   assert_layer_error("\"pivot\" should be a list of 2 numbers, not an object", "\"pivot\": {\"x\": 1}");
   assert_layer_error("\"pivot\" should be a list of 2 numbers, not this list", "\"pivot\": [1]");
   assert_layer_error("\"pivot\" should be a list of 2 numbers, not this list", "\"pivot\": [1, true]");
+  assert_layer_error("\"alpha\" should be from 0 to 1", "\"alpha\": 50");
+  assert_keyframe_error("keyframes[0]: \"alpha\" should be from 0 to 1", "{\"time\": 0, \"alpha\": -0.5}");
   assert_animation_error("its \"length\" should be above 0", "\"length\": 0, \"layers\": {}");
   assert_animation_error("\"layers\" should be an object, not this list", "\"length\": 1, \"layers\": []");
   assert_animation_error("layer \"hand\": its keyframes should be a list, not an object",

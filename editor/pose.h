@@ -7,6 +7,8 @@
 
 // Each kind of movement has its own colour everywhere.
 wb_colour_t pose_colour(wb_keyframe_type_t type);
+// Chooses what dragging changes. Alpha has no tool, so that leaves it as it is.
+void pose_choose_tool(wb_keyframe_type_t type);
 // What the current mode is editing: the layer's layout, or how far the chosen animation moves
 // it from there at the current time.
 wb_vertex_t pose_get(int layer, wb_keyframe_type_t type);

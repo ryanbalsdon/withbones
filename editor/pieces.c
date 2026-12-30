@@ -82,6 +82,7 @@ void pieces_duplicate(void)
   wb_layer_set_render_order(layer, wb_layer_get_render_order(original));
   wb_layer_set_hidden(layer, wb_layer_is_hidden(original));
   wb_layer_set_layout(layer, wb_layer_get_layout(original));
+  wb_layer_set_alpha(layer, wb_layer_get_alpha(original));
   for (int i = 0; i < 4 && wb_layer_has_picture(original); i++)
   {
     wb_corner_t corner = wb_layer_get_corner(original, i);
