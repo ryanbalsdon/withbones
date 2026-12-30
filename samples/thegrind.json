@@ -1,12 +1,14 @@
 {
   "image": {
     "file": "thegrind.png",
-    "size": [2048, 1920]
+    "size": [2048, 1920],
+    "frame": [2084, 521]
   },
   "layers": [
     {
       "name": "One More Proposal",
       "pivot": [1024.0313, 898.5625],
+      "translation": [18, -460],
       "children": [
         {
           "name": "Drafting bench",

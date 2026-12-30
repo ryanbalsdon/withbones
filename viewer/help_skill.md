@@ -22,12 +22,13 @@ what is wrong before the next one.
 
 - `--info` says what is wrong and where, or lists the animations, the tree of layers and the order they
   are drawn in, in the layout or at that time, with the alpha of those that are see-through.
-- `--save` writes a PNG with a transparent background, 800 pixels wide and high unless `--size 1440` or
-  another size is given. Every picture of a sprite has the same scale and place, which come from the
-  corners of its layers in the layout, even where those are transparent. Anything that moves far outside
-  is cut off, and it says so. `--margin 2` leaves twice the sprite's size on each side, instead of 0.35.
-  Use the same margin for pictures that you compare. A person sees it with 0.15, unless they give a margin
-  too. Never add a layer to make room.
+- `--save` writes a PNG with a transparent background. It shows exactly the sprite's `frame`, with one pixel
+  for each of the frame's, so every picture of a sprite has the same scale and place. `--size 1440` makes the
+  longest side that long instead. Anything that moves outside the frame is cut off, and it says so.
+  `--margin 0.5` shows more, with half of the frame's longest side added on each side. A person sees the frame
+  without a margin too.
+- Without a `frame`, pictures are square, 800 pixels wide, and go by the corners of the layers in the layout,
+  with a margin of 0.35, or 0.15 for a person. So give every sprite a frame. Never add a layer to make room.
 - Several times save numbered pictures, such as pose-1.png to pose-3.png, or pose-01.png to pose-12.png.
 - Always use one of these. Without them it shows the sprite to a person, and waits for them.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
@@ -65,9 +66,9 @@ lies beside it, pointing right, with its shoulder at its left end.
 
 ```json
 {
-  "image": {"file": "puppet.png", "size": [200, 100]},
+  "image": {"file": "puppet.png", "size": [200, 100], "frame": [160, 150]},
   "layers": [
-    {"name": "body", "cut": [0, 0, 80, 100], "pivot": [40, 100], "children": [
+    {"name": "body", "cut": [0, 0, 80, 100], "pivot": [40, 100], "translation": [10, 40], "children": [
       {"name": "arm", "cut": [100, 40, 180, 60], "pivot": [105, 50], "translation": [-45, -20],
        "rotation": -30}
     ]}
@@ -90,7 +91,7 @@ comments.
 
 - `image`: the `file` to use if the command gives no other after the sprite, as a path from the
   sprite's folder, and its `size`. Places are pixels of an image this size. Another image with the same
-  proportions can be used without changing anything here.
+  proportions can be used without changing anything here. Its `frame` is optional, see below.
 - `scale`: the size of the whole sprite. Leave it out, because programs choose a size themselves.
 - `layers`: the layers that have no parent. Most sprites have one, such as the body.
 - `animations`: see below.
@@ -146,6 +147,20 @@ pivot is (105, 50), so the translation is (-45, -20).
 If the parts were drawn in place and then moved apart to fill the image, use those moves instead:
 
     translation = the part's way back - its parent's way back
+
+### The frame
+
+The `frame` of the `image` is the width and height of the area that is meant to be seen, such as
+`"frame": [160, 150]`. It decides the size of saved pictures, and the editor draws a line around it. It is in
+the same pixels as everything else, and always starts at the upper left corner of the image, at (0, 0). So a
+place is inside if it is from 0 to 160 across and from 0 to 150 down.
+
+- It is about where the layers end up, not where they are cut. It can be smaller or larger than the image.
+- It does not move anything. Put the whole sprite inside it with the `translation` of the layer that has all
+  the others below it. In the example that moves the puppet 10 right and 40 down, so that there is room for
+  the arm when it is up.
+- Leave room for everything that the animations do, or save pictures of them and look for messages about
+  layers that reach outside. Something can go outside on purpose, such as a character that walks away.
 
 ### Joints that stretch
 
@@ -219,6 +234,7 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
 ## Check your work
 
 - Run `--info`, and check that the tree of layers is what you meant.
+- Check that `--info` gives the frame you meant, and that nothing is cut off by accident in any animation.
 - In the layout, check that every layer is whole, in its place, and in front of the right ones.
 - Save poses at the keyframes and between them, at each joint's widest turn, and just before and after a
   swap. Look for gaps, seams, strips that fold over themselves and parts that turn the wrong way.

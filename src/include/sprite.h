@@ -23,6 +23,7 @@ struct wb_sprite {
   wb_turns_t turns;                    // of every layer, from back to front. Each draw sorts them
   char image_file[WB_IMAGE_FILE_SIZE]; // or empty. Nothing here reads it
   wb_size_t image_size;                // in pixels. Only files use it
+  wb_size_t frame_size;                // in the same pixels, or 0 by 0. Nothing here reads it
   float scale;                         // the size of the whole picture
   float time;                          // in seconds
 

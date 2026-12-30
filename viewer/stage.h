@@ -11,8 +11,10 @@ typedef struct {
   const char* animation; // NULL to play nothing, which shows the sprite's layout
   const float* times;    // in seconds
   int count;             // at least 1
-  float margin;          // the room on each side of the layout, in sizes of the layout
-  int size;              // how many pixels wide and high a picture is. A window has its own size
+  float margin;          // the room on each side of the frame, in sizes of the frame's longest side. A sprite
+                         // without a frame has room around its layout instead
+  int size;              // how many pixels the longest side of a picture has. It is square without a frame. A
+                         // window has its own size
 } poses_t;
 
 // Saves a picture of each pose, at one scale. If there are several, their files are numbered by

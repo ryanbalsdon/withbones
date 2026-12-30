@@ -6,6 +6,7 @@
 // from the old one, in whatever order it is given, and drops the layers that are left out.
 
 #include <withbones/edit.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "sprite.h"
@@ -31,6 +32,15 @@ bool wb_sprite_set_image_file(wb_sprite_t* self, const char* path)
 void wb_sprite_set_image_size(wb_sprite_t* self, wb_size_t size)
 {
   if (size.width > 0 && size.height > 0) self->image_size = size;
+}
+
+bool wb_sprite_set_frame_size(wb_sprite_t* self, wb_size_t size)
+{
+  const bool is_none = size.width == 0 && size.height == 0;
+  const bool is_size = size.width > 0 && size.height > 0 && isfinite(size.width) && isfinite(size.height);
+  if (!is_none && !is_size) return false;
+  self->frame_size = size;
+  return true;
 }
 
 // ---- Layers ----

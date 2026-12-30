@@ -3,7 +3,7 @@
 // wb_sprite_load builds a sprite from JSON text, and wb_sprite_save writes one as JSON
 // text. This is the only file that knows what is in that text:
 //
-//   {"image": {"file", "size": [width, height]},
+//   {"image": {"file", "size": [width, height], "frame": [width, height]},
 //    "scale",
 //    "layers": [
 //      {"name", "z", "hidden",
@@ -24,6 +24,9 @@
 // moves it. They are the same if there is no shape. Without a cut a layer has no picture, and is
 // only a bone that moves its children. Either can be four corners instead of a box: lower left,
 // lower right, upper left and upper right.
+//
+// The frame is the area that is meant to be seen. It is measured from the upper left of the image, like
+// everything else, and nothing here uses it.
 //
 // The pivot, translation and rotation of a layer are its layout, and those of a keyframe are
 // added to it. An "alpha" goes from 0, for invisible, to 1. That of a keyframe replaces the layer's own,
@@ -77,10 +80,11 @@ static const field_t sprite_fields[] = {
     [SPRITE_ANIMATIONS] = {"animations", LIST},
 };
 
-enum { IMAGE_FILE, IMAGE_SIZE, IMAGE_FIELDS };
+enum { IMAGE_FILE, IMAGE_SIZE, IMAGE_FRAME, IMAGE_FIELDS };
 static const field_t image_fields[] = {
     [IMAGE_FILE] = {"file", TEXT},
     [IMAGE_SIZE] = {"size", TWO_NUMBERS, true},
+    [IMAGE_FRAME] = {"frame", TWO_NUMBERS},
 };
 
 enum {
@@ -321,6 +325,10 @@ static bool read_image(wb_sprite_t* sprite, yyjson_val* object)
   const wb_point_t size = get_point(values[IMAGE_SIZE]);
   if (size.x <= 0 || size.y <= 0) return fail(sprite, "its \"size\" should be a width and height above 0");
   wb_sprite_set_image_size(sprite, wb_size(size.x, size.y));
+  if (values[IMAGE_FRAME] == NULL) return true;
+  const wb_point_t frame = get_point(values[IMAGE_FRAME]);
+  if (frame.x <= 0 || frame.y <= 0) return fail(sprite, "its \"frame\" should be a width and height above 0");
+  wb_sprite_set_frame_size(sprite, wb_size(frame.x, frame.y));
   return true;
 }
 
@@ -883,6 +891,9 @@ static bool write_sprite(wb_sprite_t* sprite, yyjson_mut_doc* doc)
   const char* file = wb_sprite_get_image_file(sprite);
   if (file != NULL && !yyjson_mut_obj_add_str(doc, image_object, "file", file)) return false;
   if (!write_point("size", wb_point(image.width, image.height), doc, image_object)) return false;
+  const wb_size_t frame = wb_sprite_get_frame_size(sprite);
+  if (frame.width > 0 && !write_point("frame", wb_point(frame.width, frame.height), doc, image_object))
+    return false;
   float scale = wb_sprite_get_scale(sprite);
   if (scale != 1 && !write_number("scale", scale, doc, object)) return false;
   if (!write_layers(sprite, WB_NO_LAYER, doc, yyjson_mut_obj_add_arr(doc, object, "layers"))) return false;

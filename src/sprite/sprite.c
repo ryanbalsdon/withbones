@@ -326,6 +326,11 @@ wb_size_t wb_sprite_get_image_size(const wb_sprite_t* self)
   return self->image_size;
 }
 
+wb_size_t wb_sprite_get_frame_size(const wb_sprite_t* self)
+{
+  return self->frame_size;
+}
+
 float wb_sprite_get_scale(const wb_sprite_t* self)
 {
   return self->scale;

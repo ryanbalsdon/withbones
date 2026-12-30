@@ -2,11 +2,13 @@
 //
 // canvas_run looks after the view, and leaves the rest to cut_run or pose_run. There are two
 // views, because the picture and the posed sprite are seldom the same size. A view is where
-// the sprite's origin is on the screen, and how many points one of its units takes.
+// the sprite's origin is on the screen, and how many points one of its units takes. When the sprite is moved
+// to make room in its frame, the view for posing goes the other way, so that it stays where it is.
 
 #include "canvas.h"
 #include <math.h>
 #include <stdio.h>
+#include "frame.h"
 #include "geometry.h"
 #include "input.h"
 #include "rect.h"
@@ -28,6 +30,7 @@ static char note[128];
 static view_t* view(void);
 static void fit(void);
 static void zoom_by(float amount, wb_point_t around);
+static wb_point_t shift(void);
 static void draw_empty(void);
 static void run_view_buttons(void);
 static void draw_note(void);
@@ -56,6 +59,13 @@ void canvas_run(wb_rect_t rect)
   wb_rect_t clip = draw_clip(area);
   touch_t touch = ui_touch("canvas", area);
   if (project.mode != MODE_CUT) cut_cancel();
+  bool is_on_frame = false;
+  if (project.mode != MODE_CUT && frame_exists())
+  {
+    is_on_frame = frame_run(touch, !pose_is_on_handle());
+    frame_draw(area);
+  }
+  if (is_on_frame) touch = (touch_t){0};
   bool wants_pan = project.mode == MODE_CUT ? cut_run(area, touch) : pose_run(area, touch);
 
   if (touch.pressed) is_panning = wants_pan;
@@ -103,12 +113,13 @@ static view_t* view(void)
 static void fit(void)
 {
   wb_rect_t bounds = project.mode == MODE_CUT ? cut_bounds() : pose_bounds();
+  if (project.mode != MODE_CUT && frame_exists()) bounds = rect_around_both(bounds, frame_bounds());
   float width = fmaxf(bounds.size.width, 0.01f), height = fmaxf(bounds.size.height, 0.01f);
   // Leave room for the tools and for handles around the edge.
   float zoom = fminf((area.size.width - (ui_is_compact() ? 110 : 150)) / width,
                      (area.size.height - (ui_is_compact() ? 40 : 110)) / height);
   view()->zoom = fmaxf(zoom, 10);
-  wb_point_t middle = centre_of(bounds);
+  wb_point_t middle = minus(centre_of(bounds), shift());
   view()->origin =
       wb_point(area.size.width / 2 - middle.x * view()->zoom, area.size.height / 2 - middle.y * view()->zoom);
   view()->is_fitted = true;
@@ -126,7 +137,15 @@ static void zoom_by(float amount, wb_point_t around)
 
 wb_point_t canvas_origin(void)
 {
-  return plus(area.origin, view()->origin);
+  const wb_point_t moved = shift();
+  return wb_point(area.origin.x + view()->origin.x - moved.x * view()->zoom,
+                  area.origin.y + view()->origin.y - moved.y * view()->zoom);
+}
+
+// How far the sprite has moved without seeming to. The picture never does.
+static wb_point_t shift(void)
+{
+  return project.mode == MODE_CUT ? wb_point(0, 0) : project.shift;
 }
 
 float canvas_zoom(void)

@@ -1,8 +1,8 @@
 // See stage.h.
 //
-// They all draw the same way, with draw_sprite. It puts the sprite's layout in the middle, with
-// room around it for animations to move in. In a window it does so again for every frame, because the
-// size can change.
+// They all draw the same way, with draw_sprite. It puts the sprite's frame in the middle, or its layout if it
+// has no frame, with room around it for animations to move in. In a window it does so again for every frame,
+// because the size can change.
 
 #include "stage.h"
 #include "file.h"
@@ -31,39 +31,49 @@ enum { HOLD_SECONDS = 1 };
 static const float window_color[] = {0.11f, 0.14f, 0.16f};
 enum { LOGO_MARGIN = 20 };
 
+// In whole pixels.
+typedef struct {
+  int width, height;
+} picture_size_t;
+
 static GLFWwindow* window;
 static wb_texture_t* texture;
-static wb_rect_t bounds; // around the sprite's layout, at the scale in its file
+static wb_rect_t bounds; // the sprite's frame, or around its layout, at the scale in its file
 static float file_scale;
 static float margin; // see poses_t
 
 static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
 
-static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path);
+static bool save_picture(wb_sprite_t* sprite, float time, picture_size_t size, const char* path);
 static void report_cut_off(wb_sprite_t* sprite, const char* path);
 static float find_needed_margin(const wb_sprite_t* sprite, int layer);
-static bool send_picture(wb_sprite_t* sprite, float time, int size);
-static unsigned char* draw_picture(wb_sprite_t* sprite, float time, int size);
+static bool send_picture(wb_sprite_t* sprite, float time, picture_size_t size);
+static picture_size_t find_picture_size(const wb_sprite_t* sprite, poses_t poses);
+static picture_size_t find_window_size(const wb_sprite_t* sprite, poses_t poses);
+static wb_size_t add_margin(wb_size_t size, float sizes);
+static unsigned char* draw_picture(wb_sprite_t* sprite, float time, picture_size_t size);
 static float find_time(wb_sprite_t* sprite, const char* animation);
-static bool open_hidden(int size);
-static bool open_window(int width, int height, bool is_visible);
+static bool open_hidden(picture_size_t size);
+static bool open_window(picture_size_t size, bool is_visible);
 static void close_window(void);
 static bool load_image(const char* path);
 static bool load_logo(void);
 static bool find_bounds(wb_sprite_t* sprite);
+static bool has_frame(const wb_sprite_t* sprite);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
 static void draw_logo(wb_size_t size, float scale, float space);
-static unsigned char* read_pixels(int size);
+static unsigned char* read_pixels(picture_size_t size);
 
 // ---- Save pictures ----
 
 bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, const char* save)
 {
-  if (!open_hidden(poses.size))
+  const picture_size_t size = find_picture_size(sprite, poses);
+  if (!open_hidden(size))
   {
-    fprintf(stderr, "Cannot start OpenGL to draw %d pixels wide and high\n", poses.size);
+    fprintf(stderr, "Cannot start OpenGL to draw %d by %d pixels\n", size.width, size.height);
     return false;
   }
   margin = poses.margin;
@@ -74,7 +84,7 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
     char path[MOST_PATH];
     worked = file_number(path, sizeof(path), save, i + 1, poses.count);
     if (worked)
-      worked = save_picture(sprite, poses.times[i], poses.size, path);
+      worked = save_picture(sprite, poses.times[i], size, path);
     else
       fprintf(stderr, "%s: this path is too long\n", save);
     if (worked) report_cut_off(sprite, path);
@@ -83,12 +93,12 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
   return worked;
 }
 
-static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path)
+static bool save_picture(wb_sprite_t* sprite, float time, picture_size_t size, const char* path)
 {
   glClearColor(0, 0, 0, 0); // the background is transparent
   unsigned char* pixels = draw_picture(sprite, time, size);
   if (pixels == NULL) return false;
-  bool worked = stbi_write_png(path, size, size, 4, pixels, size * 4) != 0;
+  bool worked = stbi_write_png(path, size.width, size.height, 4, pixels, size.width * 4) != 0;
   if (!worked) fprintf(stderr, "%s: cannot write this file\n", path);
   free(pixels);
   return worked;
@@ -121,7 +131,7 @@ static void report_cut_off(wb_sprite_t* sprite, const char* path)
           count == 1 ? "reaches" : "reach", ceilf(needed * 100) / 100, count == 1 ? "it" : "them");
 }
 
-// The smallest margin that a square picture needs to have the whole layer in it.
+// The smallest margin that a picture needs to have the whole layer in it.
 static float find_needed_margin(const wb_sprite_t* sprite, int layer)
 {
   const float longest = fmaxf(bounds.size.width, bounds.size.height);
@@ -129,10 +139,16 @@ static float find_needed_margin(const wb_sprite_t* sprite, int layer)
                              bounds.origin.y + bounds.size.height / 2};
   wb_point_t corners[4];
   wb_sprite_get_outline(sprite, layer, corners);
-  float reach = 0;
+  // Without a frame the picture is square.
+  const float half_width = (has_frame(sprite) ? bounds.size.width : longest) / 2;
+  const float half_height = (has_frame(sprite) ? bounds.size.height : longest) / 2;
+  float outside = -INFINITY;
   for (int i = 0; i < 4; i++)
-    reach = fmaxf(reach, fmaxf(fabsf(corners[i].x - middle.x), fabsf(corners[i].y - middle.y)));
-  return reach / longest - 0.5f;
+  {
+    outside = fmaxf(outside, fabsf(corners[i].x - middle.x) - half_width);
+    outside = fmaxf(outside, fabsf(corners[i].y - middle.y) - half_height);
+  }
+  return outside / longest;
 }
 
 // ---- Show it in the terminal ----
@@ -140,15 +156,16 @@ static float find_needed_margin(const wb_sprite_t* sprite, int layer)
 bool stage_show_in_terminal(wb_sprite_t* sprite, const char* image, poses_t poses, bool is_paused)
 {
   margin = poses.margin;
-  bool worked = open_hidden(poses.size);
-  if (!worked) fprintf(stderr, "Cannot start OpenGL to draw %d pixels wide and high\n", poses.size);
+  const picture_size_t size = find_picture_size(sprite, poses);
+  bool worked = open_hidden(size);
+  if (!worked) fprintf(stderr, "Cannot start OpenGL to draw %d by %d pixels\n", size.width, size.height);
   worked = worked && load_image(image) && find_bounds(sprite) && load_logo();
   wb_sprite_reset_animation_selection(sprite, poses.animation);
   glfwSetTime(0);
-  if (worked && is_paused) worked = send_picture(sprite, poses.times[0], poses.size);
+  if (worked && is_paused) worked = send_picture(sprite, poses.times[0], size);
   while (worked && !is_paused && !terminal_has_key())
   {
-    worked = send_picture(sprite, find_time(sprite, poses.animation), poses.size);
+    worked = send_picture(sprite, find_time(sprite, poses.animation), size);
     terminal_wait();
   }
   terminal_close();
@@ -156,12 +173,12 @@ bool stage_show_in_terminal(wb_sprite_t* sprite, const char* image, poses_t pose
   return worked;
 }
 
-static bool send_picture(wb_sprite_t* sprite, float time, int size)
+static bool send_picture(wb_sprite_t* sprite, float time, picture_size_t size)
 {
   glClearColor(window_color[0], window_color[1], window_color[2], 1);
   unsigned char* pixels = draw_picture(sprite, time, size);
   if (pixels == NULL) return false;
-  bool worked = terminal_show(pixels, size);
+  bool worked = terminal_show(pixels, size.width, size.height);
   if (!worked) fprintf(stderr, "The terminal did not take the picture\n");
   free(pixels);
   return worked;
@@ -172,7 +189,7 @@ static bool send_picture(wb_sprite_t* sprite, float time, int size)
 bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image, poses_t poses,
                        bool is_paused)
 {
-  if (!open_window(WINDOW_WIDTH, WINDOW_HEIGHT, true))
+  if (!open_window(find_window_size(sprite, poses), true))
   {
     fprintf(stderr, "Cannot open a window. --save and --info do not need one.\n");
     return false;
@@ -231,7 +248,35 @@ static void start_frame(wb_size_t size)
   glClear(GL_COLOR_BUFFER_BIT);
 }
 
-// Only the pose changes during an animation, because the scale and place come from the layout.
+// It has the shape of the frame with its margin, or is square without a frame.
+static picture_size_t find_picture_size(const wb_sprite_t* sprite, poses_t poses)
+{
+  if (!has_frame(sprite)) return (picture_size_t){poses.size, poses.size};
+  const wb_size_t shown = add_margin(wb_sprite_get_frame_size(sprite), poses.margin);
+  const float scale = poses.size / fmaxf(shown.width, shown.height);
+  return (picture_size_t){fmaxf(roundf(shown.width * scale), 1), fmaxf(roundf(shown.height * scale), 1)};
+}
+
+// As large as the frame with its margin, unless that would fill the screen.
+static picture_size_t find_window_size(const wb_sprite_t* sprite, poses_t poses)
+{
+  if (!has_frame(sprite)) return (picture_size_t){WINDOW_WIDTH, WINDOW_HEIGHT};
+  const wb_size_t shown = add_margin(wb_sprite_get_frame_size(sprite), poses.margin);
+  int screen_width = 1280, screen_height = 800; // if there is no way to know
+  GLFWmonitor* monitor = glfwInit() ? glfwGetPrimaryMonitor() : NULL;
+  if (monitor != NULL) glfwGetMonitorWorkarea(monitor, NULL, NULL, &screen_width, &screen_height);
+  const float most = 0.8f;
+  const float scale = fminf(fminf(most * screen_width / shown.width, most * screen_height / shown.height), 1);
+  return (picture_size_t){fmaxf(roundf(shown.width * scale), 1), fmaxf(roundf(shown.height * scale), 1)};
+}
+
+static wb_size_t add_margin(wb_size_t size, float sizes)
+{
+  const float room = 2 * sizes * fmaxf(size.width, size.height);
+  return wb_size(size.width + room, size.height + room);
+}
+
+// Only the pose changes during an animation, because the scale and place come from the frame or the layout.
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size)
 {
   const float room = 2 * margin * fmaxf(bounds.size.width, bounds.size.height);
@@ -249,14 +294,16 @@ static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size)
 
 // Draws it over OpenGL's clear color, and the logo if that is loaded, and returns the pixels, with the bottom
 // row first. Free them afterwards.
-static unsigned char* draw_picture(wb_sprite_t* sprite, float time, int size)
+static unsigned char* draw_picture(wb_sprite_t* sprite, float time, picture_size_t size)
 {
-  start_frame(wb_size(size, size));
+  const wb_size_t points = {size.width, size.height};
+  start_frame(points);
   // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
-  glViewport(0, 0, size, size);
+  glViewport(0, 0, size.width, size.height);
   // It covers the same part of the picture at any size.
-  if (logo != NULL) draw_logo(wb_size(size, size), size / 430.0f, size / 40.0f);
-  draw_sprite(sprite, time, wb_size(size, size));
+  const float shortest = fminf(points.width, points.height);
+  if (logo != NULL) draw_logo(points, shortest / 430, shortest / 40);
+  draw_sprite(sprite, time, points);
   return read_pixels(size);
 }
 
@@ -270,8 +317,9 @@ static void draw_logo(wb_size_t size, float scale, float space)
   glPopMatrix();
 }
 
-// Surrounds every layer that is not hidden, where the layout puts it. That includes the ones that are
-// invisible until an animation shows them. Returns false if there is nothing to see.
+// Uses the frame. Without one, it surrounds every layer that is not hidden, where the layout puts it. That
+// includes the ones that are invisible until an animation shows them. Returns false if there is nothing to
+// see.
 static bool find_bounds(wb_sprite_t* sprite)
 {
   file_scale = wb_sprite_get_scale(sprite);
@@ -294,21 +342,34 @@ static bool find_bounds(wb_sprite_t* sprite)
   }
   bounds = wb_rect(left, bottom, right - left, top - bottom);
   float longest = fmaxf(bounds.size.width, bounds.size.height);
-  if (isfinite(longest) && longest > 0) return true;
-  fprintf(stderr, "There is nothing to draw. Is every layer hidden, or without a size?\n");
-  return false;
+  if (!isfinite(longest) || longest <= 0)
+  {
+    fprintf(stderr, "There is nothing to draw. Is every layer hidden, or without a size?\n");
+    return false;
+  }
+  if (!has_frame(sprite)) return true;
+  // It hangs from the upper left corner of the image, which is 1 wide at a scale of 1.
+  const wb_size_t image = wb_sprite_get_image_size(sprite), frame = wb_sprite_get_frame_size(sprite);
+  const float pixel = file_scale / image.width;
+  bounds = wb_rect(0, (image.height - frame.height) * pixel, frame.width * pixel, frame.height * pixel);
+  return true;
 }
 
-static unsigned char* read_pixels(int size)
+static bool has_frame(const wb_sprite_t* sprite)
 {
-  const size_t count = (size_t)size * size;
+  return wb_sprite_get_frame_size(sprite).width > 0;
+}
+
+static unsigned char* read_pixels(picture_size_t size)
+{
+  const size_t count = (size_t)size.width * size.height;
   unsigned char* pixels = malloc(count * 4);
   if (pixels == NULL)
   {
-    fprintf(stderr, "There is not enough memory for a picture %d pixels wide and high\n", size);
+    fprintf(stderr, "There is not enough memory for a picture of %d by %d pixels\n", size.width, size.height);
     return NULL;
   }
-  glReadPixels(0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  glReadPixels(0, 0, size.width, size.height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
   // OpenGL's colours are multiplied by alpha here, and a PNG's are not.
   for (size_t i = 0; i < count; i++)
   {
@@ -359,16 +420,16 @@ static bool load_logo(void)
 
 // Tries to do without a screen. That works with EGL, which most Linux systems have. A Mac does
 // not, so there it makes a window that is never shown.
-static bool open_hidden(int size)
+static bool open_hidden(picture_size_t size)
 {
   glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_NULL);
-  if (open_window(size, size, false)) return true;
+  if (open_window(size, false)) return true;
   glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
   glfwInitHint(GLFW_COCOA_MENUBAR, false); // stay out of the Dock
-  return open_window(size, size, false);
+  return open_window(size, false);
 }
 
-static bool open_window(int width, int height, bool is_visible)
+static bool open_window(picture_size_t size, bool is_visible)
 {
   if (!glfwInit()) return false;
   glfwWindowHint(GLFW_VISIBLE, is_visible);
@@ -384,7 +445,7 @@ static bool open_window(int width, int height, bool is_visible)
   glfwWindowHintString(GLFW_WAYLAND_APP_ID, "withbones");
   glfwWindowHintString(GLFW_X11_CLASS_NAME, "withbones");
   glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "withbones");
-  window = glfwCreateWindow(width, height, "WithBones", NULL, NULL);
+  window = glfwCreateWindow(size.width, size.height, "WithBones", NULL, NULL);
   if (window == NULL)
   {
     glfwTerminate();

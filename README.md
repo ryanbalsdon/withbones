@@ -65,6 +65,8 @@ The editor has three modes, in the order that a sprite is made.
 2. **Layout** (2): put the pieces where they go. In the list, drag an arm onto the torso to make it move with it, then put its pivot on the shoulder. Every animation starts from this.
 3. **Animate** (3): make an animation, pick a time and drag a piece. That makes a keyframe. Drag keyframes along the timeline to change when they happen.
 
+In the last two, a line shows the sprite's frame, which is the area that is meant to be seen and the size of saved pictures. Drag its edges, or type its size in the panel on the right when nothing is selected. The sprite stays where it is.
+
 Press F1 for the shortcuts. The panel on the right has the exact numbers, the easing and what each corner follows. What you see is drawn by the library itself, so it looks the same in a program.
 
 Saving makes a JSON file that names the picture, so keep the two together. You can swap in a picture of another size later (mipmaps or LOD), as long as it has the same proportions.
@@ -180,6 +182,12 @@ animation "wave": layer "hand": keyframes[3]: "time" should be a number, not tex
 Each call makes one temporary allocation for the JSON document. For loading it is about 13 times the length of the text. The loaded sprite allocates its own layers, animations and keyframes.
 
 A file names the image it was cut from and gives its size, because the places in it are pixels of that image. The sprite turns them into ratios, so it can be drawn with a copy of any size. Nothing loads the image for you. `wb_sprite_get_image_file` returns its path, which starts from the folder of the sprite's file.
+
+It can also have a frame, which is the width and height of the area that is meant to be seen. `withbones` uses it for the size of its pictures, and `wbedit` shows it. `wb_sprite_get_frame_size` returns it, or 0 by 0 if the file does not say. It is in pixels of the image as well, and starts at the image's upper left corner:
+
+```json
+"image": {"file": "hero.png", "size": [2048, 2048], "frame": [640, 360]}
+```
 
 [edit.h](include/withbones/edit.h) has the functions that look inside a sprite and change it, for programs like the editor.
 

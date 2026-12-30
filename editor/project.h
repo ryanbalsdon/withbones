@@ -20,6 +20,8 @@ typedef struct {
   wb_sprite_t* sprite; // never NULL. Its scale is 1 here, and file_scale is what is saved
   wb_texture_t* texture;
   float file_scale;
+  bool is_picture_named; // the sprite's name for its picture was typed, so saving leaves it alone
+  wb_point_t shift;      // how far project_shift has moved the sprite since it was opened
   char path[PATH_SIZE], picture_path[PATH_SIZE]; // empty until there is one
 
   editor_mode_t mode;
@@ -60,6 +62,11 @@ bool project_open(const char* path);
 void project_open_example(void);
 // Puts a picture in this project. Returns false if it is not one.
 bool project_open_picture(const char* path);
+// The name of the picture in the sprite's file, or what it will be. Empty if there is none. It is a path from
+// the folder of that file.
+void project_get_picture_name(char name[PATH_SIZE]);
+// Opens the picture with that name too, if there is one.
+void project_name_picture(const char* name);
 bool project_save(const char* path);
 bool project_has_unsaved_changes(void);
 
@@ -72,6 +79,9 @@ void project_finish_frame(bool is_mouse_held);
 // These give what would be undone or redone, or NULL.
 const char* project_undo_name(void);
 const char* project_redo_name(void);
+// Moves every layer that has no parent, and so the whole sprite. The view follows it, so that it stays where
+// it is on the screen.
+void project_shift(wb_point_t distance);
 // Goes back to how the sprite was before a change that is still going on. A drag can call this
 // and then make the whole change again, so that nothing drifts. Layers can move in memory.
 void project_restart_change(void);

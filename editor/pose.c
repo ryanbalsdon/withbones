@@ -130,6 +130,14 @@ void pose_cancel(void)
   drag.is_on = false;
 }
 
+bool pose_is_on_handle(void)
+{
+  if (drag.is_on) return true;
+  pose_mesh(project.time); // so that the bones are up to date
+  const handle_t handle = handle_at_mouse();
+  return handle != HANDLE_NONE && handle != HANDLE_PIECE;
+}
+
 // ---- What is being edited ----
 
 wb_vertex_t pose_get(int layer, wb_keyframe_type_t type)

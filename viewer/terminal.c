@@ -40,9 +40,9 @@ static double last_wait;    // when it ended, in seconds
 
 static bool ask_for_pictures(void);
 static double get_seconds(void);
-static int count_rows(void);
-static unsigned int* find_changes(const unsigned char* pixels, int size);
-static unsigned char* compress_picture(const unsigned int* pixels, int size, int* length);
+static int count_rows(int width, int height);
+static unsigned int* find_changes(const unsigned char* pixels, size_t count);
+static unsigned char* compress_picture(const unsigned int* pixels, int width, int height, int* length);
 static void write_picture(const char* settings, const char* later_settings, const unsigned char* bytes,
                           int size);
 static void write_base64(const unsigned char* bytes, int count);
@@ -81,29 +81,29 @@ static bool ask_for_pictures(void)
   return works;
 }
 
-bool terminal_show(const unsigned char* pixels, int size)
+bool terminal_show(const unsigned char* pixels, int width, int height)
 {
-  unsigned int* changes = find_changes(pixels, size);
+  unsigned int* changes = find_changes(pixels, (size_t)width * height);
   if (changes == NULL) return false;
   int length;
-  unsigned char* picture = compress_picture(changes, size, &length);
+  unsigned char* picture = compress_picture(changes, width, height, &length);
   free(changes);
   if (picture == NULL) return false;
   char settings[96];
   if (!has_picture)
   {
     // Make room first, because the screen scrolls if there is not enough below.
-    const int rows = count_rows();
+    const int rows = count_rows(width, height);
     for (int i = 0; i < rows; i++)
       fprintf(output, "\n");
     fprintf(output, "\r\033[%dA", rows);
-    snprintf(settings, sizeof(settings), "a=T,i=1,C=1,r=%d,f=32,o=z,s=%d,v=%d,", rows, size, size);
+    snprintf(settings, sizeof(settings), "a=T,i=1,C=1,r=%d,f=32,o=z,s=%d,v=%d,", rows, width, height);
     write_picture(settings, "", picture, length);
     fprintf(output, "\r\033[%dB", rows);
   }
   else
   {
-    snprintf(settings, sizeof(settings), "a=f,i=1,r=1,f=32,o=z,s=%d,v=%d,", size, size);
+    snprintf(settings, sizeof(settings), "a=f,i=1,r=1,f=32,o=z,s=%d,v=%d,", width, height);
     write_picture(settings, "a=f,", picture, length);
   }
   free(picture);
@@ -158,8 +158,9 @@ void terminal_close(void)
 
 // ---- Write ----
 
-// How many the largest square covers, with room for the command above it and the next one below.
-static int count_rows(void)
+// How many the largest picture with this shape covers, with room for the command above it and the next one
+// below.
+static int count_rows(int width, int height)
 {
   struct winsize screen = {0};
   ioctl(terminal, TIOCGWINSZ, &screen);
@@ -168,15 +169,16 @@ static int count_rows(void)
   float across = screen.ws_col / 2.0f;
   if (screen.ws_xpixel > 0 && screen.ws_ypixel > 0)
     across = (float)screen.ws_xpixel * screen.ws_row / screen.ws_ypixel;
+  // That was for a square.
+  across = across * height / width;
   if (across >= 1 && rows > across) rows = across;
   return rows;
 }
 
 // Leaves every pixel that is already on the screen transparent, because that takes almost no space. The
 // terminal draws the rest over the last picture. Free the result afterwards.
-static unsigned int* find_changes(const unsigned char* pixels, int size)
+static unsigned int* find_changes(const unsigned char* pixels, size_t count)
 {
-  const size_t count = (size_t)size * size;
   if (shown == NULL) shown = calloc(count, sizeof(*shown));
   unsigned int* changes = malloc(count * sizeof(*changes));
   if (shown == NULL || changes == NULL)
@@ -199,17 +201,17 @@ static unsigned int* find_changes(const unsigned char* pixels, int size)
 }
 
 // Puts the top row first. Free the result afterwards.
-static unsigned char* compress_picture(const unsigned int* pixels, int size, int* length)
+static unsigned char* compress_picture(const unsigned int* pixels, int width, int height, int* length)
 {
-  const uInt row = size * sizeof(*pixels);
+  const uInt row = width * sizeof(*pixels);
   z_stream stream = {0};
   if (deflateInit2(&stream, Z_BEST_SPEED, Z_DEFLATED, MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) return NULL;
-  stream.avail_out = deflateBound(&stream, (uLong)row * size);
+  stream.avail_out = deflateBound(&stream, (uLong)row * height);
   unsigned char* result = malloc(stream.avail_out);
   stream.next_out = result;
-  for (int y = size - 1; y >= 0 && result != NULL; y--)
+  for (int y = height - 1; y >= 0 && result != NULL; y--)
   {
-    stream.next_in = (Bytef*)(pixels + (size_t)y * size);
+    stream.next_in = (Bytef*)(pixels + (size_t)y * width);
     stream.avail_in = row;
     deflate(&stream, y == 0 ? Z_FINISH : Z_NO_FLUSH);
   }

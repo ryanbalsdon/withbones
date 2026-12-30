@@ -44,6 +44,9 @@ void cut_start_bone_picture(void);
 bool cut_is_adding(void);
 void cut_cancel(void);
 void pose_cancel(void);
+// Whether the mouse is on something that belongs to the selected layer, apart from its picture, or is
+// dragging something.
+bool pose_is_on_handle(void);
 // Moves the selection by one step in a direction.
 void cut_nudge(float x, float y);
 void pose_nudge(float x, float y);

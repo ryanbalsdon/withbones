@@ -20,6 +20,9 @@ void info_print(wb_sprite_t* sprite, const char* path, const char* animation, fl
   const char* file = wb_sprite_get_image_file(sprite);
   const wb_size_t size = wb_sprite_get_image_size(sprite);
   printf("image %s, %g by %g pixels\n", file != NULL ? file : "with no file", size.width, size.height);
+  const wb_size_t frame = wb_sprite_get_frame_size(sprite);
+  if (frame.width > 0) printf("frame %g by %g pixels\n", frame.width, frame.height);
+  if (frame.width == 0) printf("no frame\n");
   printf("scale %g, %d layer%s, %d animation%s\n", wb_sprite_get_scale(sprite), layers, plural(layers),
          animations, plural(animations));
 

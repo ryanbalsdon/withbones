@@ -20,6 +20,9 @@ bool wb_sprite_set_image_file(wb_sprite_t* self, const char* path);
 // Set this before saving a sprite that was built in code, or everything is saved as a part of an
 // image one pixel wide and high. It does not change how the sprite is drawn.
 void wb_sprite_set_image_size(wb_sprite_t* self, wb_size_t size);
+// In pixels of the image. Pass a width and height of 0 to have none. Returns false and changes nothing if it
+// is not a size.
+bool wb_sprite_set_frame_size(wb_sprite_t* self, wb_size_t size);
 
 // ---- Layers ----
 

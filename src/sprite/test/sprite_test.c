@@ -347,6 +347,35 @@ static void test_the_image_file_is_kept_for_whoever_loads_it(void)
   TEST_ASSERT_EQUAL_STRING("art/hero.png", wb_sprite_get_image_file(sprite));
 }
 
+static void test_the_frame_is_kept_for_whoever_draws_it(void)
+{
+  add_moving_body();
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_sprite_get_frame_size(sprite).width);
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_sprite_get_frame_size(sprite).height);
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, text, sizeof(text)) > 0);
+  TEST_ASSERT_NULL(strstr(text, "\"frame\""));
+  float before[12 * 3];
+  memcpy(before, wb_mesh_get_positions(render_mesh(12)), sizeof(before));
+
+  wb_sprite_set_image_size(sprite, wb_size(200, 100));
+  TEST_ASSERT_TRUE(wb_sprite_set_frame_size(sprite, wb_size(640, 360.5f)));
+  TEST_ASSERT_FALSE(wb_sprite_set_frame_size(sprite, wb_size(640, 0)));
+  TEST_ASSERT_FALSE(wb_sprite_set_frame_size(sprite, wb_size(-1, 360)));
+  TEST_ASSERT_FALSE(wb_sprite_set_frame_size(sprite, wb_size(INFINITY, 360)));
+  TEST_ASSERT_EQUAL_FLOAT_ARRAY(before, wb_mesh_get_positions(render_mesh(12)), 12 * 3);
+  TEST_ASSERT_TRUE(wb_sprite_save(sprite, saved, sizeof(saved)) > 0);
+  TEST_ASSERT_NOT_NULL(strstr(saved, "{\"image\":{\"size\":[200,100],\"frame\":[640,360.5]},"));
+
+  TEST_ASSERT_TRUE(wb_sprite_set_frame_size(sprite, wb_size(0, 0)));
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_sprite_get_frame_size(sprite).width);
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, saved));
+  TEST_ASSERT_EQUAL_FLOAT(640, wb_sprite_get_frame_size(sprite).width);
+  TEST_ASSERT_EQUAL_FLOAT(360.5f, wb_sprite_get_frame_size(sprite).height);
+  // One without a frame does not keep the last one's.
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(sprite, text));
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_sprite_get_frame_size(sprite).width);
+}
+
 static void test_a_scale_is_only_saved_if_it_changes_something(void)
 {
   add_moving_body();
@@ -391,6 +420,7 @@ int main(void)
   RUN_TEST(test_loading_starts_from_the_beginning);
   RUN_TEST(test_the_size_of_the_image_only_changes_the_file);
   RUN_TEST(test_the_image_file_is_kept_for_whoever_loads_it);
+  RUN_TEST(test_the_frame_is_kept_for_whoever_draws_it);
   RUN_TEST(test_a_scale_is_only_saved_if_it_changes_something);
   RUN_TEST(test_save_needs_somewhere_to_write);
   return UNITY_END();

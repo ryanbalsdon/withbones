@@ -1,12 +1,14 @@
 {
   "image": {
     "file": "sunbinder.png",
-    "size": [1920, 1920]
+    "size": [1920, 1920],
+    "frame": [5760, 1152]
   },
   "layers": [
     {
       "name": "Retreat",
       "pivot": [624, 437],
+      "translation": [570, 223],
       "rotation": -2.7,
       "children": [
         {
@@ -2504,6 +2506,7 @@
     {
       "name": "Pursuit",
       "pivot": [3476.5, 322],
+      "translation": [570, 223],
       "children": [
         {
           "name": "Interceptor",
@@ -3142,6 +3145,7 @@
       "name": "Pitch spray 1",
       "z": 9,
       "pivot": [3344.5, 260.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3314, 253.5, 3375, 267.5],
       "alpha": 0,
@@ -3151,6 +3155,7 @@
       "name": "Pitch spray 2",
       "z": 9,
       "pivot": [3344.5, 260.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3303, 253.5, 3386, 267.5],
       "alpha": 0,
@@ -3160,6 +3165,7 @@
       "name": "Pitch spray 3",
       "z": 9,
       "pivot": [3344.5, 260.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3292, 253.5, 3397, 267.5],
       "alpha": 0,
@@ -3169,6 +3175,7 @@
       "name": "Pitch spray 4",
       "z": 9,
       "pivot": [3344.5, 260.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3314, 253.5, 3375, 267.5],
       "alpha": 0,
@@ -3178,6 +3185,7 @@
       "name": "Trim spray 1",
       "z": 9,
       "pivot": [3700, 262.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3669.5, 255.5, 3730.5, 269.5],
       "alpha": 0,
@@ -3187,6 +3195,7 @@
       "name": "Trim spray 2",
       "z": 9,
       "pivot": [3700, 262.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3658.5, 255.5, 3741.5, 269.5],
       "alpha": 0,
@@ -3196,6 +3205,7 @@
       "name": "Trim spray 3",
       "z": 9,
       "pivot": [3700, 262.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3647.5, 255.5, 3752.5, 269.5],
       "alpha": 0,
@@ -3205,6 +3215,7 @@
       "name": "Trim spray 4",
       "z": 9,
       "pivot": [3700, 262.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3669.5, 255.5, 3730.5, 269.5],
       "alpha": 0,
@@ -3214,6 +3225,7 @@
       "name": "Return spray 1",
       "z": 9,
       "pivot": [3452.5, 377.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3428.71, 372.04, 3476.29, 382.96],
       "alpha": 0,
@@ -3223,6 +3235,7 @@
       "name": "Return spray 2",
       "z": 9,
       "pivot": [3452.5, 377.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3420.13, 372.04, 3484.87, 382.96],
       "alpha": 0,
@@ -3232,6 +3245,7 @@
       "name": "Return spray 3",
       "z": 9,
       "pivot": [3452.5, 377.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3411.55, 372.04, 3493.45, 382.96],
       "alpha": 0,
@@ -3241,6 +3255,7 @@
       "name": "Return spray 4",
       "z": 9,
       "pivot": [3452.5, 377.5],
+      "translation": [570, 223],
       "cut": [1253, 1743, 1347, 1837],
       "shape": [3428.71, 372.04, 3476.29, 382.96],
       "alpha": 0,
@@ -3250,6 +3265,7 @@
       "name": "Sunbolt",
       "z": 46,
       "pivot": [1468.9024, 206.5473],
+      "translation": [570, 223],
       "alpha": 0,
       "children": [
         {
@@ -3342,6 +3358,7 @@
       "name": "Fire drift",
       "z": -20,
       "pivot": [1468.9024, 206.5473],
+      "translation": [570, 223],
       "children": [
         {
           "name": "Coal 1",
@@ -3453,6 +3470,7 @@
       "name": "High air",
       "z": -61,
       "pivot": [2076, 326],
+      "translation": [570, 223],
       "children": [
         {
           "name": "Indigo air",
@@ -3523,6 +3541,7 @@
       "name": "Low air",
       "z": 15,
       "pivot": [2076, 370],
+      "translation": [570, 223],
       "children": [
         {
           "name": "Slip 9",

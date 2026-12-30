@@ -26,6 +26,8 @@ typedef struct {
   char layer[WB_NAME_SIZE], animation[WB_NAME_SIZE];
   editor_mode_t mode;
   float time;
+  bool is_picture_named;
+  wb_point_t shift;
 } step_t;
 
 project_t project;
@@ -45,6 +47,9 @@ static void go_to(int step, const step_t* view);
 static char* to_text(void);
 static bool open_text(const char* text, const char* name);
 static bool load_text(const char* text);
+static void load_step(int step);
+static bool load_picture(const char* path);
+static bool find_named_picture(char path[PATH_SIZE]);
 static void measure_in_picture(void);
 static bool has_cut_layers(void);
 static void forget_picture(void);
@@ -161,6 +166,8 @@ static bool open_text(const char* text, const char* name)
   project.layer = WB_NO_LAYER;
   project.time = 0;
   project.is_playing = false;
+  project.is_picture_named = false;
+  project.shift = wb_point(0, 0);
   project.animation[0] = '\0';
   choose_first_animation();
   project.mode = project.animation[0] != '\0' ? MODE_ANIMATE : MODE_LAYOUT;
@@ -170,6 +177,21 @@ static bool open_text(const char* text, const char* name)
 }
 
 bool project_open_picture(const char* path)
+{
+  if (!load_picture(path)) return false;
+  project.is_picture_named = false;
+  message[0] = '\0'; // it could have been asking for this
+
+  bool is_empty = wb_sprite_layer_count(project.sprite) == 0;
+  if (is_empty) project.mode = MODE_CUT;
+  measure_in_picture();
+  bool is_untouched = is_empty && step_count == 1 && !has_changed;
+  if (is_untouched) start_history(); // so that there is nothing to undo or save yet
+  if (!is_untouched && !has_cut_layers()) project_changed("Open a picture");
+  return true;
+}
+
+static bool load_picture(const char* path)
 {
   wb_texture_t* texture = wb_texture_alloc();
   if (texture == NULL) return false;
@@ -181,15 +203,40 @@ bool project_open_picture(const char* path)
   wb_texture_free(project.texture);
   project.texture = texture;
   snprintf(project.picture_path, PATH_SIZE, "%s", path);
-  message[0] = '\0'; // it could have been asking for this
-
-  bool is_empty = wb_sprite_layer_count(project.sprite) == 0;
-  if (is_empty) project.mode = MODE_CUT;
-  measure_in_picture();
-  bool is_untouched = is_empty && step_count == 1 && !has_changed;
-  if (is_untouched) start_history(); // so that there is nothing to undo or save yet
-  if (!is_untouched && !has_cut_layers()) project_changed("Open a picture");
   return true;
+}
+
+void project_get_picture_name(char name[PATH_SIZE])
+{
+  const char* named = wb_sprite_get_image_file(project.sprite);
+  if (project.is_picture_named || project.picture_path[0] == '\0')
+  {
+    snprintf(name, PATH_SIZE, "%s", named != NULL ? named : "");
+    return;
+  }
+  // Until the sprite has a folder, the best guess is that it will be beside its picture.
+  char folder[PATH_SIZE];
+  file_folder(project.path[0] != '\0' ? project.path : project.picture_path, folder);
+  file_relative(project.picture_path, folder, name);
+}
+
+void project_name_picture(const char* name)
+{
+  if (!wb_sprite_set_image_file(project.sprite, name))
+  {
+    project_say("That name is too long");
+    return;
+  }
+  project.is_picture_named = true;
+  char path[PATH_SIZE];
+  if (find_named_picture(path))
+  {
+    if (!load_picture(path)) project_say("%s is not a picture", file_name(path));
+    measure_in_picture();
+  }
+  else if (name[0] != '\0' && project.path[0] != '\0')
+    project_say("There is no %s yet, so this still shows the old picture", name);
+  project_changed("Name the picture");
 }
 
 // Until something is cut from it, a sprite measures in the pixels of its picture. After that the numbers
@@ -243,7 +290,7 @@ static void forget_picture(void)
 // Writes how to get to the open picture from the sprite's file into the sprite.
 static void name_picture_from(const char* path)
 {
-  if (project.picture_path[0] == '\0') return;
+  if (project.picture_path[0] == '\0' || project.is_picture_named) return;
   char folder[PATH_SIZE], relative[PATH_SIZE];
   file_folder(path, folder);
   file_relative(project.picture_path, folder, relative);
@@ -256,14 +303,8 @@ static void find_picture_for(const char* path)
 {
   char folder[PATH_SIZE], best_path[PATH_SIZE] = "";
   file_folder(path, folder);
-  const char* named = wb_sprite_get_image_file(project.sprite);
-  if (named != NULL)
-  {
-    if (named[0] == '/') snprintf(best_path, PATH_SIZE, "%s", named);
-    if (named[0] != '/') file_join(folder, named, best_path);
-    if (file_exists(best_path) && project_open_picture(best_path)) return;
-    best_path[0] = '\0';
-  }
+  if (find_named_picture(best_path) && project_open_picture(best_path)) return;
+  best_path[0] = '\0';
   const char* name = file_name(path);
   int stem = strcspn(name, "."), best = 2;
   file_entry_t* entries;
@@ -284,7 +325,34 @@ static void find_picture_for(const char* path)
   if (!project_has_picture()) project_say("Now open the picture that %s was cut from", name);
 }
 
+// Finds the picture that the sprite names. Returns false if it is not there.
+static bool find_named_picture(char path[PATH_SIZE])
+{
+  const char* name = wb_sprite_get_image_file(project.sprite);
+  if (name == NULL || (name[0] != '/' && project.path[0] == '\0')) return false;
+  char folder[PATH_SIZE];
+  file_folder(project.path, folder);
+  if (name[0] == '/') snprintf(path, PATH_SIZE, "%s", name);
+  if (name[0] != '/') file_join(folder, name, path);
+  return file_exists(path);
+}
+
 // ---- Changes ----
+
+void project_shift(wb_point_t distance)
+{
+  for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
+  {
+    wb_layer_t* layer = wb_sprite_layer_at(project.sprite, i);
+    if (wb_layer_get_parent(layer) != WB_NO_LAYER) continue;
+    wb_layout_t layout = wb_layer_get_layout(layer);
+    layout.position.x += distance.x;
+    layout.position.y += distance.y;
+    wb_layer_set_layout(layer, layout);
+  }
+  project.shift.x += distance.x;
+  project.shift.y += distance.y;
+}
 
 void project_changed(const char* format, ...)
 {
@@ -326,7 +394,7 @@ const char* project_redo_name(void)
 void project_restart_change(void)
 {
   if (!has_changed) return;
-  load_text(steps[current_step].text);
+  load_step(current_step);
   has_changed = false;
 }
 
@@ -346,7 +414,13 @@ void project_redo(void)
 
 static void go_to(int step, const step_t* view)
 {
-  if (!load_text(steps[step].text)) return;
+  const char* named = wb_sprite_get_image_file(project.sprite);
+  char old_name[PATH_SIZE], path[PATH_SIZE];
+  snprintf(old_name, PATH_SIZE, "%s", named != NULL ? named : "");
+  load_step(step);
+  named = wb_sprite_get_image_file(project.sprite);
+  // Naming a picture opened it, so that has to be undone too.
+  if (named != NULL && strcmp(named, old_name) != 0 && find_named_picture(path)) load_picture(path);
   measure_in_picture(); // that step may be from before the picture was opened
   current_step = step;
   has_changed = false;
@@ -357,6 +431,13 @@ static void go_to(int step, const step_t* view)
   if (!is_animation(project.animation)) choose_first_animation();
   keys_forget_selection();
   project_select(wb_sprite_find_layer(project.sprite, view->layer));
+}
+
+static void load_step(int step)
+{
+  if (!load_text(steps[step].text)) return;
+  project.is_picture_named = steps[step].is_picture_named;
+  project.shift = steps[step].shift;
 }
 
 static void start_history(void)
@@ -392,7 +473,11 @@ static void add_step(char* text)
     step_count--;
   }
   step_t* step = &steps[step_count];
-  *step = (step_t){.text = text, .mode = project.mode, .time = project.time};
+  *step = (step_t){.text = text,
+                   .mode = project.mode,
+                   .time = project.time,
+                   .is_picture_named = project.is_picture_named,
+                   .shift = project.shift};
   snprintf(step->name, sizeof(step->name), "%s", change_name);
   snprintf(step->layer, sizeof(step->layer), "%s", project_layer_name(project.layer));
   snprintf(step->animation, sizeof(step->animation), "%s", project.animation);

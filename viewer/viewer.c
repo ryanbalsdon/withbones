@@ -25,6 +25,8 @@ static const char help_skill[] = {
 #embed "help_skill.md"
     , 0};
 
+enum { MOST_SIZE = 16384 }; // what most graphics cards can draw at once
+
 typedef struct {
   const char *sprite, *image; // paths. The image can be NULL, for the one that the sprite names
   const char* animation;      // NULL to play nothing
@@ -32,7 +34,7 @@ typedef struct {
   float* times;               // in seconds, or NULL if none are given
   int time_count;
   float margin; // see poses_t. It is -1 if it is not given
-  int size;     // of a picture in pixels, or 0 if it is not given
+  int size;     // see poses_t. It is 0 if it is not given
   bool info, window, help, help_skill;
 } options_t;
 
@@ -42,6 +44,7 @@ static bool replaces_own_file(const options_t* options);
 static bool read_times(const char* text, options_t* options);
 static bool read_margin(const char* text, options_t* options);
 static bool read_size(const char* text, options_t* options);
+static void choose_room(const wb_sprite_t* sprite, options_t* options);
 static wb_sprite_t* load_sprite(const char* path);
 static bool find_image(const wb_sprite_t* sprite, options_t* options);
 static bool has_animation(const wb_sprite_t* sprite, const char* name);
@@ -61,15 +64,12 @@ int main(int count, char** arguments)
   if (sprite == NULL) return 1;
   const float start = 0;
   bool has_times = options.times != NULL;
-  // Saved pictures have more room, because they are for checking that nothing goes wrong far outside.
-  if (options.margin < 0) options.margin = options.save != NULL ? 0.35f : 0.15f;
+  choose_room(sprite, &options);
   const poses_t poses = {.animation = options.animation,
                          .times = has_times ? options.times : &start,
                          .count = has_times ? options.time_count : 1,
                          .margin = options.margin,
-                         .size = options.size > 0       ? options.size
-                                 : options.save != NULL ? 800
-                                                        : 600};
+                         .size = options.size};
   bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
   if (worked && !options.info) worked = find_image(sprite, &options);
   if (worked && options.info)
@@ -206,17 +206,31 @@ static bool read_margin(const char* text, options_t* options)
 
 static bool read_size(const char* text, options_t* options)
 {
-  const long most = 16384; // what most graphics cards can draw at once
   char* end;
   long size = strtol(text, &end, 10);
-  if (end == text || *end != '\0' || size < 1 || size > most)
+  if (end == text || *end != '\0' || size < 1 || size > MOST_SIZE)
   {
-    fprintf(stderr, "--size should be a whole number of pixels from 1 to %ld, such as 1440, not \"%s\".\n",
-            most, text);
+    fprintf(stderr, "--size should be a whole number of pixels from 1 to %d, such as 1440, not \"%s\".\n",
+            MOST_SIZE, text);
     return false;
   }
   options->size = size;
   return true;
+}
+
+// Chooses the margin and size that were not given. A frame already says how much room there should be, so it
+// gets no margin, and a saved picture has a pixel for each of the frame's.
+static void choose_room(const wb_sprite_t* sprite, options_t* options)
+{
+  const wb_size_t frame = wb_sprite_get_frame_size(sprite);
+  const bool has_frame = frame.width > 0, saves = options->save != NULL;
+  // Saved pictures have more room, because they are for checking that nothing goes wrong far outside.
+  if (options->margin < 0) options->margin = has_frame ? 0 : saves ? 0.35f : 0.15f;
+  if (options->size > 0) return;
+  options->size = saves ? 800 : 600;
+  if (!has_frame || !saves) return;
+  const float longest = fmaxf(frame.width, frame.height) * (1 + 2 * options->margin);
+  options->size = fmaxf(fminf(roundf(longest), MOST_SIZE), 1);
 }
 
 // ---- The sprite ----

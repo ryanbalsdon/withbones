@@ -183,6 +183,10 @@ static void test_an_image_needs_a_size_and_can_have_a_file(void)
                "{\"image\": {\"size\": [0, 1]}, \"layers\": []}");
   assert_error("image: its \"file\" is empty",
                "{\"image\": {\"file\": \"\", \"size\": [1, 1]}, \"layers\": []}");
+  assert_error("image: its \"frame\" should be a width and height above 0",
+               "{\"image\": {\"size\": [1, 1], \"frame\": [640, 0]}, \"layers\": []}");
+  assert_error("image: \"frame\" should be a list of 2 numbers, not a number",
+               "{\"image\": {\"size\": [1, 1], \"frame\": 640}, \"layers\": []}");
   char path[WB_IMAGE_FILE_SIZE + 1], text[400];
   memset(path, 'p', sizeof(path) - 1);
   path[sizeof(path) - 1] = '\0';

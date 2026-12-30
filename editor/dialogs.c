@@ -452,6 +452,7 @@ static void run_help(wb_rect_t window)
       {"Hold Alt", "Drag without snapping. Click for the layer behind"},
       {"Scroll", "Zoom. In the timeline, with Ctrl"},
       {"Right drag", "Pan. So does dragging empty space"},
+      {"Drag the frame", "Resize it by an edge or a corner"},
   };
   static const char* const touches[][2] = {
       {"Tap", "Choose a piece"},

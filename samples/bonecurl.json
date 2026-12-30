@@ -1,7 +1,7 @@
 {
-  "image": {"file": "bonecurl.png", "size": [2048, 2288]},
+  "image": {"file": "bonecurl.png", "size": [2048, 2288], "frame": [1200, 1200]},
   "layers": [
-    {"name": "Frame", "pivot": [608, 591], "children": [
+    {"name": "Frame", "pivot": [608, 591], "translation": [-8, 9], "children": [
       {"name": "Amber sun", "z": -100, "cut": [3, 3, 1091, 1091], "shape": [64, 47, 1152, 1135], "pivot": [608, 591]},
       {"name": "Dial", "z": -94, "cut": [1097, 608, 1538, 1551], "shape": [149, 104, 590, 1047], "pivot": [608, 591], "alpha": 0.79},
       {"name": "Lower rim", "z": 3, "cut": [1097, 3, 1874, 602], "shape": [342, 503, 1119, 1102], "pivot": [608, 591]},

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "canvas.h"
+#include "frame.h"
 #include "keys.h"
 #include "layout.h"
 #include "panels.h"
@@ -33,6 +34,8 @@ static void run_corners(wb_rect_t* area);
 static void run_bone(wb_rect_t* area);
 static void run_corner(wb_rect_t* area, int corner);
 static void run_guide(wb_rect_t* area);
+static void run_sprite(wb_rect_t* area);
+static void run_frame(wb_rect_t* area);
 static void heading(wb_rect_t* area, const char* text);
 static wb_rect_t line(wb_rect_t* area);
 static int choose_layer(wb_rect_t rect, const char* label, const char* shown, const char* none, int layer,
@@ -397,13 +400,55 @@ static void run_guide(wb_rect_t* area)
   heading(area, guides[project.mode][0]);
   for (int i = 1; i < 8 && guides[project.mode][i] != NULL; i++)
     ui_text(cut_top(area, 21), guides[project.mode][i], COLOUR_QUIET);
-  if (wb_sprite_layer_count(project.sprite) == 0) return;
+  if (wb_sprite_layer_count(project.sprite) > 0 || project_has_picture()) run_sprite(area);
+}
+
+static void run_sprite(wb_rect_t* area)
+{
   heading(area, "SPRITE");
   wb_rect_t row = line(area);
+  ui_text(cut_left(&row, 62), "Picture", COLOUR_QUIET);
+  char name[PATH_SIZE], old_name[PATH_SIZE];
+  project_get_picture_name(name);
+  snprintf(old_name, sizeof(old_name), "%s", name);
+  if (ui_text_field(row, "picture name", name, sizeof(name), "None") && strcmp(name, old_name) != 0)
+    project_name_picture(name);
+  ui_tip("The picture's file, as a path from the folder of the sprite's file");
+  if (wb_sprite_layer_count(project.sprite) == 0) return;
+  if (project.mode != MODE_CUT) run_frame(area);
+  row = line(area);
   ui_text(cut_left(&row, 110), "Saved scale", COLOUR_QUIET);
   const number_style_t style = {0.1f, 0.001f, 100000, 2, NULL};
   if (ui_number(row, "##saved scale", &project.file_scale, &style)) project_changed("Change scale");
   ui_tip("How large a game draws it at first, unless it sets a scale itself");
+}
+
+static void run_frame(wb_rect_t* area)
+{
+  wb_rect_t row = line(area);
+  ui_text(cut_left(&row, 62), "Frame", COLOUR_QUIET);
+  if (!frame_exists())
+  {
+    if (ui_button(row, ICON_PLUS, "Add a frame", BUTTON_NORMAL)) frame_add();
+    ui_tip("The area that is meant to be seen, and the size of saved pictures");
+    return;
+  }
+  if (ui_icon_button(cut_right(&row, 28), ICON_BIN, "Remove the frame", false))
+  {
+    frame_remove();
+    return;
+  }
+  row.size.width -= 4;
+  const wb_size_t old = wb_sprite_get_frame_size(project.sprite);
+  wb_size_t size = old;
+  const number_style_t style = {1, 1, 100000, 0, NULL};
+  wb_rect_t left = cut_left(&row, row.size.width / 2);
+  left.size.width -= 4;
+  const bool width_changed = ui_number(left, "##frame width", &size.width, &style);
+  ui_tip("Its width in pixels. This moves the right edge. You can also drag any edge on the canvas");
+  const bool height_changed = ui_number(row, "##frame height", &size.height, &style);
+  ui_tip("Its height in pixels. This moves the bottom edge. You can also drag any edge on the canvas");
+  if (width_changed || height_changed) frame_grow(0, 0, size.width - old.width, size.height - old.height);
 }
 
 // ---- Helpers ----

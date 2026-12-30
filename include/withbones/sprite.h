@@ -54,6 +54,10 @@ const char* wb_sprite_get_image_file(const wb_sprite_t* self);
 // The size of that image in pixels, which is what places in the file are measured in. The sprite
 // turns them into ratios, so it can be drawn with a larger or smaller copy.
 wb_size_t wb_sprite_get_image_size(const wb_sprite_t* self);
+// The part of the sprite's surroundings that is meant to be seen, such as the size of a picture of it. It is
+// in pixels of that image too, and its upper left corner is where the image's is. Both are 0 if the file does
+// not say. Nothing is moved, scaled or cut off to fit it.
+wb_size_t wb_sprite_get_frame_size(const wb_sprite_t* self);
 
 // ---- Choose what to draw. Nothing moves until the next draw ----
 
