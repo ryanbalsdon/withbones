@@ -76,6 +76,11 @@ bool ui_text_field(wb_rect_t rect, const char* label, char* text, int size, cons
 // Puts the cursor in the text field with this label, wherever it is next drawn.
 void ui_focus(const char* label);
 
+// Whether this is inside the area that is scrolled into view. Long lists can skip the rows that are not.
+bool ui_is_in_sight(wb_rect_t rect);
+
+// Whether the choices with this label are open. Nothing else needs the items.
+bool ui_choice_is_open(const char* label);
 // Opens a list of choices, and returns the one that was chosen or -1.
 int ui_choice(wb_rect_t rect, const char* label, const char* shown, const char* const* items, int count);
 int ui_menu_button(wb_rect_t rect, icon_t icon, const char* label, const char* const* items, int count);

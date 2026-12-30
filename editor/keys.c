@@ -12,28 +12,33 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../src/include/storage.h"
 
-enum { MOST_SELECTED = 4096 };
+typedef struct {
+  key_place_t place;
+  float time_before; // it was moved
+} selected_t;
 
 typedef struct {
   char layer[WB_NAME_SIZE];
   wb_keyframe_t keyframe;
 } copied_t;
 
+WB_DEFINE_ARRAY(selections, selected_t)
+WB_DEFINE_ARRAY(copies, copied_t)
+
 const char* const movement_names[WB_KEYFRAME_TYPE_COUNT] = {"Move", "Rotate", "Pivot", "Scale", "Alpha"};
 
 static const float same_time = 0.004f; // closer than this counts as the same
 
-static key_place_t selected[MOST_SELECTED];
-static float times_before[MOST_SELECTED];
-static int selected_count;
-static copied_t copied[MOST_SELECTED];
-static int copied_count;
+static selections_t selected; // in order of layer and then index, so that one can be found quickly
+static copies_t copied;
 
 static wb_vertex_t pose_at_start(int layer, wb_keyframe_type_t type);
 static void give_animation(int layer, const char* animation);
 static void free_name(const char* wanted, char name[WB_NAME_SIZE]);
 static void remove_key(int layer, int index);
+static int find_selected(int layer, int index);
 
 // ---- The pose ----
 
@@ -72,8 +77,10 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
   // Nothing moves until the first keyframe of its kind, and then it jumps there. Someone who
   // starts in the middle wants to get there from the pose they can see at the start.
   bool is_first = true;
-  for (int i = 0; i < keys_count(layer); i++)
-    is_first = is_first && keys_get(layer, i).type != (int)type;
+  int count;
+  const wb_keyframe_t* keys = keys_list(layer, &count);
+  for (int i = 0; i < count; i++)
+    is_first = is_first && keys[i].type != (int)type;
   if (is_first && key.time > same_time)
   {
     wb_vertex_t pose = pose_at_start(layer, type);
@@ -115,11 +122,10 @@ static wb_vertex_t pose_at_start(int layer, wb_keyframe_type_t type)
 
 int keys_find(const char* animation, int layer, wb_keyframe_type_t type, float time)
 {
-  for (int i = 0; i < wb_sprite_keyframe_count(project.sprite, animation, layer); i++)
-  {
-    wb_keyframe_t key = wb_sprite_get_keyframe(project.sprite, animation, layer, i);
-    if (key.type == (int)type && fabsf(key.time - time) < same_time) return i;
-  }
+  int count;
+  const wb_keyframe_t* keys = wb_sprite_list_keyframes(project.sprite, animation, layer, &count);
+  for (int i = 0; i < count; i++)
+    if (keys[i].type == (int)type && fabsf(keys[i].time - time) < same_time) return i;
   return -1;
 }
 
@@ -133,6 +139,11 @@ int keys_count(int layer)
   return wb_sprite_keyframe_count(project.sprite, project.animation, layer);
 }
 
+const wb_keyframe_t* keys_list(int layer, int* count)
+{
+  return wb_sprite_list_keyframes(project.sprite, project.animation, layer, count);
+}
+
 float keys_next_time(float time, int direction)
 {
   float best = INFINITY;
@@ -144,9 +155,11 @@ float keys_next_time(float time, int direction)
   }
   for (int layer = first; layer <= last; layer++)
   {
-    for (int i = 0; i < keys_count(layer); i++)
+    int count;
+    const wb_keyframe_t* keys = keys_list(layer, &count);
+    for (int i = 0; i < count; i++)
     {
-      float distance = (keys_get(layer, i).time - time) * direction;
+      float distance = (keys[i].time - time) * direction;
       if (distance > same_time && distance < best) best = distance;
     }
   }
@@ -157,86 +170,124 @@ float keys_next_time(float time, int direction)
 
 int keys_selected_count(void)
 {
-  return selected_count;
+  return selections_count(&selected);
 }
 
 key_place_t keys_selected(int i)
 {
-  return selected[i];
+  return selections_get(&selected, i).place;
 }
 
 bool keys_is_selected(int layer, int index)
 {
-  for (int i = 0; i < selected_count; i++)
-    if (selected[i].layer == layer && selected[i].index == index) return true;
-  return false;
+  int i = find_selected(layer, index);
+  if (i == keys_selected_count()) return false;
+  key_place_t place = keys_selected(i);
+  return place.layer == layer && place.index == index;
 }
 
 void keys_select(int layer, int index)
 {
-  if (selected_count == MOST_SELECTED || keys_is_selected(layer, index)) return;
-  selected[selected_count++] = (key_place_t){layer, index};
+  if (keys_is_selected(layer, index)) return;
+  selected_t added = {.place = {layer, index}};
+  if (!selections_insert(&selected, find_selected(layer, index), added))
+    project_say("There is not enough memory to select all of those");
 }
 
 void keys_unselect(int layer, int index)
 {
-  for (int i = 0; i < selected_count; i++)
-  {
-    if (selected[i].layer != layer || selected[i].index != index) continue;
-    selected[i] = selected[--selected_count];
-    return;
-  }
+  if (keys_is_selected(layer, index)) selections_remove(&selected, find_selected(layer, index));
 }
 
 void keys_select_all(void)
 {
   keys_forget_selection();
   for (int layer = 0; layer < wb_sprite_layer_count(project.sprite); layer++)
-    for (int i = 0; i < keys_count(layer); i++)
+  {
+    int count = keys_count(layer);
+    for (int i = 0; i < count; i++)
       keys_select(layer, i);
+  }
 }
 
 void keys_forget_selection(void)
 {
-  selected_count = 0;
+  selections_shrink_to(&selected, 0);
+}
+
+bool keys_share_easing(void)
+{
+  int count;
+  const wb_keyframe_t* keys = NULL;
+  wb_easing_t first = WB_EASING_IN_OUT_SINE;
+  for (int i = 0; i < keys_selected_count(); i++)
+  {
+    key_place_t place = keys_selected(i);
+    bool is_next_layer = i == 0 || place.layer != keys_selected(i - 1).layer;
+    if (is_next_layer) keys = keys_list(place.layer, &count);
+    if (i == 0) first = keys[place.index].easing;
+    if (keys[place.index].easing != first) return false;
+  }
+  return true;
+}
+
+// Where it is in the selection, or where it would be.
+static int find_selected(int layer, int index)
+{
+  int low = 0, high = keys_selected_count();
+  while (low < high)
+  {
+    int middle = (low + high) / 2;
+    key_place_t place = keys_selected(middle);
+    bool is_before = place.layer < layer || (place.layer == layer && place.index < index);
+    if (is_before) low = middle + 1;
+    if (!is_before) high = middle;
+  }
+  return low;
 }
 
 // ---- Change ----
 
 void keys_start_move(void)
 {
-  for (int i = 0; i < selected_count; i++)
-    times_before[i] = keys_get(selected[i].layer, selected[i].index).time;
+  for (int i = 0; i < keys_selected_count(); i++)
+  {
+    selected_t* one = selections_at(&selected, i);
+    one->time_before = keys_get(one->place.layer, one->place.index).time;
+  }
 }
 
 void keys_move(float seconds)
 {
   // All of them stop when the first one reaches an end, so they stay as far apart.
   float length = wb_sprite_get_animation_length(project.sprite, project.animation);
-  for (int i = 0; i < selected_count; i++)
+  for (int i = 0; i < keys_selected_count(); i++)
   {
-    if (times_before[i] + seconds < 0) seconds = -times_before[i];
-    if (times_before[i] + seconds > length) seconds = length - times_before[i];
+    float before = selections_get(&selected, i).time_before;
+    if (before + seconds < 0) seconds = -before;
+    if (before + seconds > length) seconds = length - before;
   }
-  for (int i = 0; i < selected_count; i++)
+  for (int i = 0; i < keys_selected_count(); i++)
   {
-    wb_keyframe_t key = keys_get(selected[i].layer, selected[i].index);
-    key.time = roundf((times_before[i] + seconds) * 10000) / 10000;
-    wb_sprite_set_keyframe(project.sprite, project.animation, selected[i].layer, selected[i].index, key);
+    selected_t one = selections_get(&selected, i);
+    wb_keyframe_t key = keys_get(one.place.layer, one.place.index);
+    key.time = roundf((one.time_before + seconds) * 10000) / 10000;
+    wb_sprite_set_keyframe(project.sprite, project.animation, one.place.layer, one.place.index, key);
   }
-  project_changed(selected_count == 1 ? "Move keyframe" : "Move keyframes");
+  project_changed(keys_selected_count() == 1 ? "Move keyframe" : "Move keyframes");
 }
 
 void keys_finish_move(void)
 {
-  for (int i = 0; i < selected_count; i++)
+  for (int i = 0; i < keys_selected_count(); i++)
   {
-    int layer = selected[i].layer;
-    wb_keyframe_t moved = keys_get(layer, selected[i].index);
+    int layer = keys_selected(i).layer;
+    wb_keyframe_t moved = keys_get(layer, keys_selected(i).index);
     for (int other = keys_count(layer) - 1; other >= 0; other--)
     {
       wb_keyframe_t key = keys_get(layer, other);
-      if (other == selected[i].index || key.type != moved.type || fabsf(key.time - moved.time) >= same_time)
+      if (other == keys_selected(i).index || key.type != moved.type ||
+          fabsf(key.time - moved.time) >= same_time)
         continue;
       if (!keys_is_selected(layer, other)) remove_key(layer, other);
     }
@@ -245,10 +296,13 @@ void keys_finish_move(void)
 
 void keys_remove_selected(void)
 {
-  if (selected_count == 0) return;
-  project_changed(selected_count == 1 ? "Delete keyframe" : "Delete keyframes");
-  while (selected_count > 0)
-    remove_key(selected[selected_count - 1].layer, selected[selected_count - 1].index);
+  if (keys_selected_count() == 0) return;
+  project_changed(keys_selected_count() == 1 ? "Delete keyframe" : "Delete keyframes");
+  while (keys_selected_count() > 0)
+  {
+    key_place_t last = keys_selected(keys_selected_count() - 1);
+    remove_key(last.layer, last.index);
+  }
 }
 
 void keys_remove(int layer, int index)
@@ -262,52 +316,65 @@ static void remove_key(int layer, int index)
 {
   wb_sprite_remove_keyframe(project.sprite, project.animation, layer, index);
   keys_unselect(layer, index);
-  for (int i = 0; i < selected_count; i++)
-    if (selected[i].layer == layer && selected[i].index > index) selected[i].index--;
+  int i = find_selected(layer, index);
+  while (i < keys_selected_count() && keys_selected(i).layer == layer)
+    selections_at(&selected, i++)->place.index--;
 }
 
 void keys_set_easing(wb_easing_t easing)
 {
-  for (int i = 0; i < selected_count; i++)
+  for (int i = 0; i < keys_selected_count(); i++)
   {
-    wb_keyframe_t key = keys_get(selected[i].layer, selected[i].index);
+    key_place_t place = keys_selected(i);
+    wb_keyframe_t key = keys_get(place.layer, place.index);
     key.easing = easing;
-    wb_sprite_set_keyframe(project.sprite, project.animation, selected[i].layer, selected[i].index, key);
+    wb_sprite_set_keyframe(project.sprite, project.animation, place.layer, place.index, key);
   }
   project_changed("Change easing");
 }
 
 void keys_copy(void)
 {
-  if (selected_count == 0) return;
-  copied_count = selected_count;
-  for (int i = 0; i < selected_count; i++)
+  int count = keys_selected_count();
+  if (count == 0) return;
+  copies_shrink_to(&copied, 0);
+  if (!copies_reserve(&copied, count))
   {
-    copied[i].keyframe = keys_get(selected[i].layer, selected[i].index);
-    snprintf(copied[i].layer, WB_NAME_SIZE, "%s", project_layer_name(selected[i].layer));
+    project_say("There is not enough memory to copy those");
+    return;
   }
-  project_say(copied_count == 1 ? "Copied 1 keyframe" : "Copied %d keyframes", copied_count);
+  for (int i = 0; i < count; i++)
+  {
+    key_place_t place = keys_selected(i);
+    copied_t copy = {.keyframe = keys_get(place.layer, place.index)};
+    snprintf(copy.layer, WB_NAME_SIZE, "%s", project_layer_name(place.layer));
+    copies_add(&copied, copy);
+  }
+  project_say(count == 1 ? "Copied 1 keyframe" : "Copied %d keyframes", count);
 }
 
 void keys_paste(void)
 {
   const char* animation = project.animation;
+  const int copied_count = copies_count(&copied);
   if (copied_count == 0 || animation[0] == '\0') return;
   float first = INFINITY, last = 0;
   bool is_one_layer = true;
   for (int i = 0; i < copied_count; i++)
   {
-    first = fminf(first, copied[i].keyframe.time);
-    is_one_layer = is_one_layer && strcmp(copied[i].layer, copied[0].layer) == 0;
+    const copied_t* copy = copies_at(&copied, i);
+    first = fminf(first, copy->keyframe.time);
+    is_one_layer = is_one_layer && strcmp(copy->layer, copies_at(&copied, 0)->layer) == 0;
   }
   keys_forget_selection();
   for (int i = 0; i < copied_count; i++)
   {
     // Keyframes from one layer can be pasted onto another. Otherwise each goes to its own.
-    int layer = wb_sprite_find_layer(project.sprite, copied[i].layer);
+    const copied_t* copy = copies_at(&copied, i);
+    int layer = wb_sprite_find_layer(project.sprite, copy->layer);
     if (is_one_layer && project.layer != WB_NO_LAYER) layer = project.layer;
     if (layer == WB_NO_LAYER) continue;
-    wb_keyframe_t key = copied[i].keyframe;
+    wb_keyframe_t key = copy->keyframe;
     key.time += project.time - first;
     last = fmaxf(last, key.time);
     give_animation(layer, animation);
@@ -333,13 +400,12 @@ void keys_match_ends(void)
   {
     for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
     {
-      int first = -1;
-      for (int i = 0; i < keys_count(layer); i++)
-        if (keys_get(layer, i).type == type &&
-            (first < 0 || keys_get(layer, i).time < keys_get(layer, first).time))
-          first = i;
+      int first = -1, key_count;
+      const wb_keyframe_t* keys = keys_list(layer, &key_count);
+      for (int i = 0; i < key_count; i++)
+        if (keys[i].type == type && (first < 0 || keys[i].time < keys[first].time)) first = i;
       if (first < 0) continue;
-      wb_keyframe_t key = keys_get(layer, first);
+      wb_keyframe_t key = keys[first];
       if (key.time > same_time)
       {
         // It has not moved yet at the start.
@@ -426,8 +492,12 @@ void keys_set_length(float seconds)
   // Keyframes past the end would never play, so it stops at the last one.
   float last = 0.05f;
   for (int layer = 0; layer < wb_sprite_layer_count(project.sprite); layer++)
-    for (int i = 0; i < keys_count(layer); i++)
-      last = fmaxf(last, keys_get(layer, i).time);
+  {
+    int count;
+    const wb_keyframe_t* keys = keys_list(layer, &count);
+    for (int i = 0; i < count; i++)
+      last = fmaxf(last, keys[i].time);
+  }
   if (seconds < last) project_say("It cannot end before its last keyframe, at %.2f s", last);
   seconds = fmaxf(seconds, last);
   wb_sprite_set_animation_length(project.sprite, project.animation, seconds);

@@ -181,6 +181,7 @@ dino.json: animation "walk": "lenght" does not belong here. These do: name, leng
 Linux it does not need a screen either. Every picture of a sprite has the same scale and place, so they
 can be compared. Both come from its layout, so an animation that moves far outside it is cut off.
 `--margin 2` leaves more room: twice the sprite's own size on each side.
+`--size 1440` saves a picture 1440 pixels wide and high, instead of 800.
 
 `--help` lists the options. `--help-skill` is for AI agents: it explains the whole file format and
 how to cut, lay out and animate a sprite well. It is also in [help_skill.md](viewer/help_skill.md),

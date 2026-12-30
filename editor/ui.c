@@ -14,20 +14,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../src/include/storage.h"
 #include "input.h"
 #include "rect.h"
 #include "theme.h"
 
 typedef unsigned int widget_id_t; // a number for a label. Zero is nothing
 
-enum {
-  MOST_WIDGETS = 1024,
-  MOST_NUMBERS = 8,
-  MOST_ITEMS = 128,
-  ITEM_SIZE = 64,
-  TYPING_SIZE = 256,
-  MOST_SCROLLS = 16
-};
+enum { MOST_WIDGETS = 1024, MOST_NUMBERS = 8, ITEM_SIZE = 64, TYPING_SIZE = 256, MOST_SCROLLS = 16 };
 #define ITEM_HEIGHT (ui_is_compact() ? 38 : 24)
 enum { DIVIDER_HEIGHT = 9 };
 
@@ -79,11 +73,16 @@ static struct {
   char wanted[ITEM_SIZE]; // the label from ui_focus
 } typing;
 
+typedef struct {
+  char text[ITEM_SIZE];
+} item_t;
+WB_DEFINE_ARRAY(items, item_t)
+
 static struct {
   widget_id_t id;
   wb_rect_t from; // the button that opened it
-  char items[MOST_ITEMS][ITEM_SIZE];
-  int count, choice;
+  items_t items;
+  int choice;
   double opened;
   bool was_refreshed; // by the button, which is still being drawn
 } menu;
@@ -593,6 +592,11 @@ static int next_letter(const char* text, int from, int step)
 
 // ---- Menus ----
 
+bool ui_choice_is_open(const char* label)
+{
+  return menu.id != 0 && menu.id == id_for(label);
+}
+
 int ui_choice(wb_rect_t rect, const char* label, const char* shown, const char* const* items, int count)
 {
   touch_t touch = ui_touch(label, rect);
@@ -624,9 +628,13 @@ static int open_menu_from(widget_id_t id, wb_rect_t rect, bool clicked, const ch
   if (menu.id != id) return -1;
   menu.was_refreshed = true;
   menu.from = rect;
-  menu.count = count < MOST_ITEMS ? count : MOST_ITEMS;
-  for (int i = 0; i < menu.count; i++)
-    snprintf(menu.items[i], ITEM_SIZE, "%s", items[i]);
+  items_shrink_to(&menu.items, 0);
+  for (int i = 0; i < count; i++)
+  {
+    item_t item;
+    snprintf(item.text, ITEM_SIZE, "%s", items[i]);
+    items_add(&menu.items, item);
+  }
   if (menu.choice < 0) return -1;
   menu.id = 0;
   return menu.choice;
@@ -647,11 +655,13 @@ static void run_menu(void)
     return;
   }
   float width = fmaxf(menu.from.size.width, 120);
-  for (int i = 0; i < menu.count; i++)
-    width = fmaxf(width, text_width(FONT_BODY, menu.items[i]) + 34);
   float items_height = 0;
-  for (int i = 0; i < menu.count; i++)
-    items_height += is_divider(menu.items[i]) ? DIVIDER_HEIGHT : ITEM_HEIGHT;
+  for (int i = 0; i < items_count(&menu.items); i++)
+  {
+    const char* item = items_at(&menu.items, i)->text;
+    width = fmaxf(width, text_width(FONT_BODY, item) + 34);
+    items_height += is_divider(item) ? DIVIDER_HEIGHT : ITEM_HEIGHT;
+  }
   float full_height = items_height + 10;
   float below = menu.from.origin.y - window.origin.y - 8, above = top_of(window) - top_of(menu.from) - 8;
   bool goes_up = below < full_height && above > below;
@@ -672,12 +682,14 @@ static void run_menu(void)
   wb_rect_t area =
       ui_start_scroll(wb_rect(rect.origin.x, rect.origin.y + 5, width, fmaxf(rect.size.height - 10, 0)),
                       "menu", items_height);
-  for (int i = 0; i < menu.count; i++)
+  for (int i = 0; i < items_count(&menu.items); i++)
   {
-    char label[ITEM_SIZE + 8];
-    snprintf(label, sizeof(label), "%s##%d", menu.items[i], i);
-    wb_rect_t row = cut_top(&area, is_divider(menu.items[i]) ? DIVIDER_HEIGHT : ITEM_HEIGHT);
-    if (is_divider(menu.items[i]))
+    const char* item = items_at(&menu.items, i)->text;
+    wb_rect_t row = cut_top(&area, is_divider(item) ? DIVIDER_HEIGHT : ITEM_HEIGHT);
+    if (!ui_is_in_sight(row)) continue;
+    char label[ITEM_SIZE + 16];
+    snprintf(label, sizeof(label), "%s##%d", item, i);
+    if (is_divider(item))
     {
       draw_rect(wb_rect(row.origin.x + 8, centre_of(row).y, row.size.width - 16, 1), COLOUR_FAINT);
       continue;
@@ -686,7 +698,7 @@ static void run_menu(void)
     if (touch.hover > 0.01f)
       skin_plate(PLATE_FLAT, wb_rect(row.origin.x + 4, row.origin.y, row.size.width - 8, row.size.height),
                  faded(COLOUR_ACCENT, touch.hover), 0, 0);
-    draw_text_in(FONT_BODY, menu.items[i],
+    draw_text_in(FONT_BODY, item,
                  wb_rect(row.origin.x + 14, row.origin.y, row.size.width - 20, row.size.height), ALIGN_LEFT,
                  COLOUR_TEXT);
     if (touch.over) cursor = CURSOR_HAND;
@@ -780,6 +792,11 @@ void ui_scroll_to(const char* label, float top, float height)
   scroll_t* scroll = scroll_for(id_for(label));
   if (top < scroll->offset) scroll->offset = top;
   if (top + height > scroll->offset + scroll->height) scroll->offset = top + height - scroll->height;
+}
+
+bool ui_is_in_sight(wb_rect_t rect)
+{
+  return top_of(rect) > visible.origin.y && rect.origin.y < top_of(visible);
 }
 
 bool ui_takes_scroll(const char* label, wb_rect_t rect)

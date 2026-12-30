@@ -172,6 +172,17 @@ int wb_sprite_keyframe_count(const wb_sprite_t* self, const char* animation, int
   return wb_animation_keyframes_end(found) - wb_animation_first_keyframe(found);
 }
 
+const wb_keyframe_t* wb_sprite_list_keyframes(const wb_sprite_t* self, const char* animation, int layer,
+                                              int* count)
+{
+  *count = 0;
+  const wb_animation_t* found = wb_animations_find(&self->animations, animation, layer);
+  if (found == NULL) return NULL;
+  int first = wb_animation_first_keyframe(found);
+  *count = wb_animation_keyframes_end(found) - first;
+  return *count > 0 ? wb_keyframes_at(&self->keyframes, first) : NULL;
+}
+
 wb_keyframe_t wb_sprite_get_keyframe(const wb_sprite_t* self, const char* animation, int layer, int index)
 {
   const wb_animation_t* found = wb_animations_find(&self->animations, animation, layer);

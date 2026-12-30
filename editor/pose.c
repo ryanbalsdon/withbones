@@ -53,7 +53,7 @@ static void rotate(void);
 static void scale(void);
 static void move_pivot(wb_point_t distance);
 static handle_t handle_at_mouse(void);
-static bool is_solid_at_mouse(int layer);
+static bool is_visible_at_mouse(int layer);
 static wb_matrix_t parent_bone(int layer);
 static wb_vertex_t movement_of(int layer, wb_keyframe_type_t type);
 static float angle_at_mouse(wb_point_t pivot);
@@ -391,7 +391,8 @@ static void move(wb_point_t distance)
                                 start.y + roundf(distance.y * steps) / steps);
   set(WB_KEYFRAME_TYPE_TRANSLATION, to);
   char note[48];
-  snprintf(note, sizeof(note), "%.1f, %.1f", to.x * project_pixels(), to.y * project_pixels());
+  wb_point_t pixels = project_distance_to_pixels(wb_point(to.x, to.y));
+  snprintf(note, sizeof(note), "%.1f, %.1f", pixels.x, pixels.y);
   canvas_show_note(note);
 }
 
@@ -548,7 +549,7 @@ int pose_layer_at_mouse(bool behind)
     selected_order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, project.layer));
   for (int i = 0; i < count; i++)
   {
-    if (!is_solid_at_mouse(i)) continue;
+    if (!is_visible_at_mouse(i)) continue;
     int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i));
     // Later layers with the same number are drawn over earlier ones.
     if (front == WB_NO_LAYER || order >= front_order)
@@ -566,11 +567,14 @@ int pose_layer_at_mouse(bool behind)
   return behind && next != WB_NO_LAYER ? next : front;
 }
 
-// Whether the layer shows any colour there, and not only its outline.
-static bool is_solid_at_mouse(int layer)
+// Whether the layer can be seen there. Its empty parts cannot, and neither can a very faint one, such as
+// a tint over the whole sprite.
+static bool is_visible_at_mouse(int layer)
 {
+  const float faintest = 0.1f;
   if (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, layer)) || project_is_bone(layer)) return false;
-  if (movement_of(layer, WB_KEYFRAME_TYPE_ALPHA).x == 0) return false;
+  float alpha = movement_of(layer, WB_KEYFRAME_TYPE_ALPHA).x;
+  if (alpha < faintest) return false;
   static const int triangles[2][3] = {{0, 1, 3}, {0, 3, 2}};
   wb_image_t image = wb_texture_get_image(project.texture);
   wb_point_t corners[4];
@@ -591,7 +595,7 @@ static bool is_solid_at_mouse(int layer)
     }
     int x = place.x * image.width, y = (1 - place.y) * image.height;
     if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue;
-    if (image.pixels[(y * image.width + x) * 4 + 3] > 25) return true;
+    if (image.pixels[(y * image.width + x) * 4 + 3] / 255.0f * alpha >= faintest) return true;
   }
   return false;
 }

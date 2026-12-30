@@ -144,6 +144,26 @@ static void test_keyframes_can_be_changed_and_removed(void)
   TEST_ASSERT_EQUAL_FLOAT(4, walk_at_start("hand"));
 }
 
+static void test_keyframes_can_be_listed(void)
+{
+  add_key("walk", "body", WB_KEYFRAME_TYPE_TRANSLATION, 1, 50);
+  int count;
+  const wb_keyframe_t* keys = wb_sprite_list_keyframes(sprite, "walk", find("body"), &count);
+  TEST_ASSERT_EQUAL_INT(2, count);
+  TEST_ASSERT_EQUAL_FLOAT(50, keys[1].x);
+  // The next layer's are its own.
+  keys = wb_sprite_list_keyframes(sprite, "walk", find("arm"), &count);
+  TEST_ASSERT_EQUAL_INT(1, count);
+  TEST_ASSERT_EQUAL_FLOAT(2, keys[0].x);
+
+  wb_sprite_add_animation(sprite, "run", "arm");
+  TEST_ASSERT_NULL(wb_sprite_list_keyframes(sprite, "run", find("arm"), &count));
+  TEST_ASSERT_EQUAL_INT(0, count);
+  count = 9;
+  TEST_ASSERT_NULL(wb_sprite_list_keyframes(sprite, "fly", 0, &count));
+  TEST_ASSERT_EQUAL_INT(0, count);
+}
+
 static void test_a_layer_knows_which_animations_it_has(void)
 {
   wb_sprite_add_animation(sprite, "run", "leg");
@@ -271,6 +291,7 @@ int main(void)
   RUN_TEST(test_names_stay_unique);
   RUN_TEST(test_removing_an_animation_keeps_the_others);
   RUN_TEST(test_keyframes_can_be_changed_and_removed);
+  RUN_TEST(test_keyframes_can_be_listed);
   RUN_TEST(test_a_layer_knows_which_animations_it_has);
   RUN_TEST(test_missing_animations_are_empty);
   RUN_TEST(test_outlines_match_what_is_drawn);

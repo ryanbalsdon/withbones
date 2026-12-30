@@ -46,6 +46,7 @@ static char* to_text(void);
 static bool open_text(const char* text, const char* name);
 static bool load_text(const char* text);
 static void measure_in_picture(void);
+static bool has_cut_layers(void);
 static void forget_picture(void);
 static void find_picture_for(const char* path);
 static void name_picture_from(const char* path);
@@ -66,16 +67,38 @@ bool project_has_picture(void)
   return wb_texture_get_image(project.texture).pixels != NULL;
 }
 
-float project_picture_width(void)
+// ---- Places ----
+
+float project_picture_height(void)
 {
   if (!project_has_picture()) return 1;
   wb_image_t image = wb_texture_get_image(project.texture);
-  return (float)image.width / image.height;
+  return (float)image.height / image.width;
 }
 
 float project_pixels(void)
 {
-  return project_has_picture() ? wb_texture_get_image(project.texture).height : 100;
+  return wb_sprite_get_image_size(project.sprite).width;
+}
+
+wb_point_t project_place_to_pixels(wb_point_t place)
+{
+  return wb_point(place.x * project_pixels(), (project_picture_height() - place.y) * project_pixels());
+}
+
+wb_point_t project_place_from_pixels(wb_point_t pixels)
+{
+  return wb_point(pixels.x / project_pixels(), project_picture_height() - pixels.y / project_pixels());
+}
+
+wb_point_t project_distance_to_pixels(wb_point_t distance)
+{
+  return wb_point(distance.x * project_pixels(), -distance.y * project_pixels());
+}
+
+wb_point_t project_distance_from_pixels(wb_point_t pixels)
+{
+  return wb_point(pixels.x / project_pixels(), -pixels.y / project_pixels());
 }
 
 // ---- Files ----
@@ -90,6 +113,7 @@ void project_new(void)
                         .layer = WB_NO_LAYER,
                         .shows_ghosts = project.shows_ghosts};
   wb_sprite_set_scale(project.sprite, 1);
+  wb_sprite_set_image_size(project.sprite, wb_size(100, 100)); // until there is a picture to measure
   message[0] = '\0';
   start_history();
 }
@@ -159,23 +183,29 @@ bool project_open_picture(const char* path)
   snprintf(project.picture_path, PATH_SIZE, "%s", path);
   message[0] = '\0'; // it could have been asking for this
 
-  if (wb_sprite_layer_count(project.sprite) == 0)
-  {
-    project.mode = MODE_CUT;
-    measure_in_picture();
-  }
+  bool is_empty = wb_sprite_layer_count(project.sprite) == 0;
+  if (is_empty) project.mode = MODE_CUT;
+  measure_in_picture();
+  bool is_untouched = is_empty && step_count == 1 && !has_changed;
+  if (is_untouched) start_history(); // so that there is nothing to undo or save yet
+  if (!is_untouched && !has_cut_layers()) project_changed("Open a picture");
   return true;
 }
 
-// A new sprite measures in the pixels of its first picture. After that the numbers in its file stay
-// as they are, so that the same picture can be used at any size.
+// Until something is cut from it, a sprite measures in the pixels of its picture. After that the numbers
+// in its file stay as they are, so that the same picture can be used at any size.
 static void measure_in_picture(void)
 {
+  if (!project_has_picture() || has_cut_layers()) return;
   wb_image_t image = wb_texture_get_image(project.texture);
   wb_sprite_set_image_size(project.sprite, wb_size(image.width, image.height));
-  bool is_untouched = step_count == 1 && !has_changed;
-  if (is_untouched) start_history(); // so that there is nothing to undo or save yet
-  if (!is_untouched) project_changed("Open a picture");
+}
+
+static bool has_cut_layers(void)
+{
+  for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
+    if (!project_is_bone(i)) return true;
+  return false;
 }
 
 bool project_save(const char* path)
@@ -317,6 +347,7 @@ void project_redo(void)
 static void go_to(int step, const step_t* view)
 {
   if (!load_text(steps[step].text)) return;
+  measure_in_picture(); // that step may be from before the picture was opened
   current_step = step;
   has_changed = false;
   project.is_playing = false;

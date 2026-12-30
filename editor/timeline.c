@@ -10,6 +10,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "../src/include/storage.h"
 #include "canvas.h"
 #include "geometry.h"
 #include "input.h"
@@ -31,6 +32,7 @@ typedef struct {
   int lane;     // a kind of movement, or NO_LANE for all of them
   float middle; // of its height, on the screen
 } row_t;
+WB_DEFINE_ARRAY(row_list, row_t)
 
 // The lanes are in the order of the tools. Alpha has none.
 static const wb_keyframe_type_t lanes[WB_KEYFRAME_TYPE_COUNT] = {
@@ -58,12 +60,13 @@ static void run_compact_bar(wb_rect_t area);
 static void run_animations(wb_rect_t area);
 static void run_ruler(wb_rect_t area);
 static void run_rows(wb_rect_t area);
+static bool is_in_sight(row_t row);
 static void draw_row(row_t row, wb_rect_t names);
 static void draw_markers(row_t row, key_place_t hovered);
 static bool find_marker(const row_t* rows, int count, key_place_t* found);
 static void press_marker(key_place_t place, bool is_summary);
 static void continue_drag(const row_t* rows, int count, float top);
-static float place_marker(row_t row, int layer, int index);
+static float place_marker(row_t row, const wb_keyframe_t* keys, int count, int index);
 static int rows_below(int layer);
 static float x_of(float time);
 static float time_at(float x);
@@ -341,10 +344,11 @@ static void run_ruler(wb_rect_t area)
 
 static void run_rows(wb_rect_t area)
 {
-  enum { MOST_ROWS = 1100 };
-  static row_t rows[MOST_ROWS];
+  static row_list_t list; // kept from one frame to the next, so that it seldom needs more memory
   static int last_layer = WB_NO_LAYER;
-  int layers = wb_sprite_layer_count(project.sprite), count = 0;
+  const int layers = wb_sprite_layer_count(project.sprite);
+  row_list_shrink_to(&list, 0);
+  if (!row_list_reserve(&list, 1 + layers + WB_KEYFRAME_TYPE_COUNT)) return;
   float height = (layers + 1) * ROW_HEIGHT + rows_below(layers) * LANE_HEIGHT + 8;
   if (project.layer != last_layer && project.layer != WB_NO_LAYER)
     ui_scroll_to("timeline rows", (project.layer + 1) * ROW_HEIGHT,
@@ -354,18 +358,20 @@ static void run_rows(wb_rect_t area)
   wb_rect_t content = ui_start_scroll(area, "timeline rows", height);
   const float top = top_of(content);
   float y = top;
-  rows[count++] = (row_t){ALL_LAYERS, NO_LANE, y - ROW_HEIGHT / 2.0f};
+  row_list_add(&list, (row_t){ALL_LAYERS, NO_LANE, y - ROW_HEIGHT / 2.0f});
   y -= ROW_HEIGHT;
-  for (int layer = 0; layer < layers && count + 1 + WB_KEYFRAME_TYPE_COUNT <= MOST_ROWS; layer++)
+  for (int layer = 0; layer < layers; layer++)
   {
-    rows[count++] = (row_t){layer, NO_LANE, y - ROW_HEIGHT / 2.0f};
+    row_list_add(&list, (row_t){layer, NO_LANE, y - ROW_HEIGHT / 2.0f});
     y -= ROW_HEIGHT;
     for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT && layer == project.layer; i++)
     {
-      rows[count++] = (row_t){layer, lanes[i], y - LANE_HEIGHT / 2.0f};
+      row_list_add(&list, (row_t){layer, lanes[i], y - LANE_HEIGHT / 2.0f});
       y -= LANE_HEIGHT;
     }
   }
+  const row_t* rows = row_list_at(&list, 0);
+  const int count = row_list_count(&list);
 
   wb_rect_t whole = wb_rect(times.origin.x - 8, area.origin.y, times.size.width + 8, area.size.height);
   touch_t touch = ui_touch("keyframes", whole);
@@ -397,14 +403,14 @@ static void run_rows(wb_rect_t area)
 
   wb_rect_t names = wb_rect(area.origin.x, area.origin.y, NAMES_WIDTH - 10, area.size.height);
   for (int i = 0; i < count; i++)
-    draw_row(rows[i], names);
+    if (is_in_sight(rows[i])) draw_row(rows[i], names);
   // Nothing plays after the end.
   float end = x_of(length);
   draw_rect(wb_rect(end, area.origin.y, fmaxf(right_of(area) - end, 0), area.size.height),
             faded(COLOUR_EDGE, 0.45f));
   wb_rect_t clip = draw_clip(whole);
   for (int i = 0; i < count; i++)
-    draw_markers(rows[i], hovered);
+    if (is_in_sight(rows[i])) draw_markers(rows[i], hovered);
   if (drag == DRAG_BOX && touch.held && has_moved)
   {
     float start = top - box_top;
@@ -416,6 +422,12 @@ static void run_rows(wb_rect_t area)
   if (touch.released && drag == DRAG_KEYS && has_moved) keys_finish_move();
   if (!touch.held || touch.released) drag = DRAG_NOTHING;
   ui_finish_scroll();
+}
+
+// Most rows of a large sprite are scrolled out of sight.
+static bool is_in_sight(row_t row)
+{
+  return ui_is_in_sight(rect_around(wb_point(times.origin.x, row.middle), ROW_HEIGHT, ROW_HEIGHT));
 }
 
 static void draw_row(row_t row, wb_rect_t names)
@@ -455,12 +467,14 @@ static void draw_markers(row_t row, key_place_t hovered)
   int last = row.layer == ALL_LAYERS ? wb_sprite_layer_count(project.sprite) - 1 : row.layer;
   for (int layer = first; layer <= last; layer++)
   {
-    for (int i = 0; i < keys_count(layer); i++)
+    int count;
+    const wb_keyframe_t* keys = keys_list(layer, &count);
+    for (int i = 0; i < count; i++)
     {
-      wb_keyframe_t key = keys_get(layer, i);
+      wb_keyframe_t key = keys[i];
       if (row.lane != NO_LANE && key.type != row.lane) continue;
       if (key.time < first_time - 0.2f || key.type < 0 || key.type >= WB_KEYFRAME_TYPE_COUNT) continue;
-      wb_point_t place = wb_point(x_of(key.time), place_marker(row, layer, i));
+      wb_point_t place = wb_point(x_of(key.time), place_marker(row, keys, count, i));
       bool is_selected = keys_is_selected(layer, i);
       if (row.layer == ALL_LAYERS)
       {
@@ -476,18 +490,22 @@ static void draw_markers(row_t row, key_place_t hovered)
 }
 
 // How high to draw a marker. Those at the same time in one row are spread out.
-static float place_marker(row_t row, int layer, int index)
+static float place_marker(row_t row, const wb_keyframe_t* keys, int count, int index)
 {
   if (row.lane != NO_LANE || row.layer == ALL_LAYERS) return row.middle;
-  wb_keyframe_t key = keys_get(layer, index);
-  int count = 0, place = 0;
+  bool is_there[WB_KEYFRAME_TYPE_COUNT] = {0};
+  for (int i = 0; i < count; i++)
+  {
+    bool is_known = keys[i].type >= 0 && keys[i].type < WB_KEYFRAME_TYPE_COUNT;
+    if (is_known && fabsf(keys[i].time - keys[index].time) < 0.004f) is_there[keys[i].type] = true;
+  }
+  int markers = 0, place = 0;
   for (int i = 0; i < WB_KEYFRAME_TYPE_COUNT; i++)
   {
-    if (keys_find(project.animation, layer, lanes[i], key.time) < 0) continue;
-    if ((int)lanes[i] == key.type) place = count;
-    count++;
+    if ((int)lanes[i] == keys[index].type) place = markers;
+    if (is_there[lanes[i]]) markers++;
   }
-  return row.middle + ((count - 1) / 2.0f - place) * 5;
+  return row.middle + ((markers - 1) / 2.0f - place) * 5;
 }
 
 // ---- Use the markers ----
@@ -503,12 +521,14 @@ static bool find_marker(const row_t* rows, int count, key_place_t* found)
     int last = rows[i].layer == ALL_LAYERS ? wb_sprite_layer_count(project.sprite) - 1 : rows[i].layer;
     for (int layer = first; layer <= last; layer++)
     {
-      for (int j = 0; j < keys_count(layer); j++)
+      int key_count;
+      const wb_keyframe_t* keys = keys_list(layer, &key_count);
+      for (int j = 0; j < key_count; j++)
       {
-        wb_keyframe_t key = keys_get(layer, j);
+        wb_keyframe_t key = keys[j];
         if (rows[i].lane != NO_LANE && key.type != rows[i].lane) continue;
-        float distance =
-            hypotf(x_of(key.time) - input.mouse.x, (place_marker(rows[i], layer, j) - input.mouse.y) * 0.6f);
+        float height = place_marker(rows[i], keys, key_count, j);
+        float distance = hypotf(x_of(key.time) - input.mouse.x, (height - input.mouse.y) * 0.6f);
         if (distance >= best) continue;
         best = distance;
         *found = (key_place_t){layer, j};
@@ -529,8 +549,12 @@ static void press_marker(key_place_t place, bool is_summary)
   else
     keys_select(place.layer, place.index);
   for (int layer = 0; layer < wb_sprite_layer_count(project.sprite) && is_summary; layer++)
-    for (int i = 0; i < keys_count(layer); i++)
-      if (fabsf(keys_get(layer, i).time - key.time) < 0.004f) keys_select(layer, i);
+  {
+    int count;
+    const wb_keyframe_t* keys = keys_list(layer, &count);
+    for (int i = 0; i < count; i++)
+      if (fabsf(keys[i].time - key.time) < 0.004f) keys_select(layer, i);
+  }
   if (!is_summary) project_select(place.layer);
   if (!is_summary) pose_choose_tool(key.type);
   project.is_playing = false;
@@ -563,11 +587,14 @@ static void continue_drag(const row_t* rows, int count, float top)
   float low = fminf(top - box_top, input.mouse.y), high = fmaxf(top - box_top, input.mouse.y);
   for (int i = 0; i < count; i++)
   {
-    for (int j = 0; rows[i].layer >= 0 && j < keys_count(rows[i].layer); j++)
+    if (rows[i].layer == ALL_LAYERS) continue;
+    int key_count;
+    const wb_keyframe_t* keys = keys_list(rows[i].layer, &key_count);
+    for (int j = 0; j < key_count; j++)
     {
-      wb_keyframe_t key = keys_get(rows[i].layer, j);
+      wb_keyframe_t key = keys[j];
       if (rows[i].lane != NO_LANE && key.type != rows[i].lane) continue;
-      float x = x_of(key.time), y = place_marker(rows[i], rows[i].layer, j);
+      float x = x_of(key.time), y = place_marker(rows[i], keys, key_count, j);
       if (x >= left && x <= right && y >= low && y <= high) keys_select(rows[i].layer, j);
     }
   }

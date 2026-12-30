@@ -21,12 +21,12 @@ what is wrong before the next one.
 
 - `--info` says what is wrong and where, or lists the animations, the tree of layers and the order they
   are drawn in.
-- `--save` writes a PNG 800 pixels wide and high, with a transparent background. Every picture of a
-  sprite has the same scale and place, which come from its layout. There is room around it, but anything
-  that moves far outside is cut off. `--margin 2` leaves twice the sprite's size on each side, instead
-  of 0.35. Use the same margin for pictures that you compare.
-- Several times save numbered pictures: pose-1.png, pose-2.png and pose-3.png. With 10 or more the
-  numbers start at 01, and with 100 or more at 001.
+- `--save` writes a PNG with a transparent background, 800 pixels wide and high unless `--size 1440` or
+  another size is given. Every picture of a sprite has the same scale and place, which come from the
+  corners of its layers in the layout, even where those are transparent. Anything that moves far outside
+  is cut off. `--margin 2` leaves twice the sprite's size on each side, instead of 0.35. Use the same
+  margin for pictures that you compare.
+- Several times save numbered pictures, such as pose-1.png to pose-3.png, or pose-01.png to pose-12.png.
 - Always use one of these. Without them it opens a window and waits for a person to close it.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
 
@@ -48,8 +48,8 @@ Start from the size the sprite will have on the screen, because it decides what 
 
 - Sketch the most extreme pose first. It shows what gets uncovered, what has to stretch, and which
   points must stay together, such as a wrist and a cuff.
-- Do not make a bone whose end moves less than about 2 pixels. A finger 4 pixels long that turns
-  15 degrees moves 1, and nobody will see it. Turn it further, or leave it in its parent's piece.
+- Do not make a bone whose end moves less than about 2 pixels. Turn it further, or leave it in its
+  parent's piece.
 - Prefer a few long bones that move clearly, such as a scarf or a sword, to many small ones.
 - Keep things that always move together in one piece, such as a hand and the sword it holds.
 - To keep a hand or foot on something that moves apart from the body, or stays still, make the
@@ -121,8 +121,9 @@ A layer needs a `name`. The rest is optional:
 ## Cut: where each layer is in the image
 
 - `cut`: the left, top, right and bottom of the layer's box in the image.
-- `shape`: the box to draw it at, if that is not the same. Use it only to correct a part that was
-  drawn at the wrong size or the wrong way round.
+- `shape`: the box to draw it at, if that is not the same. Use it to correct a part that was drawn
+  at the wrong size or the wrong way round, or to join strips that are apart in the image.
+  Cut those half a pixel inside the edges that join, or a faint line shows between them.
 
 Each can be four corners instead, in this order: lower left, lower right, upper left, upper right.
 For example, `[[10, 90], [40, 95], [12, 20], [38, 22]]`. They do not have to make a rectangle.
@@ -134,6 +135,7 @@ the natural parent, such as hips that carry the torso and both legs. `--info` ma
 - Measure each part's box in the image instead of guessing. Ignore nearly transparent pixels, since
   a few stray ones can make the box far too large, but leave room for soft edges.
 - Include the whole part and nothing else. A layer shows everything inside its corners.
+- Two layers can cut the same place, such as a window sill drawn again in front of a character.
 
 ## Lay out: put the layers together
 
@@ -167,9 +169,11 @@ follow the other's bone:
 
 - `follows`: the layer that each corner moves with, instead of its own. That can be any other layer.
   Its own layer's translation and rotation no longer move the corner. It does not snap to the other
-  layer, so to stay joined it has to be at the same place in the image as that layer's corner.
+  layer, so to stay joined it has to be at the same place as that layer's corner, in the image or in
+  their `shape`s.
 - `halfway`: the same, but puts the corner between the two bones. To share the bend, make the calf's
-  upper corners go halfway to the thigh, and the thigh's lower ones halfway to the calf.
+  upper corners go halfway to the thigh, and the thigh's lower ones halfway to the calf. A strip
+  between two others needs all four corners halfway, two to each neighbour.
 
 The two pieces can have different parents. For an arm that holds a moving object, make the upper arm
 a child of the torso and the forearm a child of the object, and join them at the elbow.
@@ -213,6 +217,7 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
   it is invisible.
 - To swap two drawings at once, change both alphas in keyframes at the same time, and give every one of
   them the easing `"hold"`. That also works for any other sudden change.
+- When a character turns around, do not put its front view under the part that shrinks.
 - Overlapping layers show through each other while they are half faded, so fade a whole character
   quickly.
 - To move the whole sprite, such as for a jump, animate the layer that has all the others below it.
@@ -224,8 +229,7 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
 - Save a pose at each different keyframe time and also between them, where fast movements and wide
   bends go wrong. Look for gaps, seams, and parts that turn the wrong way or around the wrong place.
 - Look at the pictures over a bright colour, because dark hides gaps.
-- When one part passes another, such as a tongue between teeth, save the moment when they cross. If it
-  is wrong, compare it with the drawing order.
+- When one part passes another, such as a tongue between teeth, save the moment when they cross.
 - Look at every joint at its widest turn. A pivot in the wrong place may not show in the layout.
 - For a loop, compare a time just before the end with time 0. The length itself shows time 0 again.
 - Shrink the pictures to the real size, because `--save` usually enlarges the sprite. If two poses

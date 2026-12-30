@@ -49,7 +49,10 @@ void layers_panel_run(wb_rect_t area)
   int target = WB_NO_LAYER;
   wb_rect_t rows = ui_start_scroll(area, "layers", count * ROW_HEIGHT + 30);
   for (int i = 0; i < count; i++)
-    run_row(cut_top(&rows, ROW_HEIGHT), i, &target);
+  {
+    wb_rect_t row = cut_top(&rows, ROW_HEIGHT);
+    if (ui_is_in_sight(row)) run_row(row, i, &target);
+  }
   ui_finish_scroll();
   if (dragged != WB_NO_LAYER) finish_move(target, rect_contains(area, input.mouse));
 }

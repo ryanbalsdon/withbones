@@ -30,6 +30,7 @@ typedef struct {
   float* times;               // in seconds, or NULL if none are given
   int time_count;
   float margin; // see poses_t
+  int size;     // of a saved picture in pixels, or 0 if it is not given
   bool info, help, help_skill;
 } options_t;
 
@@ -38,6 +39,7 @@ static bool check_options(const options_t* options);
 static bool replaces_own_file(const options_t* options);
 static bool read_times(const char* text, options_t* options);
 static bool read_margin(const char* text, options_t* options);
+static bool read_size(const char* text, options_t* options);
 static wb_sprite_t* load_sprite(const char* path);
 static bool find_image(const wb_sprite_t* sprite, options_t* options);
 static bool has_animation(const wb_sprite_t* sprite, const char* name);
@@ -60,7 +62,8 @@ int main(int count, char** arguments)
   const poses_t poses = {.animation = options.animation,
                          .times = has_times ? options.times : &start,
                          .count = has_times ? options.time_count : 1,
-                         .margin = options.margin};
+                         .margin = options.margin,
+                         .size = options.size > 0 ? options.size : 800};
   bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
   if (worked && !options.info) worked = find_image(sprite, &options);
   if (worked && options.info)
@@ -88,7 +91,8 @@ static bool read_options(int count, char** arguments, options_t* options)
     else if (strcmp(argument, "--help-skill") == 0)
       options->help_skill = true;
     else if (strcmp(argument, "--animation") == 0 || strcmp(argument, "--time") == 0 ||
-             strcmp(argument, "--margin") == 0 || strcmp(argument, "--save") == 0)
+             strcmp(argument, "--margin") == 0 || strcmp(argument, "--save") == 0 ||
+             strcmp(argument, "--size") == 0)
     {
       if (value == NULL)
       {
@@ -99,6 +103,7 @@ static bool read_options(int count, char** arguments, options_t* options)
       if (strcmp(argument, "--save") == 0) options->save = value;
       if (strcmp(argument, "--time") == 0 && !read_times(value, options)) return false;
       if (strcmp(argument, "--margin") == 0 && !read_margin(value, options)) return false;
+      if (strcmp(argument, "--size") == 0 && !read_size(value, options)) return false;
       i++;
     }
     else if (argument[0] == '-')
@@ -130,6 +135,8 @@ static bool check_options(const options_t* options)
     problem = "--time needs an --animation. Nothing moves without one.";
   else if (options->time_count > 1 && options->save == NULL)
     problem = "Several times need --save. A window shows one.";
+  else if (options->size > 0 && options->save == NULL)
+    problem = "--size needs --save. A window can be resized by hand.";
   if (problem == NULL) return true;
   fprintf(stderr, "%s See --help.\n", problem);
   return false;
@@ -185,6 +192,21 @@ static bool read_margin(const char* text, options_t* options)
   if (end != text && *end == '\0' && isfinite(options->margin) && options->margin >= 0) return true;
   fprintf(stderr, "--margin should be a number from 0, such as 0.35 or 2, not \"%s\".\n", text);
   return false;
+}
+
+static bool read_size(const char* text, options_t* options)
+{
+  const long most = 16384; // what most graphics cards can draw at once
+  char* end;
+  long size = strtol(text, &end, 10);
+  if (end == text || *end != '\0' || size < 1 || size > most)
+  {
+    fprintf(stderr, "--size should be a whole number of pixels from 1 to %ld, such as 1440, not \"%s\".\n",
+            most, text);
+    return false;
+  }
+  options->size = size;
+  return true;
 }
 
 // ---- The sprite ----

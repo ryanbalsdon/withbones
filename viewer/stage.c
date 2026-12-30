@@ -25,7 +25,7 @@
 #include "../vendor/stb/stb_image_write.h"
 #pragma GCC diagnostic pop
 
-enum { PICTURE_SIZE = 800, WINDOW_WIDTH = 400, WINDOW_HEIGHT = 300 };
+enum { WINDOW_WIDTH = 400, WINDOW_HEIGHT = 300 };
 enum { HOLD_SECONDS = 1 };
 enum { LOGO_MARGIN = 20 };
 
@@ -38,8 +38,8 @@ static float margin; // see poses_t
 static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
 
-static bool save_picture(wb_sprite_t* sprite, float time, const char* path);
-static bool open_hidden(void);
+static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path);
+static bool open_hidden(int size);
 static bool open_window(int width, int height, bool is_visible);
 static void close_window(void);
 static bool load_image(const char* path);
@@ -48,15 +48,15 @@ static bool find_bounds(wb_sprite_t* sprite);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
 static void draw_logo(wb_size_t size);
-static bool save_pixels(const char* path);
+static bool save_pixels(int size, const char* path);
 
 // ---- Save pictures ----
 
 bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, const char* save)
 {
-  if (!open_hidden())
+  if (!open_hidden(poses.size))
   {
-    fprintf(stderr, "Cannot start OpenGL, which draws the pictures\n");
+    fprintf(stderr, "Cannot start OpenGL to draw %d pixels wide and high\n", poses.size);
     return false;
   }
   margin = poses.margin;
@@ -67,7 +67,7 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
     char path[MOST_PATH];
     worked = file_number(path, sizeof(path), save, i + 1, poses.count);
     if (worked)
-      worked = save_picture(sprite, poses.times[i], path);
+      worked = save_picture(sprite, poses.times[i], poses.size, path);
     else
       fprintf(stderr, "%s: this path is too long\n", save);
   }
@@ -75,15 +75,14 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
   return worked;
 }
 
-static bool save_picture(wb_sprite_t* sprite, float time, const char* path)
+static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path)
 {
-  const wb_size_t size = {PICTURE_SIZE, PICTURE_SIZE};
   glClearColor(0, 0, 0, 0); // the background is transparent
-  start_frame(size);
+  start_frame(wb_size(size, size));
   // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
-  glViewport(0, 0, PICTURE_SIZE, PICTURE_SIZE);
-  draw_sprite(sprite, time, size);
-  return save_pixels(path);
+  glViewport(0, 0, size, size);
+  draw_sprite(sprite, time, wb_size(size, size));
+  return save_pixels(size, path);
 }
 
 // ---- Show it in a window ----
@@ -200,12 +199,18 @@ static bool find_bounds(wb_sprite_t* sprite)
   return false;
 }
 
-static bool save_pixels(const char* path)
+static bool save_pixels(int size, const char* path)
 {
-  static unsigned char pixels[PICTURE_SIZE * PICTURE_SIZE * 4];
-  glReadPixels(0, 0, PICTURE_SIZE, PICTURE_SIZE, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  const size_t count = (size_t)size * size;
+  unsigned char* pixels = malloc(count * 4);
+  if (pixels == NULL)
+  {
+    fprintf(stderr, "There is not enough memory for a picture %d pixels wide and high\n", size);
+    return false;
+  }
+  glReadPixels(0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
   // OpenGL's colours are multiplied by alpha here, and a PNG's are not.
-  for (int i = 0; i < PICTURE_SIZE * PICTURE_SIZE; i++)
+  for (size_t i = 0; i < count; i++)
   {
     unsigned char* pixel = &pixels[i * 4];
     const int alpha = pixel[3];
@@ -216,9 +221,10 @@ static bool save_pixels(const char* path)
     }
   }
   stbi_flip_vertically_on_write(true); // OpenGL starts from the bottom row
-  if (stbi_write_png(path, PICTURE_SIZE, PICTURE_SIZE, 4, pixels, PICTURE_SIZE * 4) != 0) return true;
-  fprintf(stderr, "%s: cannot write this file\n", path);
-  return false;
+  bool worked = stbi_write_png(path, size, size, 4, pixels, size * 4) != 0;
+  if (!worked) fprintf(stderr, "%s: cannot write this file\n", path);
+  free(pixels);
+  return worked;
 }
 
 // ---- Load ----
@@ -256,13 +262,13 @@ static bool load_logo(void)
 
 // Tries to do without a screen. That works with EGL, which most Linux systems have. A Mac does
 // not, so there it makes a window that is never shown.
-static bool open_hidden(void)
+static bool open_hidden(int size)
 {
   glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_NULL);
-  if (open_window(PICTURE_SIZE, PICTURE_SIZE, false)) return true;
+  if (open_window(size, size, false)) return true;
   glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
   glfwInitHint(GLFW_COCOA_MENUBAR, false); // stay out of the Dock
-  return open_window(PICTURE_SIZE, PICTURE_SIZE, false);
+  return open_window(size, size, false);
 }
 
 static bool open_window(int width, int height, bool is_visible)

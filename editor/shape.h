@@ -5,11 +5,11 @@
 //
 // The sprite keeps both for each corner. A place in the picture is a part of its width and
 // height, whatever they are. A shape has the same units up and across, so this is the only part
-// of the editor that needs to know how wide the picture is.
+// of the editor that needs to know how high the picture is.
 
 #include "project.h"
 
-// Where the corners are in the picture, drawn 1 high and as wide as it should be.
+// Where the corners are in the picture, drawn 1 wide and as high as it should be.
 void shape_get_cut(int layer, wb_point_t corners[4]);
 // Changes what a corner cuts out. The shape changes with it.
 void shape_move_cut_corner(int layer, int corner, wb_point_t to);

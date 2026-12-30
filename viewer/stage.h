@@ -12,6 +12,7 @@ typedef struct {
   const float* times;    // in seconds
   int count;             // at least 1
   float margin;          // the room on each side of the layout, in sizes of the layout
+  int size;              // how many pixels wide and high to save a picture. A window has its own size
 } poses_t;
 
 // Saves a picture of each pose, at one scale. If there are several, their files are numbered by

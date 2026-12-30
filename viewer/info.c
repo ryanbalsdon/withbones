@@ -97,16 +97,13 @@ static void print_drawing_order(const wb_sprite_t* sprite)
 // The way that files count them, where one keyframe can hold several kinds of movement.
 static int count_keyframes(const wb_sprite_t* sprite, const char* animation, int layer)
 {
-  int count = 0;
-  for (int i = 0; i < wb_sprite_keyframe_count(sprite, animation, layer); i++)
+  int movements, count = 0;
+  const wb_keyframe_t* keyframes = wb_sprite_list_keyframes(sprite, animation, layer, &movements);
+  for (int i = 0; i < movements; i++)
   {
-    const wb_keyframe_t keyframe = wb_sprite_get_keyframe(sprite, animation, layer, i);
     bool is_counted = false;
     for (int j = 0; j < i && !is_counted; j++)
-    {
-      const wb_keyframe_t other = wb_sprite_get_keyframe(sprite, animation, layer, j);
-      is_counted = other.time == keyframe.time && other.easing == keyframe.easing;
-    }
+      is_counted = keyframes[j].time == keyframes[i].time && keyframes[j].easing == keyframes[i].easing;
     if (!is_counted) count++;
   }
   return count;

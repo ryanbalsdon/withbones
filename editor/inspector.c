@@ -5,6 +5,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "canvas.h"
 #include "keys.h"
@@ -18,7 +19,7 @@
 #include "ui.h"
 
 #define LINE (ui_is_compact() ? 38 : 28)
-enum { GAP = 10, MOST_CHOICES = 128 };
+enum { GAP = 10 };
 
 static float height_last_time = 600;
 
@@ -158,20 +159,21 @@ static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
   else
   {
     bool is_scale = type == WB_KEYFRAME_TYPE_SCALE;
-    float unit = is_scale ? 100 : project_pixels();
-    float x = value.x * unit, y = value.y * unit;
+    // A layout says where the pivot is, and a keyframe how far it moves.
+    bool is_place = type == WB_KEYFRAME_TYPE_PIVOT && project.mode != MODE_ANIMATE;
+    wb_point_t old = wb_point(value.x, value.y), shown = project_distance_to_pixels(old);
+    if (is_scale) shown = wb_point(old.x * 100, old.y * 100);
+    if (is_place) shown = project_place_to_pixels(old);
     wb_rect_t left = cut_left(&row, row.size.width / 2);
     left.size.width -= 4;
-    if (ui_number(left, "x", &x, is_scale ? &percent : &pixels))
-    {
-      value.x = x / unit;
-      changed = true;
-    }
-    if (ui_number(row, "y", &y, is_scale ? &percent : &pixels))
-    {
-      value.y = y / unit;
-      changed = true;
-    }
+    bool x_changed = ui_number(left, "x", &shown.x, is_scale ? &percent : &pixels);
+    bool y_changed = ui_number(row, "y", &shown.y, is_scale ? &percent : &pixels);
+    wb_point_t now = project_distance_from_pixels(shown);
+    if (is_scale) now = wb_point(shown.x / 100, shown.y / 100);
+    if (is_place) now = project_place_from_pixels(shown);
+    if (x_changed) value.x = now.x;
+    if (y_changed) value.y = now.y;
+    changed = x_changed || y_changed;
   }
   if (changed)
   {
@@ -266,8 +268,7 @@ static void run_keyframes(wb_rect_t* area)
       [WB_EASING_HOLD] = "Hold",
   };
   const char* shown = easings[key.easing];
-  for (int i = 1; i < count; i++)
-    if (keys_get(keys_selected(i).layer, keys_selected(i).index).easing != key.easing) shown = "Different";
+  if (!keys_share_easing()) shown = "Different";
   wb_rect_t easing_row = line(area);
   ui_text(cut_left(&easing_row, 84), "Easing", COLOUR_QUIET);
   int chosen = ui_choice(easing_row, "##easing", shown, easings, WB_EASING_COUNT);
@@ -328,19 +329,19 @@ static void run_corner(wb_rect_t* area, int corner)
   snprintf(number, sizeof(number), "%d", corner);
   if (project.mode == MODE_CUT)
   {
-    const number_style_t pixels = {1, 0, project_pixels() * fmaxf(project_picture_width(), 1), 1, NULL};
+    const number_style_t pixels = {1, 0, project_pixels() * fmaxf(project_picture_height(), 1), 1, NULL};
     wb_rect_t row = line(area);
     ui_text(cut_left(&row, 22), number, COLOUR_SELECTED);
     wb_point_t cut[4];
     shape_get_cut(layer, cut);
-    float x = cut[corner].x * project_pixels(), y = cut[corner].y * project_pixels();
+    wb_point_t place = project_place_to_pixels(cut[corner]);
     wb_rect_t left = cut_left(&row, row.size.width / 2);
     left.size.width -= 4;
-    bool changed = ui_number(left, "x", &x, &pixels);
-    changed = ui_number(row, "y", &y, &pixels) || changed;
+    bool changed = ui_number(left, "x", &place.x, &pixels);
+    changed = ui_number(row, "y", &place.y, &pixels) || changed;
     if (changed)
     {
-      shape_move_cut_corner(layer, corner, wb_point(x / project_pixels(), y / project_pixels()));
+      shape_move_cut_corner(layer, corner, project_place_from_pixels(place));
       project_changed("Move a corner of %s", project_layer_name(layer));
     }
   }
@@ -420,8 +421,20 @@ static wb_rect_t line(wb_rect_t* area)
 static int choose_layer(wb_rect_t rect, const char* label, const char* shown, const char* none, int layer,
                         bool is_parent)
 {
-  const char* items[MOST_CHOICES];
-  int layers[MOST_CHOICES], count = 0;
+  if (!ui_choice_is_open(label))
+  {
+    ui_choice(rect, label, shown, NULL, 0); // clicking this opens it, and the next frame has the layers
+    return -2;
+  }
+  const int most = wb_sprite_layer_count(project.sprite) + 3; // and nothing, with two lines between
+  const char** items = malloc(most * sizeof(*items));
+  int *layers = malloc(most * sizeof(*layers)), count = 0;
+  if (items == NULL || layers == NULL)
+  {
+    free(items);
+    free(layers);
+    return -2;
+  }
   items[count] = none;
   layers[count++] = WB_NO_LAYER;
   items[count] = "-";
@@ -429,7 +442,7 @@ static int choose_layer(wb_rect_t rect, const char* label, const char* shown, co
   for (int pass = 0; pass < 2; pass++)
   {
     int first = count;
-    for (int i = 0; i < wb_sprite_layer_count(project.sprite) && count < MOST_CHOICES - 1; i++)
+    for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
     {
       bool touches = false;
       for (int corner = 0; corner < 4; corner++)
@@ -442,6 +455,8 @@ static int choose_layer(wb_rect_t rect, const char* label, const char* shown, co
     items[count] = "-";
     layers[count++] = -2;
   }
-  int chosen = ui_choice(rect, label, shown, items, count);
-  return chosen >= 0 ? layers[chosen] : -2;
+  int item = ui_choice(rect, label, shown, items, count), chosen = item >= 0 ? layers[item] : -2;
+  free(items);
+  free(layers);
+  return chosen;
 }

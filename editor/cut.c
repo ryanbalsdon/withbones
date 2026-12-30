@@ -92,7 +92,7 @@ bool cut_run(wb_rect_t area, touch_t touch)
 
 wb_rect_t cut_bounds(void)
 {
-  return wb_rect(0, 0, project_picture_width(), 1);
+  return wb_rect(0, 0, 1, project_picture_height());
 }
 
 // ---- Draw ----
@@ -253,7 +253,8 @@ static void continue_drag(void)
     for (int i = 0; i < joined_count && !input.alt; i++)
       shape_move_cut_corner(joined[i].layer, joined[i].corner, to);
     char note[96];
-    snprintf(note, sizeof(note), "%.0f, %.0f%s", to.x * project_pixels(), to.y * project_pixels(),
+    wb_point_t pixels = project_place_to_pixels(to);
+    snprintf(note, sizeof(note), "%.0f, %.0f%s", pixels.x, pixels.y,
              joined_count > 0 && !input.alt ? "   Joined corners move too. Hold Alt for only this one" : "");
     canvas_show_note(note);
     project_changed("Move a corner of %s", project_layer_name(project.layer));
@@ -269,8 +270,8 @@ static void continue_drag(void)
     distance.x = 0;
   for (int i = 0; i < 4; i++)
   {
-    distance.x = fminf(fmaxf(distance.x, -before[i].x), project_picture_width() - before[i].x);
-    distance.y = fminf(fmaxf(distance.y, -before[i].y), 1 - before[i].y);
+    distance.x = fminf(fmaxf(distance.x, -before[i].x), 1 - before[i].x);
+    distance.y = fminf(fmaxf(distance.y, -before[i].y), project_picture_height() - before[i].y);
   }
   shape_move_cut(project.layer, distance);
   project_changed("Move %s in the picture", project_layer_name(project.layer));
@@ -349,7 +350,7 @@ static wb_point_t snapped(wb_point_t point)
       to = corners[i];
     }
   }
-  return wb_point(fminf(fmaxf(to.x, 0), project_picture_width()), fminf(fmaxf(to.y, 0), 1));
+  return wb_point(fminf(fmaxf(to.x, 0), 1), fminf(fmaxf(to.y, 0), project_picture_height()));
 }
 
 // Finds the box around everything that is joined to the pixel under a point, by spreading out
@@ -361,8 +362,9 @@ static bool find_loose_part(wb_point_t point, wb_rect_t* bounds)
   static const unsigned char* seen_in;
   static wb_rect_t seen_bounds;
   wb_image_t image = wb_texture_get_image(project.texture);
-  int x = point.x * image.height, y = (1 - point.y) * image.height;
-  if (point.x < 0 || point.y > 1 || x >= image.width || y >= image.height) return false;
+  const float top = project_picture_height();
+  int x = point.x * image.width, y = (top - point.y) * image.width;
+  if (point.x < 0 || point.y > top || x >= image.width || y >= image.height) return false;
   if (!is_solid(image, y * image.width + x)) return false;
   if (seen_in != image.pixels || !seen[y * image.width + x])
   {
@@ -408,8 +410,8 @@ static wb_rect_t spread_out(wb_image_t image, bool* seen, int x, int y)
   if (top > 0) top--;
   if (right < image.width - 1) right++;
   if (bottom < image.height - 1) bottom++;
-  float pixel = 1.0f / image.height;
-  return wb_rect(left * pixel, 1 - (bottom + 1) * pixel, (right + 1 - left) * pixel,
+  float pixel = 1.0f / image.width;
+  return wb_rect(left * pixel, (image.height - bottom - 1) * pixel, (right + 1 - left) * pixel,
                  (bottom + 1 - top) * pixel);
 }
 

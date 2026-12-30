@@ -21,7 +21,7 @@ void shape_get_cut(int layer, wb_point_t corners[4])
   for (int i = 0; i < 4; i++)
   {
     wb_uv_t uv = wb_layer_get_corner(wb_sprite_layer_at(project.sprite, layer), i).uv;
-    corners[i] = wb_point(uv.u * project_picture_width(), uv.v);
+    corners[i] = wb_point(uv.u, uv.v * project_picture_height());
   }
 }
 
@@ -64,7 +64,7 @@ void shape_move_cut(int layer, wb_point_t distance)
 
 static void set_cut_corner(int layer, int corner, wb_point_t to)
 {
-  wb_layer_set_uv(wb_sprite_layer_at(project.sprite, layer), corner, to.x / project_picture_width(), to.y);
+  wb_layer_set_uv(wb_sprite_layer_at(project.sprite, layer), corner, to.x, to.y / project_picture_height());
 }
 
 // Whether nobody has put it anywhere, or hung anything from it.

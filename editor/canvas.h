@@ -4,7 +4,7 @@
 // The main surface, in the middle of the window. It can be panned and zoomed.
 //
 // It shows the picture for cutting, or the sprite for posing. Those are in cut.c and
-// pose.c. Both work in the sprite's own units, where the picture is 1 high.
+// pose.c. Both work in the sprite's own units, where the picture is 1 wide.
 
 #include "project.h"
 #include "ui.h"

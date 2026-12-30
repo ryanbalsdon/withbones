@@ -34,10 +34,21 @@ extern project_t project;
 
 bool project_start(void);
 bool project_has_picture(void);
-// How wide the picture is, if it is 1 high. Without a picture this is 1.
-float project_picture_width(void);
-// How many pixels high it is, for showing distances in pixels.
+
+// ---- Places ----
+//
+// The editor measures places right and up from the lower left of the picture, which is 1 wide, as the
+// library does. People see the numbers that are in the file, which are pixels right and down from its
+// upper left.
+
+// How high the picture is, if it is 1 wide. Without a picture this is 1.
+float project_picture_height(void);
+// How many pixels wide it is in the file.
 float project_pixels(void);
+wb_point_t project_place_to_pixels(wb_point_t place);
+wb_point_t project_place_from_pixels(wb_point_t pixels);
+wb_point_t project_distance_to_pixels(wb_point_t distance);
+wb_point_t project_distance_from_pixels(wb_point_t pixels);
 
 // ---- Files ----
 

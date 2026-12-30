@@ -26,6 +26,8 @@ float keys_drawn_time(const char* animation, float time);
 int keys_find(const char* animation, int layer, wb_keyframe_type_t type, float time);
 wb_keyframe_t keys_get(int layer, int index);
 int keys_count(int layer);
+// All of the layer's keyframes, for reading many. Borrowed until any are added or removed.
+const wb_keyframe_t* keys_list(int layer, int* count);
 // The nearest time with a keyframe of the selected layer, or of any layer if none is
 // selected. Goes forwards or backwards, and returns the same time if there are no more.
 float keys_next_time(float time, int direction);
@@ -36,6 +38,7 @@ typedef struct {
   int layer, index;
 } key_place_t;
 
+// They are in order of layer and then index.
 int keys_selected_count(void);
 key_place_t keys_selected(int i);
 bool keys_is_selected(int layer, int index);
@@ -43,6 +46,7 @@ void keys_select(int layer, int index);
 void keys_unselect(int layer, int index);
 void keys_select_all(void);
 void keys_forget_selection(void);
+bool keys_share_easing(void);
 
 // ---- Change ----
 

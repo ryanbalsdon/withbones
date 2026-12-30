@@ -94,6 +94,10 @@ bool wb_sprite_is_animation_looping(const wb_sprite_t* self, const char* name);
 
 // Zero if the layer does not have the animation.
 int wb_sprite_keyframe_count(const wb_sprite_t* self, const char* animation, int layer);
+// All of them at once, for reading many. This looks for the layer's animation once, and the others look for
+// it every time. Writes how many there are. Borrowed until any keyframe or animation is added or removed.
+const wb_keyframe_t* wb_sprite_list_keyframes(const wb_sprite_t* self, const char* animation, int layer,
+                                              int* count);
 wb_keyframe_t wb_sprite_get_keyframe(const wb_sprite_t* self, const char* animation, int layer, int index);
 void wb_sprite_set_keyframe(wb_sprite_t* self, const char* animation, int layer, int index,
                             wb_keyframe_t keyframe);
