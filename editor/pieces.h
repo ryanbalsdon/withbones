@@ -16,12 +16,15 @@ void pieces_duplicate(void);
 // Removes the selected layer and everything below it.
 void pieces_remove(void);
 void pieces_rename(int layer, const char* name);
-// Keeps the layer where it is in the layout.
+// Keeps the layer where it is in the layout, and as far in front.
 void pieces_set_parent(int layer, int parent);
 bool pieces_is_below(int layer, int ancestor);
-// Draws the layer after the next one up, or before the next one down.
+// These change z, so the layers below it come too. While animating they set a keyframe.
+//
+// Goes past the next one that it touches.
 void pieces_bring_forward(int layer);
 void pieces_send_backward(int layer);
+// Goes past every other layer.
 void pieces_bring_to_front(int layer);
 void pieces_send_to_back(int layer);
 // Makes the corners of two layers that touch in the layout move together, by having the

@@ -90,13 +90,13 @@ static void run_layer(wb_rect_t* area)
   row = line(area);
   ui_text(cut_left(&row, 76), "Order", COLOUR_QUIET);
   if (ui_button(cut_left(&row, 50), ICON_NONE, "Back", BUTTON_NORMAL)) pieces_send_to_back(layer);
-  ui_tip("Draw it behind everything");
+  ui_tip("Draw it and the layers below it behind everything");
   if (ui_icon_button(cut_left(&row, 28), ICON_BACKWARD, "Behind the next one that it touches ([)", false))
     pieces_send_backward(layer);
   if (ui_icon_button(cut_left(&row, 28), ICON_FORWARD, "In front of the next one that it touches (])", false))
     pieces_bring_forward(layer);
   if (ui_button(row, ICON_NONE, "Front", BUTTON_NORMAL)) pieces_bring_to_front(layer);
-  ui_tip("Draw it in front of everything");
+  ui_tip("Draw it and the layers below it in front of everything");
 
   bool shown = !wb_layer_is_hidden(self);
   if (ui_switch(line(area), "Shown", &shown))
@@ -122,12 +122,14 @@ static void run_pose(wb_rect_t* area)
   if (animates || !project_is_bone(project.layer)) run_pose_line(area, WB_KEYFRAME_TYPE_SCALE);
   run_pose_line(area, WB_KEYFRAME_TYPE_PIVOT);
   run_pose_line(area, WB_KEYFRAME_TYPE_ALPHA);
+  run_pose_line(area, WB_KEYFRAME_TYPE_Z);
 }
 
 static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
 {
   const number_style_t pixels = {0.25f, -100000, 100000, 1, NULL}, degrees = {1, -100000, 100000, 1, "°"},
-                       percent = {1, -10000, 10000, 0, "%"}, alpha = {1, 0, 100, 0, "%"};
+                       percent = {1, -10000, 10000, 0, "%"}, alpha = {1, 0, 100, 0, "%"},
+                       whole = {1, -100000, 100000, 0, NULL};
   const int layer = project.layer;
   wb_rect_t row = line(area);
   ui_push(type);
@@ -142,6 +144,11 @@ static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type)
   if (type == WB_KEYFRAME_TYPE_ROTATION)
   {
     changed = ui_number(row, "##angle", &value.z, &degrees);
+  }
+  else if (type == WB_KEYFRAME_TYPE_Z)
+  {
+    changed = ui_number(row, "##z", &value.z, &whole);
+    ui_tip("Higher is in front. The layers below it come too");
   }
   else if (type == WB_KEYFRAME_TYPE_ALPHA)
   {
@@ -210,8 +217,8 @@ static void run_keyframe_marker(wb_rect_t area, wb_keyframe_type_t type)
 static void run_reset_marker(wb_rect_t area, wb_keyframe_type_t type)
 {
   static const char* const tips[WB_KEYFRAME_TYPE_COUNT] = {
-      "Take this movement away", "Take this turn away", "Put the pivot back in the middle",
-      "Back to its size in the picture", "Use its parent's alpha again"};
+      "Take this movement away",         "Take this turn away",          "Put the pivot back in the middle",
+      "Back to its size in the picture", "Use its parent's alpha again", "Go back to its parent's z"};
   const int layer = project.layer;
   wb_vertex_t value = pose_get(layer, type), start = wb_vertex_xy(0, 0);
   if (type == WB_KEYFRAME_TYPE_SCALE) start = (wb_vertex_t){.x = 1, .y = 1, .z = 1};

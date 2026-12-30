@@ -61,14 +61,14 @@ static void set(wb_keyframe_type_t type, wb_vertex_t value);
 
 wb_colour_t pose_colour(wb_keyframe_type_t type)
 {
-  static const unsigned int colours[WB_KEYFRAME_TYPE_COUNT] = {0x62B6FF, 0xFF7A66, 0xFFC94D, 0x6FDC8C,
-                                                               0xC79BFF};
+  static const unsigned int colours[WB_KEYFRAME_TYPE_COUNT] = {0x62B6FF, 0xFF7A66, 0xFFC94D,
+                                                               0x6FDC8C, 0xC79BFF, 0xFF9AD5};
   return colour(colours[type]);
 }
 
 void pose_choose_tool(wb_keyframe_type_t type)
 {
-  if (type != WB_KEYFRAME_TYPE_ALPHA) project.tool = type;
+  if (type != WB_KEYFRAME_TYPE_ALPHA && type != WB_KEYFRAME_TYPE_Z) project.tool = type;
 }
 
 bool pose_run(wb_rect_t area, touch_t touch)
@@ -146,6 +146,8 @@ wb_vertex_t pose_get(int layer, wb_keyframe_type_t type)
     return shape_get_scale(layer);
   case WB_KEYFRAME_TYPE_ALPHA:
     return (wb_vertex_t){.x = keys_find_alpha(layer, "", 0)};
+  case WB_KEYFRAME_TYPE_Z:
+    return wb_vertex_z(wb_layer_get_z(wb_sprite_layer_at(project.sprite, layer)));
   default:
     return wb_vertex_xy(layout.pivot.x, layout.pivot.y);
   }
@@ -176,6 +178,9 @@ void pose_set(int layer, wb_keyframe_type_t type, wb_vertex_t value)
     break;
   case WB_KEYFRAME_TYPE_ALPHA:
     wb_layer_set_alpha(self, value.x);
+    break;
+  case WB_KEYFRAME_TYPE_Z:
+    wb_layer_set_z(self, lroundf(value.z));
     break;
   default:
     layout_move_pivot(layer, wb_point(value.x, value.y));
@@ -544,24 +549,23 @@ static handle_t handle_at_mouse(void)
 int pose_layer_at_mouse(bool behind)
 {
   int count = wb_sprite_layer_count(project.sprite), front = WB_NO_LAYER, next = WB_NO_LAYER;
-  int front_order = 0, next_order = 0, selected_order = 0;
-  if (project.layer != WB_NO_LAYER)
-    selected_order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, project.layer));
+  float front_z = 0, next_z = 0, selected_z = 0;
+  if (project.layer != WB_NO_LAYER) selected_z = movement_of(project.layer, WB_KEYFRAME_TYPE_Z).z;
   for (int i = 0; i < count; i++)
   {
     if (!is_visible_at_mouse(i)) continue;
-    int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i));
-    // Later layers with the same number are drawn over earlier ones.
-    if (front == WB_NO_LAYER || order >= front_order)
+    float z = movement_of(i, WB_KEYFRAME_TYPE_Z).z;
+    // Later layers with the same z are drawn over earlier ones.
+    if (front == WB_NO_LAYER || z >= front_z)
     {
       front = i;
-      front_order = order;
+      front_z = z;
     }
-    bool is_behind = order < selected_order || (order == selected_order && i < project.layer);
-    if (is_behind && (next == WB_NO_LAYER || order >= next_order))
+    bool is_behind = z < selected_z || (z == selected_z && i < project.layer);
+    if (is_behind && (next == WB_NO_LAYER || z >= next_z))
     {
       next = i;
-      next_order = order;
+      next_z = z;
     }
   }
   return behind && next != WB_NO_LAYER ? next : front;

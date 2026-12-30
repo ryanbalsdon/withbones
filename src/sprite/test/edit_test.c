@@ -228,7 +228,7 @@ static void change_something(int step)
     if (keys > 0) wb_sprite_remove_keyframe(sprite, animation, layer, below(keys));
     break;
   case 5:
-    if (layers > 0) wb_layer_set_render_order(wb_sprite_layer_at(sprite, layer), below(4));
+    if (layers > 0) wb_layer_set_z(wb_sprite_layer_at(sprite, layer), below(7) - 3);
     break;
   case 6:
     if (layers > 0 && parent >= 0)
@@ -247,7 +247,7 @@ static void change_something(int step)
     if (layers == 0) break;
     snprintf(name, sizeof(name), "%s", wb_layer_get_name(wb_sprite_layer_at(sprite, layer)));
     wb_sprite_add_animation(sprite, animation, name);
-    add_key(animation, name, below(3), below(5) * 0.25f, below(20));
+    add_key(animation, name, below(4) < 3 ? below(3) : WB_KEYFRAME_TYPE_Z, below(5) * 0.25f, below(20));
   }
 }
 

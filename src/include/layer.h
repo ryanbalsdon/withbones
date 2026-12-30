@@ -17,12 +17,12 @@ struct wb_layer {
   char name[WB_NAME_SIZE];
   int parent; // its place in the list, or WB_NO_LAYER
 
-  int render_order; // lower is drawn first
-  bool hidden;      // its children still show
+  bool hidden; // its children still show
 
   bool has_picture; // whether anything has set the corners. Without them it only moves its children
   wb_corner_t corners[4];
   wb_layout_t layout;
+  int z;                                         // in front of its parent
   float alpha;                                   // or WB_NO_ALPHA
   wb_vertex_t movements[WB_KEYFRAME_TYPE_COUNT]; // of the bone, from its layout and every selected animation
   wb_matrix_t current_matrix;                    // where the last wb_layer_move_bone put the bone
@@ -50,8 +50,8 @@ wb_layer_t wb_layer_make(int parent);
 void wb_layer_start_movements(wb_layer_t* self);
 // Adds one kind of movement from one animation.
 void wb_layer_add_movement(wb_layer_t* self, wb_keyframe_type_t type, wb_vertex_t movement);
-// Moves the layer's bone by its movements, and gives it its parent's alpha if it has none. The
-// parent's bone has to move first. The sprite's matrix moves the layers that have no parent.
+// Moves the layer's bone by its movements, and adds its parent's z, and gives it its parent's alpha if it has
+// none. The parent's bone has to move first. The sprite's matrix moves the layers that have no parent.
 void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_matrix_t* sprite);
 // Moves each corner with the bone that it follows.
 void wb_layer_place_corners(wb_layer_t* self, const wb_layers_t* layers);

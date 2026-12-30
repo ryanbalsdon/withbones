@@ -15,16 +15,24 @@
 #include "pose.h"
 #include "room.h"
 
-static int* drawn; // every layer from back to front, once list_in_drawing_order has been called
+// Once find_drawing_order has been called:
+static int* drawn; // every layer from back to front
+static float* zs;  // of every layer, with its parents' added
 
 static bool add_beside_selected(const char* wanted_name);
 static void cut_out(int layer, wb_rect_t rect, wb_point_t lower_left);
 static wb_point_t middle_of(wb_rect_t rect);
 static void free_layer_name(const char* wanted, char name[WB_NAME_SIZE]);
 static void sort_and_select(const char* name);
-static int list_in_drawing_order(void);
-static void number_in_order(int moved, int neighbour);
+static bool move_past_all(int layer, int step);
 static void move_past_next(int layer, int step);
+static bool can_change_z(void);
+static void come_forward(int layer, float distance);
+static void swap_in_layout(int layer, int from, int to);
+static int find_drawing_order(void);
+static bool is_in_front(int a, int b);
+static bool comes_with(int layer, int moved);
+static float z_of(int layer);
 static bool outlines_overlap(int a, int b);
 
 // ---- Add and remove ----
@@ -33,6 +41,7 @@ void pieces_add(wb_rect_t rect)
 {
   if (!add_beside_selected("piece")) return;
   cut_out(project.layer, rect, rect.origin);
+  move_past_all(project.layer, 1);
   // It turns around its middle until someone moves its pivot.
   wb_layer_set_layout(wb_sprite_layer_at(project.sprite, project.layer),
                       (wb_layout_t){.pivot = middle_of(rect)});
@@ -80,7 +89,7 @@ void pieces_duplicate(void)
   if (layer == NULL) return;
 
   const wb_layer_t* original = wb_sprite_layer_at(sprite, old);
-  wb_layer_set_render_order(layer, wb_layer_get_render_order(original));
+  wb_layer_set_z(layer, wb_layer_get_z(original));
   wb_layer_set_hidden(layer, wb_layer_is_hidden(original));
   wb_layer_set_layout(layer, wb_layer_get_layout(original));
   wb_layer_set_alpha(layer, wb_layer_get_alpha(original));
@@ -142,6 +151,7 @@ void pieces_set_parent(int layer, int parent)
   if (parent == wb_layer_get_parent(wb_sprite_layer_at(sprite, layer))) return;
   layout_mesh();
   const wb_matrix_t bone = *wb_layer_get_matrix(wb_sprite_layer_at(sprite, layer));
+  const float z = z_of(layer);
   char name[WB_NAME_SIZE], parent_name[WB_NAME_SIZE];
   snprintf(name, sizeof(name), "%s", project_layer_name(layer));
   snprintf(parent_name, sizeof(parent_name), "%s", project_layer_name(parent));
@@ -152,6 +162,9 @@ void pieces_set_parent(int layer, int parent)
   }
   sort_and_select(name);
   layout_put(project.layer, &bone);
+  parent = wb_layer_get_parent(wb_sprite_layer_at(sprite, project.layer)); // sorting can move it
+  wb_layer_set_z(wb_sprite_layer_at(sprite, project.layer),
+                 lroundf(z - (parent != WB_NO_LAYER ? z_of(parent) : 0)));
   if (parent != WB_NO_LAYER) project_say("%s now moves with %s", name, parent_name);
   if (parent == WB_NO_LAYER) project_say("%s now moves on its own", name);
   project_changed("Change what %s moves with", name);
@@ -181,63 +194,135 @@ void pieces_send_backward(int layer)
 
 void pieces_bring_to_front(int layer)
 {
-  int count = list_in_drawing_order();
-  if (count == 0 || drawn[count - 1] == layer) return;
-  int highest = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[count - 1]));
-  wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, layer), highest + 1);
-  project_changed("Bring %s to front", project_layer_name(layer));
+  if (move_past_all(layer, 1)) project_changed("Bring %s to front", project_layer_name(layer));
 }
 
 void pieces_send_to_back(int layer)
 {
-  int count = list_in_drawing_order();
-  if (count == 0 || drawn[0] == layer) return;
-  int lowest = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[0]));
-  wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, layer), lowest - 1);
-  project_changed("Send %s to back", project_layer_name(layer));
+  if (move_past_all(layer, -1)) project_changed("Send %s to back", project_layer_name(layer));
 }
 
-// Goes past the next layer that it overlaps, because passing any other changes nothing
-// that you can see.
+// Takes the layers below it past every other one. The step is 1 for the front and -1 for the back. Returns
+// false if they are already there.
+static bool move_past_all(int layer, int step)
+{
+  if (!can_change_z()) return false;
+  const int count = find_drawing_order();
+  int last = WB_NO_LAYER, goal = WB_NO_LAYER; // the one with the furthest to go, and the one to pass
+  for (int i = 0; i < count; i++)
+  {
+    int next = drawn[step > 0 ? i : count - 1 - i];
+    if (project_is_bone(next)) continue;
+    if (!comes_with(next, layer))
+      goal = next;
+    else if (last == WB_NO_LAYER)
+      last = next;
+  }
+  if (last == WB_NO_LAYER || goal == WB_NO_LAYER) return false;
+  if (step > 0 ? is_in_front(last, goal) : is_in_front(goal, last)) return false;
+  come_forward(layer, zs[goal] - zs[last] + step);
+  return true;
+}
+
+// Goes past the next layer that it touches, because passing any other changes nothing that you can see.
+// The layers below it do not count, because they come too.
 static void move_past_next(int layer, int step)
 {
-  pose_mesh(project.time);
-  int count = list_in_drawing_order(), from = 0;
+  if (!can_change_z()) return;
+  const int count = find_drawing_order();
+  int from = 0;
   if (count == 0) return;
   while (from < count && drawn[from] != layer)
     from++;
   int to = from + step;
   while (to >= 0 && to < count &&
          (wb_layer_is_hidden(wb_sprite_layer_at(project.sprite, drawn[to])) || project_is_bone(drawn[to]) ||
-          !outlines_overlap(layer, drawn[to])))
+          comes_with(drawn[to], layer) || !outlines_overlap(layer, drawn[to])))
     to += step;
   if (to < 0 || to >= count)
   {
-    project_say(step > 0 ? "%s is already in front of everything it touches"
-                         : "%s is already behind everything it touches",
+    project_say(step > 0 ? "%s is already in front of everything else it touches"
+                         : "%s is already behind everything else it touches",
                 project_layer_name(layer));
     return;
   }
-  project_say(step > 0 ? "Now in front of %s" : "Now behind %s", project_layer_name(drawn[to]));
-  for (int i = from; i != to; i += step)
-    drawn[i] = drawn[i + step];
-  drawn[to] = layer;
-  number_in_order(to, to - step);
+  const int passed = drawn[to];
+  project_say(step > 0 ? "Now in front of %s" : "Now behind %s", project_layer_name(passed));
+  if (project.mode == MODE_ANIMATE)
+  {
+    // With the same z, the later one in the list is in front.
+    bool needs_more = step > 0 ? layer < passed : layer > passed;
+    come_forward(layer, zs[passed] - zs[layer] + (needs_more ? step : 0));
+  }
+  else
+  {
+    swap_in_layout(layer, from, to);
+  }
   project_changed(step > 0 ? "Bring %s forward" : "Send %s backward", project_layer_name(layer));
 }
 
-// Returns how many there are, or 0 if there is not enough memory.
-static int list_in_drawing_order(void)
+static bool can_change_z(void)
 {
+  if (project.mode != MODE_ANIMATE || project.animation[0] != '\0') return true;
+  project_say("Make an animation first, in the timeline below");
+  return false;
+}
+
+static void come_forward(int layer, float distance)
+{
+  project.is_playing = false;
+  wb_vertex_t pose = pose_get(layer, WB_KEYFRAME_TYPE_Z);
+  pose.z += distance;
+  pose_set(layer, WB_KEYFRAME_TYPE_Z, pose);
+}
+
+// Moves a layer to another place in the drawing order. It takes the z of the one it passes, and then only
+// those that are out of order are raised, so that nothing else seems to change.
+static void swap_in_layout(int layer, int from, int to)
+{
+  const int step = to > from ? 1 : -1, passed = drawn[to];
+  for (int i = from; i != to; i += step)
+    drawn[i] = drawn[i + step];
+  drawn[to] = layer;
+
   const int count = wb_sprite_layer_count(project.sprite);
-  static int room;
-  int* longer = with_room(drawn, &room, count, sizeof(*drawn));
-  if (longer == NULL) return 0;
-  drawn = longer;
+  const float old = zs[layer];
+  int before = WB_NO_LAYER;
+  zs[layer] = zs[passed];
   for (int i = 0; i < count; i++)
   {
-    int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i)), at = i;
-    while (at > 0 && wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[at - 1])) > order)
+    int next = drawn[i];
+    if (next != layer && (project_is_bone(next) || comes_with(next, layer))) continue;
+    if (before != WB_NO_LAYER) zs[next] = fmaxf(zs[next], next > before ? zs[before] : zs[before] + 1);
+    before = next;
+  }
+  for (int i = 0; i < count; i++)
+    if (i != layer && comes_with(i, layer)) zs[i] += zs[layer] - old;
+
+  for (int i = 0; i < count; i++)
+  {
+    wb_layer_t* self = wb_sprite_layer_at(project.sprite, i);
+    int parent = wb_layer_get_parent(self);
+    wb_layer_set_z(self, lroundf(zs[i] - (parent != WB_NO_LAYER ? zs[parent] : 0)));
+  }
+}
+
+// In the pose that is being edited. Returns how many layers there are, or 0 if there is not enough memory.
+static int find_drawing_order(void)
+{
+  const int count = wb_sprite_layer_count(project.sprite);
+  static int drawn_room, zs_room;
+  int* more_drawn = with_room(drawn, &drawn_room, count, sizeof(*drawn));
+  if (more_drawn != NULL) drawn = more_drawn;
+  float* more_zs = with_room(zs, &zs_room, count, sizeof(*zs));
+  if (more_zs != NULL) zs = more_zs;
+  if (more_drawn == NULL || more_zs == NULL) return 0;
+  pose_mesh(project.time);
+  for (int i = 0; i < count; i++)
+  {
+    zs[i] = z_of(i);
+    int at = i;
+    while (at > 0 && zs[drawn[at - 1]] > zs[i])
     {
       drawn[at] = drawn[at - 1];
       at--;
@@ -247,19 +332,20 @@ static int list_in_drawing_order(void)
   return count;
 }
 
-// Gives the moved one its neighbour's number, and then raises only those that are out of
-// order. Layers with the same number are drawn in the order of the list.
-static void number_in_order(int moved, int neighbour)
+static bool is_in_front(int a, int b)
 {
-  int number = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[neighbour]));
-  wb_layer_set_render_order(wb_sprite_layer_at(project.sprite, drawn[moved]), number);
-  for (int i = 1; i < wb_sprite_layer_count(project.sprite); i++)
-  {
-    wb_layer_t* layer = wb_sprite_layer_at(project.sprite, drawn[i]);
-    int before = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, drawn[i - 1]));
-    int lowest = drawn[i] > drawn[i - 1] ? before : before + 1;
-    if (wb_layer_get_render_order(layer) < lowest) wb_layer_set_render_order(layer, lowest);
-  }
+  return zs[a] != zs[b] ? zs[a] > zs[b] : a > b;
+}
+
+static bool comes_with(int layer, int moved)
+{
+  return layer == moved || pieces_is_below(layer, moved);
+}
+
+// As it was last drawn, with its parents' added.
+static float z_of(int layer)
+{
+  return wb_layer_get_movement(wb_sprite_layer_at(project.sprite, layer), WB_KEYFRAME_TYPE_Z).z;
 }
 
 static bool outlines_overlap(int a, int b)
@@ -327,17 +413,10 @@ static bool add_beside_selected(const char* wanted_name)
   return true;
 }
 
-// Gives a layer a part of the picture, in front of everything else. Its shape is the same size.
+// Gives a layer a part of the picture. Its shape is the same size.
 static void cut_out(int layer, wb_rect_t rect, wb_point_t lower_left)
 {
-  int highest = -1;
-  for (int i = 0; i < wb_sprite_layer_count(project.sprite); i++)
-  {
-    int order = wb_layer_get_render_order(wb_sprite_layer_at(project.sprite, i));
-    if (order > highest) highest = order;
-  }
   wb_layer_t* self = wb_sprite_layer_at(project.sprite, layer);
-  wb_layer_set_render_order(self, highest + 1);
   for (int i = 0; i < 4; i++)
   {
     wb_point_t across = wb_point((i % 2) * rect.size.width, (i / 2) * rect.size.height);

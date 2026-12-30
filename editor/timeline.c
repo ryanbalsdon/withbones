@@ -33,10 +33,10 @@ typedef struct {
   float middle; // of its height, on the screen
 } row_t;
 
-// The lanes are in the order of the tools. Alpha has none.
+// The lanes are in the order of the tools. Alpha and Z have none.
 static const wb_keyframe_type_t lanes[WB_KEYFRAME_TYPE_COUNT] = {
-    WB_KEYFRAME_TYPE_TRANSLATION, WB_KEYFRAME_TYPE_ROTATION, WB_KEYFRAME_TYPE_SCALE, WB_KEYFRAME_TYPE_PIVOT,
-    WB_KEYFRAME_TYPE_ALPHA};
+    WB_KEYFRAME_TYPE_TRANSLATION, WB_KEYFRAME_TYPE_ROTATION, WB_KEYFRAME_TYPE_SCALE,
+    WB_KEYFRAME_TYPE_PIVOT,       WB_KEYFRAME_TYPE_ALPHA,    WB_KEYFRAME_TYPE_Z};
 static const float snap = 0.05f; // in seconds
 
 static float first_time, points_per_second;

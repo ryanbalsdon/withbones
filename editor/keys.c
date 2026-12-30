@@ -24,7 +24,7 @@ typedef struct {
   wb_keyframe_t keyframe;
 } copied_t;
 
-const char* const movement_names[WB_KEYFRAME_TYPE_COUNT] = {"Move", "Rotate", "Pivot", "Scale", "Alpha"};
+const char* const movement_names[WB_KEYFRAME_TYPE_COUNT] = {"Move", "Rotate", "Pivot", "Scale", "Alpha", "Z"};
 
 static const float same_time = 0.004f; // closer than this counts as the same
 
@@ -60,6 +60,7 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
 {
   const char* animation = project.animation;
   if (animation[0] == '\0' || layer == WB_NO_LAYER) return;
+  if (type == WB_KEYFRAME_TYPE_Z) value.z = roundf(value.z); // files only have whole numbers
   give_animation(layer, animation);
 
   wb_keyframe_t key = {.type = type, .time = project.time, .x = value.x, .y = value.y, .z = value.z};

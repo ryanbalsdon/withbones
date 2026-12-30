@@ -8,7 +8,8 @@
 //
 // Its layout says where it goes when nothing is playing. Animations move it from there, and
 // it adds up what they say. Alpha is the exception: an animation's replaces the layer's own,
-// and a layer that has none takes its parent's. From there, drawing takes three steps. wb_layer_move_bone
+// and a layer that has none takes its parent's. A layer's z, which says what is in front, is added to its
+// parent's. From there, drawing takes three steps. wb_layer_move_bone
 // finds where the bone is. Then wb_layer_place_corners stretches the piece, once every bone has moved,
 // because a corner can follow any other layer's. Last, wb_layer_add_to_mesh adds the triangles to a mesh.
 // sprite.c keeps the list of layers and starts each step.
@@ -51,6 +52,7 @@ void wb_layer_start_movements(wb_layer_t* self)
   self->movements[WB_KEYFRAME_TYPE_PIVOT] = wb_vertex_xy(layout->pivot.x, layout->pivot.y);
   self->movements[WB_KEYFRAME_TYPE_SCALE] = wb_layer_no_movement(WB_KEYFRAME_TYPE_SCALE);
   self->movements[WB_KEYFRAME_TYPE_ALPHA] = (wb_vertex_t){.x = self->alpha};
+  self->movements[WB_KEYFRAME_TYPE_Z] = wb_vertex_z(self->z);
 }
 
 void wb_layer_add_movement(wb_layer_t* self, wb_keyframe_type_t type, wb_vertex_t movement)
@@ -69,14 +71,18 @@ void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_ma
 {
   wb_vertex_t* movements = self->movements;
   self->current_matrix = *sprite;
-  float parent_alpha = 1;
+  float parent_alpha = 1, parent_z = 0;
   if (self->parent != WB_NO_LAYER)
   {
     const wb_layer_t* parent = wb_layers_at(layers, self->parent);
     self->current_matrix = parent->current_matrix;
     parent_alpha = parent->movements[WB_KEYFRAME_TYPE_ALPHA].x;
+    parent_z = parent->movements[WB_KEYFRAME_TYPE_Z].z;
   }
   if (movements[WB_KEYFRAME_TYPE_ALPHA].x < 0) movements[WB_KEYFRAME_TYPE_ALPHA].x = parent_alpha;
+  // Fractions do not add up exactly, and layers that should share a z would keep swapping places. Rounding
+  // before the parent's is added also keeps the layers of an arm in order while all of it moves.
+  movements[WB_KEYFRAME_TYPE_Z].z = roundf(movements[WB_KEYFRAME_TYPE_Z].z) + parent_z;
   wb_matrix_transform(&self->current_matrix, movements[WB_KEYFRAME_TYPE_TRANSLATION],
                       movements[WB_KEYFRAME_TYPE_PIVOT], movements[WB_KEYFRAME_TYPE_SCALE],
                       movements[WB_KEYFRAME_TYPE_ROTATION]);
@@ -154,9 +160,9 @@ void wb_layer_follow(wb_layer_t* self, int corner, int other, bool halfway)
   update_triangle_uvs(self);
 }
 
-void wb_layer_set_render_order(wb_layer_t* self, int render_order)
+void wb_layer_set_z(wb_layer_t* self, int z)
 {
-  self->render_order = render_order;
+  self->z = z;
 }
 
 void wb_layer_set_hidden(wb_layer_t* self, bool hidden)
@@ -191,9 +197,9 @@ int wb_layer_get_parent(const wb_layer_t* self)
   return self->parent;
 }
 
-int wb_layer_get_render_order(const wb_layer_t* self)
+int wb_layer_get_z(const wb_layer_t* self)
 {
-  return self->render_order;
+  return self->z;
 }
 
 bool wb_layer_is_hidden(const wb_layer_t* self)

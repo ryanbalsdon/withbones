@@ -112,8 +112,8 @@ static void test_reload_orders_children_across_roots(void)
   yyjson_mut_doc* doc = yyjson_doc_mut_copy(parsed, NULL);
   yyjson_mut_val* body = yyjson_mut_arr_get(yyjson_mut_obj_get(yyjson_mut_doc_get_root(doc), "layers"), 0);
   yyjson_mut_val* head = yyjson_mut_arr_get(yyjson_mut_obj_get(body, "children"), 0);
-  TEST_ASSERT_TRUE(yyjson_mut_obj_add_int(doc, body, "render_order", 12));
-  TEST_ASSERT_TRUE(yyjson_mut_obj_add_int(doc, head, "render_order", -2));
+  TEST_ASSERT_TRUE(yyjson_mut_obj_add_int(doc, body, "z", 12));
+  TEST_ASSERT_TRUE(yyjson_mut_obj_add_int(doc, head, "z", -14));
   TEST_ASSERT_TRUE(yyjson_mut_write_buf(saved, sizeof(saved), doc, 0, NULL) > 0);
   yyjson_mut_doc_free(doc);
   yyjson_doc_free(parsed);
@@ -138,7 +138,7 @@ static void test_invalid_reload_preserves_existing_layers(void)
       "{\"layers\": []}",
       "{\"image\": {\"size\": [1, 1]}}",
       "{\"image\": {\"size\": [1, 0]}, \"layers\": []}",
-      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"render_order\": 1}]}",
+      "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"z\": 1}]}",
       "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": 1}]}",
       "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"lost\", \"cut\": [0, 0, 1, 1], "
       "\"follows\": {\"upper left\": \"nobody\"}}]}",
@@ -194,7 +194,7 @@ static void test_dino_walk_changes_positions_and_preserves_uvs(void)
 
 static void test_layer_growth_keeps_every_layer_and_copies_names(void)
 {
-  wb_layer_set_render_order(add_quad("body", NULL), 7);
+  wb_layer_set_z(add_quad("body", NULL), 7);
   add_quad("head", "body");
   char name[32];
   for (int i = 0; i < 20; i++)
@@ -204,7 +204,7 @@ static void test_layer_growth_keeps_every_layer_and_copies_names(void)
     snprintf(name, sizeof(name), "child%d", i);
     add_quad(name, "body");
   }
-  TEST_ASSERT_EQUAL_INT(7, wb_layer_get_render_order(wb_sprite_get_layer(sprite, "body")));
+  TEST_ASSERT_EQUAL_INT(7, wb_layer_get_z(wb_sprite_get_layer(sprite, "body")));
   TEST_ASSERT_EQUAL_INT(0, wb_layer_get_parent(wb_sprite_get_layer(sprite, "head")));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "root0"));
   TEST_ASSERT_NOT_NULL(wb_sprite_get_layer(sprite, "child0"));

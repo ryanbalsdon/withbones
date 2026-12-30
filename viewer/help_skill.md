@@ -111,9 +111,9 @@ comments.
 A layer needs a `name`. The rest is optional:
 
 - `name`: up to 31 bytes long, and different from every other layer's.
-- `render_order`: a whole number, 0 if it is missing. Layers are drawn from the lowest to the highest,
-  and those with the same number in the order of the file. So -1 is behind all the others, 1 is in
-  front of them, and an arm can be behind its own body.
+- `z`: a whole number, 0 if it is missing. It is added to the parent's `z`, and layers are drawn from the
+  lowest total to the highest. So -1 puts an arm and its hand behind the body, and 1 in front of it. Those
+  with the same total are drawn in the order of the file.
 - `hidden`: true to not draw this layer. Its children still show.
 - `cut`, `shape`, `pivot`, `translation`, `rotation`, `alpha`, `follows`, `halfway`: see below.
 - `children`: layers that move with this one. They have the same keys.
@@ -199,6 +199,9 @@ layout turns it by 30:
 - `scale`: across and up, around the pivot. These multiply, so 1 is no change.
 - `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
   for the layer and for children without their own.
+- `z`: a whole number, added to the layout's. Its children come with it. Layers swap when their totals
+  cross. The moving value is rounded, so go from 10 to -10, not 1 to -1, to swap close to halfway. To
+  choose the exact moment, use the easing `"hold"`.
 - `easing`: how everything in the keyframe goes on to the next one.
   - `"ease_in_out_sine"`, the default, starts and stops slowly.
   - `"ease_in_sine"` starts slowly and is fastest at the end, such as for a fall or a hit.

@@ -85,13 +85,13 @@ static void test_missing_things_are_named(void)
   assert_keyframe_error("keyframes[1]: \"time\" is missing",
                         "{\"time\": 0, \"rotation\": 1}, {\"rotation\": 1}");
   assert_keyframe_error(
-      "keyframes[0]: it needs a \"translation\", \"rotation\", \"pivot\", \"scale\" or \"alpha\"",
+      "keyframes[0]: it needs a \"translation\", \"rotation\", \"pivot\", \"scale\", \"alpha\" or \"z\"",
       "{\"time\": 0}");
 }
 
 static void test_unknown_keys_list_the_ones_that_belong(void)
 {
-  assert_layer_error("\"rotatoin\" does not belong here. These do: name, render_order, hidden, cut, shape, "
+  assert_layer_error("\"rotatoin\" does not belong here. These do: name, z, hidden, cut, shape, "
                      "follows, halfway, pivot, translation, rotation, alpha, children",
                      "\"rotatoin\": 5");
   assert_layer_error("follows: \"top left\" does not belong here. These do: lower left, lower right, upper "
@@ -111,7 +111,9 @@ static void test_values_of_the_wrong_kind_say_what_was_expected(void)
   assert_error("\"image\" should be an object, not this list", "{\"image\": [1, 1], \"layers\": []}");
   assert_error("layers[0]: \"name\" should be text, not a number",
                "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": 1}]}");
-  assert_layer_error("\"render_order\" should be a whole number, not a fraction", "\"render_order\": 1.5");
+  assert_layer_error("\"z\" should be a whole number, not a fraction", "\"z\": 1.5");
+  assert_keyframe_error("keyframes[0]: \"z\" should be a whole number, not a fraction",
+                        "{\"time\": 0, \"z\": 0.5}");
   assert_layer_error("\"hidden\" should be true or false, not a number", "\"hidden\": 1");
   assert_layer_error("\"children\" should be a list, not null", "\"children\": null");
   assert_layer_error("\"pivot\" should be a list of 2 numbers, not an object", "\"pivot\": {\"x\": 1}");
@@ -252,7 +254,7 @@ static void test_missing_values_have_defaults(void)
   TEST_ASSERT_TRUE(load_animation("\"length\": 1, \"layers\": {\"hand\": []}"));
   const wb_layer_t* hand = wb_sprite_layer_at(sprite, 0);
   TEST_ASSERT_EQUAL_FLOAT(1, wb_sprite_get_scale(sprite));
-  TEST_ASSERT_EQUAL_INT(0, wb_layer_get_render_order(hand));
+  TEST_ASSERT_EQUAL_INT(0, wb_layer_get_z(hand));
   TEST_ASSERT_FALSE(wb_layer_is_hidden(hand));
   TEST_ASSERT_FALSE(wb_layer_has_picture(hand));
   TEST_ASSERT_FALSE(wb_sprite_is_animation_looping(sprite, "wave"));

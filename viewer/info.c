@@ -8,6 +8,7 @@
 static void print_animation(wb_sprite_t* sprite, const char* name);
 static void print_layers(const wb_sprite_t* sprite, int parent, int depth);
 static void print_drawing_order(const wb_sprite_t* sprite);
+static long find_z(const wb_sprite_t* sprite, int layer);
 static int count_keyframes(const wb_sprite_t* sprite, const char* animation, int layer);
 static bool is_drawn(const wb_layer_t* layer);
 static const char* plural(int count);
@@ -55,13 +56,14 @@ static void print_layers(const wb_sprite_t* sprite, int parent, int depth)
     printf("%*s%s", depth * 2, "", wb_layer_get_name(layer));
     if (wb_layer_is_hidden(layer)) printf(" (hidden)");
     if (!wb_layer_has_picture(layer)) printf(" (no picture)");
+    if (wb_layer_get_z(layer) != 0) printf(" (z %d)", wb_layer_get_z(layer));
     if (wb_layer_get_alpha(layer) >= 0) printf(" (alpha %g)", wb_layer_get_alpha(layer));
     printf("\n");
     print_layers(sprite, i, depth + 1);
   }
 }
 
-// One line for each render order that a layer has, with the layers that share it.
+// One line for each z that a layer has, with the layers that share it.
 static void print_drawing_order(const wb_sprite_t* sprite)
 {
   const int count = wb_sprite_layer_count(sprite);
@@ -69,29 +71,37 @@ static void print_drawing_order(const wb_sprite_t* sprite)
   long previous = LONG_MIN;
   while (true)
   {
-    long order = LONG_MAX;
+    long z = LONG_MAX;
     for (int i = 0; i < count; i++)
     {
-      const wb_layer_t* layer = wb_sprite_layer_at(sprite, i);
-      long own = wb_layer_get_render_order(layer);
-      if (is_drawn(layer) && own > previous && own < order) order = own;
+      long own = find_z(sprite, i);
+      if (is_drawn(wb_sprite_layer_at(sprite, i)) && own > previous && own < z) z = own;
     }
-    if (order == LONG_MAX) return;
-    if (is_first) printf("\ndrawn from back to front, by render_order\n");
+    if (z == LONG_MAX) return;
+    if (is_first) printf("\nlayout drawn from back to front, by z with the parents' z added\n");
     is_first = false;
 
-    printf("  %ld:", order);
+    printf("  %ld:", z);
     const char* between = " ";
     for (int i = 0; i < count; i++)
     {
       const wb_layer_t* layer = wb_sprite_layer_at(sprite, i);
-      if (!is_drawn(layer) || wb_layer_get_render_order(layer) != order) continue;
+      if (!is_drawn(layer) || find_z(sprite, i) != z) continue;
       printf("%s%s", between, wb_layer_get_name(layer));
       between = ", ";
     }
     printf("\n");
-    previous = order;
+    previous = z;
   }
+}
+
+// In the layout, with everything that its parents add.
+static long find_z(const wb_sprite_t* sprite, int layer)
+{
+  long z = 0;
+  for (; layer != WB_NO_LAYER; layer = wb_layer_get_parent(wb_sprite_layer_at(sprite, layer)))
+    z += wb_layer_get_z(wb_sprite_layer_at(sprite, layer));
+  return z;
 }
 
 // The way that files count them, where one keyframe can hold several kinds of movement.

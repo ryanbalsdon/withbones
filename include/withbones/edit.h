@@ -34,9 +34,10 @@ int wb_sprite_find_layer(const wb_sprite_t* self, const char* name);
 const char* wb_layer_get_name(const wb_layer_t* self);
 // Its place, or WB_NO_LAYER.
 int wb_layer_get_parent(const wb_layer_t* self);
-// Lower is drawn first. Layers that share a number are drawn in the order of the list.
-int wb_layer_get_render_order(const wb_layer_t* self);
-void wb_layer_set_render_order(wb_layer_t* self, int render_order);
+// How far the layer is in front of its parent, or behind it if this is below 0. Its children come with it.
+// Layers that end up with the same z are drawn in the order of the list.
+int wb_layer_get_z(const wb_layer_t* self);
+void wb_layer_set_z(wb_layer_t* self, int z);
 // The children of a hidden layer still show.
 bool wb_layer_is_hidden(const wb_layer_t* self);
 void wb_layer_set_hidden(wb_layer_t* self, bool hidden);
@@ -57,7 +58,7 @@ typedef struct {
 wb_corner_t wb_layer_get_corner(const wb_layer_t* self, int corner);
 wb_layout_t wb_layer_get_layout(const wb_layer_t* self);
 // How the last draw moved the layer's bone, with its layout and every playing animation
-// combined. Its alpha is the one it was drawn with, even if that came from its parent.
+// combined. Its alpha and z are the ones it was drawn with, so they include its parent's.
 wb_vertex_t wb_layer_get_movement(const wb_layer_t* self, wb_keyframe_type_t type);
 // Where the last draw put the layer's corners, even if the layer is hidden.
 void wb_sprite_get_outline(const wb_sprite_t* self, int place, wb_point_t corners[4]);

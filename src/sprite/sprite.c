@@ -28,8 +28,8 @@
 // 3. Stretch each piece between the bones (layer.c). Each corner can stick to its
 //    own bone, follow another layer's or go halfway. That is what makes a knee
 //    bend smoothly instead of coming apart. See wb_sprite_follow.
-// 4. Add the triangles to one mesh (mesh.c), lowest render order first. That order
-//    has nothing to do with the tree, so an arm can be behind its own torso.
+// 4. Add the triangles to one mesh (mesh.c), lowest z first. A layer's z is
+//    added to its parent's, and can be below 0, so an arm can be behind its own torso.
 //
 // The mesh is plain numbers, so anything can draw it. opengl.c does so with
 // OpenGL. Loading and saving are in json.c.
@@ -111,7 +111,7 @@ static bool sort_turns(wb_sprite_t* self)
   for (int i = 0; i < count; i++)
   {
     wb_turn_t turn = wb_turns_get(&self->turns, i);
-    turn.render_order = wb_layer_get_render_order(wb_layers_at(&self->layers, turn.layer));
+    turn.z = wb_layer_get_movement(wb_layers_at(&self->layers, turn.layer), WB_KEYFRAME_TYPE_Z).z;
     int place = i;
     while (place > 0 && is_later(wb_turns_get(&self->turns, place - 1), turn))
     {
@@ -123,10 +123,10 @@ static bool sort_turns(wb_sprite_t* self)
   return true;
 }
 
-// Layers with the same render order are drawn in the order of the list.
+// Layers with the same z are drawn in the order of the list.
 static bool is_later(wb_turn_t a, wb_turn_t b)
 {
-  if (a.render_order != b.render_order) return a.render_order > b.render_order;
+  if (a.z != b.z) return a.z > b.z;
   return a.layer > b.layer;
 }
 
