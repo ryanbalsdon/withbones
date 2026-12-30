@@ -29,6 +29,6 @@ Options:
                      file format. Read it before making or changing a sprite
 
 Example:
-  withbones dino.json --animation walk --time 0.5 --save walk.png
+  withbones skeleton.json --animation wave --time 0.5 --save wave.png
 
 Ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.

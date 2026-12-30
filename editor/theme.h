@@ -31,7 +31,7 @@ static inline wb_colour_t mixed(wb_colour_t a, wb_colour_t b, float amount)
 #define COLOUR_TEXT colour(0xEEF2F5)
 #define COLOUR_QUIET colour(0x9BAAB8) // text that matters less
 #define COLOUR_FAINT colour(0x60707F)
-#define COLOUR_ACCENT colour(0xE5533D) // the dinosaur's red
+#define COLOUR_ACCENT colour(0xE5533D) // red
 #define COLOUR_CREAM colour(0xFFE6B8)
 #define COLOUR_DANGER colour(0xC93A3A)
 #define COLOUR_SELECTED colour(0xFFC94D)

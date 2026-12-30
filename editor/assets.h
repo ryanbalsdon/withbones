@@ -13,8 +13,8 @@ typedef struct {
 
 extern const asset_t asset_skin; // a PNG with the editor's own art
 extern const asset_t asset_text_font, asset_brand_font;
-extern const asset_t asset_dino; // an example sprite, as text that ends with a zero
-extern const asset_t asset_dino_picture;
+extern const asset_t asset_example; // a skeleton, as text that ends with a zero
+extern const asset_t asset_example_picture;
 
 // Returns the pixels of a PNG, for the caller to free, and describes them in the image. NULL
 // if memory runs out.

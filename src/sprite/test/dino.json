@@ -1,5 +1,5 @@
 {
-  "image": {"file": "dino_red.png", "size": [128, 128]},
+  "image": {"size": [128, 128]},
   "layers": [
     {"name": "Main Constructor", "hidden": true, "cut": [0, 128, 128, 0], "pivot": [0, 128], "children": [
       {"name": "torso", "z": 2, "cut": [[33.7977, 60.067], [39.1655, 48.4469], [42.3687, 102.0782], [77.4078, 92.4246]], "pivot": [58.8156, 92.4246], "children": [

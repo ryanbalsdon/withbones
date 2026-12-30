@@ -241,7 +241,7 @@ static void run_welcome(wb_rect_t window)
   wb_rect_t button = cut_top(&middle, 42);
   if (ui_button(button, ICON_FOLDER, "Open a picture or sprite", BUTTON_BRIGHT)) dialogs_open();
   cut_top(&middle, 10);
-  if (ui_button(cut_top(&middle, 42), ICON_PLAY, "Try the dinosaur", BUTTON_NORMAL))
+  if (ui_button(cut_top(&middle, 42), ICON_PLAY, "Try the skeleton", BUTTON_NORMAL))
   {
     dialog = DIALOG_NONE;
     project_open_example();

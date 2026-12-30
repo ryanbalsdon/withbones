@@ -199,7 +199,7 @@ static void test_images_without_pixels_or_a_size_do_not_load(void)
 // Run from the repository root.
 static void test_loads_a_png(void)
 {
-  TEST_ASSERT_TRUE(wb_texture_load(texture, "viewer/assets/dino_red.png"));
+  TEST_ASSERT_TRUE(wb_texture_load(texture, "samples/bonecurl.png"));
   wb_image_t image = wb_texture_get_image(texture);
   TEST_ASSERT_TRUE(wb_texture_get_id(texture) != 0);
   TEST_ASSERT_TRUE(image.width > 1 && image.height > 1);

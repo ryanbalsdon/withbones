@@ -1,6 +1,6 @@
 // How the document is kept
 //
-// History is a list of whole sprites, saved as text. That is about 10 KB for a dinosaur, so
+// History is a list of whole sprites, saved as text. That is about 50 KB for the skeleton, so
 // hundreds of steps cost less than one photograph, and undoing cannot miss anything.
 // project_finish_frame adds a step when something changed and the mouse has let go.
 //
@@ -137,11 +137,11 @@ bool project_open(const char* path)
 
 void project_open_example(void)
 {
-  if (!open_text(asset_dino.bytes, "The dinosaur")) return;
+  if (!open_text(asset_example.bytes, "The skeleton")) return;
   project.path[0] = '\0';
   project.picture_path[0] = '\0';
   wb_image_t image;
-  unsigned char* pixels = asset_read_picture(&asset_dino_picture, &image);
+  unsigned char* pixels = asset_read_picture(&asset_example_picture, &image);
   if (pixels == NULL || !wb_texture_load_image(project.texture, image))
     project_say("There is not enough memory for the picture");
   free(pixels);

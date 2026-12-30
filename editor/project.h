@@ -56,7 +56,7 @@ void project_new(void);
 // Also looks for the picture that belongs to it. If the file is not a sprite, this says why,
 // changes nothing and returns false.
 bool project_open(const char* path);
-// Opens a copy of the dinosaur that is built in. It has not been saved anywhere yet.
+// Opens a copy of the skeleton that is built in. It has not been saved anywhere yet.
 void project_open_example(void);
 // Puts a picture in this project. Returns false if it is not one.
 bool project_open_picture(const char* path);

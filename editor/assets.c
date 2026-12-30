@@ -23,18 +23,18 @@ static const unsigned char text_font[] = {
 static const unsigned char brand_font[] = {
 #embed "../viewer/assets/TitanOne-Regular.ttf"
 };
-static const char dino[] = {
-#embed "../viewer/assets/dino.json"
+static const char example[] = {
+#embed "../samples/bonecurl.json"
     , 0};
-static const unsigned char dino_picture[] = {
-#embed "../viewer/assets/dino_red.png"
+static const unsigned char example_picture[] = {
+#embed "../samples/bonecurl.png"
 };
 
 const asset_t asset_skin = {skin, sizeof(skin)};
 const asset_t asset_text_font = {text_font, sizeof(text_font)};
 const asset_t asset_brand_font = {brand_font, sizeof(brand_font)};
-const asset_t asset_dino = {dino, sizeof(dino)};
-const asset_t asset_dino_picture = {dino_picture, sizeof(dino_picture)};
+const asset_t asset_example = {example, sizeof(example)};
+const asset_t asset_example_picture = {example_picture, sizeof(example_picture)};
 
 unsigned char* asset_read_picture(const asset_t* self, wb_image_t* image)
 {

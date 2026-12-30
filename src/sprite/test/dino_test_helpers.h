@@ -21,7 +21,7 @@ static wb_sprite_t* dino;
 void setUp(void)
 {
   static char text[65536];
-  FILE* file = fopen("viewer/assets/dino.json", "rb");
+  FILE* file = fopen("src/sprite/test/dino.json", "rb");
   TEST_ASSERT_NOT_NULL(file);
   size_t length = fread(text, 1, sizeof(text) - 1, file);
   fclose(file);
