@@ -170,16 +170,17 @@ make viewer
 ./build/viewer/withbones dino.json dino_red.png              # use another image
 ```
 
-`--info` lists the animations, then the layers, each indented under its parent. If the file
-has a problem it says where:
+`--info` lists the animations, then the layers, each indented under its parent, and then the order they
+are drawn in. If the file has a problem it says where:
 
 ```
 dino.json: animation "walk": "lenght" does not belong here. These do: name, length, looping, layers
 ```
 
 `--save` writes a PNG with a transparent background. It draws with OpenGL but opens no window. On
-Linux it does not need a screen either. Every picture of a sprite has the same scale, so they can be
-compared.
+Linux it does not need a screen either. Every picture of a sprite has the same scale and place, so they
+can be compared. Both come from its layout, so an animation that moves far outside it is cut off.
+`--margin 2` leaves more room: twice the sprite's own size on each side.
 
 `--help` lists the options. `--help-skill` is for AI agents: it explains the whole file format and
 how to cut, lay out and animate a sprite well. It is also in [help_skill.md](viewer/help_skill.md),
@@ -238,6 +239,6 @@ program. The buttons and icons are sprites too. See [skin.c](editor/skin.c).
 ## License
 
 WithBones code is GPL-3.0-or-later. See COPYING and the notices in individual
-files. SOIL, yyjson, stb, Unity and FFF retain their own notices. The logo
+files. yyjson, stb, Unity and FFF retain their own notices. The logo
 uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the
 editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt).

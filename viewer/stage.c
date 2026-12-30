@@ -1,7 +1,8 @@
 // See stage.h.
 //
-// Both functions draw the same way, with draw_sprite. It puts the sprite in the middle, as large
-// as it can be. In a window it does so again for every frame, because the size can change.
+// Both functions draw the same way, with draw_sprite. It puts the sprite's layout in the middle, with
+// room around it for animations to move in. In a window it does so again for every frame, because the
+// size can change.
 
 #include "stage.h"
 #include "file.h"
@@ -26,12 +27,13 @@
 
 enum { PICTURE_SIZE = 800, WINDOW_WIDTH = 400, WINDOW_HEIGHT = 300 };
 enum { HOLD_SECONDS = 1 };
-enum { MARGIN = 10, LOGO_MARGIN = 20 };
+enum { LOGO_MARGIN = 20 };
 
 static GLFWwindow* window;
 static wb_texture_t* texture;
-static wb_rect_t bounds; // around everywhere the sprite goes, at the scale in its file
+static wb_rect_t bounds; // around the sprite's layout, at the scale in its file
 static float file_scale;
+static float margin; // see poses_t
 
 static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
@@ -42,11 +44,7 @@ static bool open_window(int width, int height, bool is_visible);
 static void close_window(void);
 static bool load_image(const char* path);
 static bool load_logo(void);
-static void find_bounds_of_everything(wb_sprite_t* sprite);
-static void find_bounds(wb_sprite_t* sprite, const char* animation);
-static wb_rect_t around_both(wb_rect_t a, wb_rect_t b);
-static bool choose_poses(wb_sprite_t* sprite, poses_t poses);
-static wb_rect_t bounds_at(wb_sprite_t* sprite, float time);
+static bool find_bounds(wb_sprite_t* sprite);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
 static void draw_logo(wb_size_t size);
@@ -61,8 +59,9 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
     fprintf(stderr, "Cannot start OpenGL, which draws the pictures\n");
     return false;
   }
-  find_bounds_of_everything(sprite);
-  bool worked = load_image(image) && choose_poses(sprite, poses);
+  margin = poses.margin;
+  bool worked = load_image(image) && find_bounds(sprite);
+  wb_sprite_reset_animation_selection(sprite, poses.animation);
   for (int i = 0; worked && i < poses.count; i++)
   {
     char path[MOST_PATH];
@@ -97,12 +96,13 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
     fprintf(stderr, "Cannot open a window. --save and --info do not need one.\n");
     return false;
   }
-  find_bounds(sprite, poses.animation);
-  if (!load_image(image) || !choose_poses(sprite, poses) || !load_logo())
+  margin = poses.margin;
+  if (!load_image(image) || !find_bounds(sprite) || !load_logo())
   {
     close_window();
     return false;
   }
+  wb_sprite_reset_animation_selection(sprite, poses.animation);
   char names[256];
   snprintf(names, sizeof(names), "%s - %s", file_name(path), file_name(image));
   glfwSetWindowTitle(window, names);
@@ -147,12 +147,12 @@ static void start_frame(wb_size_t size)
   glClear(GL_COLOR_BUFFER_BIT);
 }
 
-// Only the pose changes during an animation, because the scale and place come from the bounds of
-// all of it.
+// Only the pose changes during an animation, because the scale and place come from the layout.
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size)
 {
-  float across = (size.width - 2 * MARGIN) / fmaxf(bounds.size.width, FLT_MIN);
-  float up = (size.height - 2 * MARGIN) / fmaxf(bounds.size.height, FLT_MIN);
+  const float room = 2 * margin * fmaxf(bounds.size.width, bounds.size.height);
+  float across = size.width / fmaxf(bounds.size.width + room, FLT_MIN);
+  float up = size.height / fmaxf(bounds.size.height + room, FLT_MIN);
   float scale = fmaxf(fminf(across, up), 0);
   const wb_point_t lower_left = {
       (size.width - bounds.size.width * scale) / 2 - bounds.origin.x * scale,
@@ -171,55 +171,33 @@ static void draw_logo(wb_size_t size)
   glPopMatrix();
 }
 
-// Surrounds the layout and every animation, so that all pictures of a sprite have one scale.
-static void find_bounds_of_everything(wb_sprite_t* sprite)
-{
-  find_bounds(sprite, NULL);
-  for (int i = 0; i < wb_sprite_animation_count(sprite); i++)
-  {
-    const wb_rect_t before = bounds;
-    find_bounds(sprite, wb_sprite_animation_name(sprite, i));
-    bounds = around_both(before, bounds);
-  }
-}
-
-// Surrounds one animation from start to end, or the layout if it is NULL.
-static void find_bounds(wb_sprite_t* sprite, const char* animation)
-{
-  wb_sprite_reset_animation_selection(sprite, animation);
-  bounds = bounds_at(sprite, 0);
-  float length = wb_sprite_get_animation_length(sprite, animation);
-  const int moments = 100;
-  for (int i = 1; i <= moments && length > 0; i++)
-    bounds = around_both(bounds, bounds_at(sprite, length * i / moments));
-}
-
-static wb_rect_t around_both(wb_rect_t a, wb_rect_t b)
-{
-  float left = fminf(a.origin.x, b.origin.x), bottom = fminf(a.origin.y, b.origin.y);
-  float right = fmaxf(a.origin.x + a.size.width, b.origin.x + b.size.width);
-  float top = fmaxf(a.origin.y + a.size.height, b.origin.y + b.size.height);
-  return wb_rect(left, bottom, right - left, top - bottom);
-}
-
-// Chooses the animation to draw. Returns false if there is nothing to see.
-static bool choose_poses(wb_sprite_t* sprite, poses_t poses)
+// Surrounds every layer that is not hidden, where the layout puts it. That includes the ones that are
+// invisible until an animation shows them. Returns false if there is nothing to see.
+static bool find_bounds(wb_sprite_t* sprite)
 {
   file_scale = wb_sprite_get_scale(sprite);
-  wb_sprite_reset_animation_selection(sprite, poses.animation);
-  // A pose can be between the moments that find_bounds looked at.
-  for (int i = 0; i < poses.count; i++)
-    bounds = around_both(bounds, bounds_at(sprite, poses.times[i]));
+  wb_sprite_reset_animation_selection(sprite, NULL);
+  wb_sprite_render_to_mesh(sprite); // puts the layers in their places
+  float left = INFINITY, bottom = INFINITY, right = -INFINITY, top = -INFINITY;
+  for (int i = 0; i < wb_sprite_layer_count(sprite); i++)
+  {
+    const wb_layer_t* layer = wb_sprite_layer_at(sprite, i);
+    if (wb_layer_is_hidden(layer) || !wb_layer_has_picture(layer)) continue;
+    wb_point_t corners[4];
+    wb_sprite_get_outline(sprite, i, corners);
+    for (int j = 0; j < 4; j++)
+    {
+      left = fminf(left, corners[j].x);
+      right = fmaxf(right, corners[j].x);
+      bottom = fminf(bottom, corners[j].y);
+      top = fmaxf(top, corners[j].y);
+    }
+  }
+  bounds = wb_rect(left, bottom, right - left, top - bottom);
   float longest = fmaxf(bounds.size.width, bounds.size.height);
   if (isfinite(longest) && longest > 0) return true;
   fprintf(stderr, "There is nothing to draw. Is every layer hidden, or without a size?\n");
   return false;
-}
-
-static wb_rect_t bounds_at(wb_sprite_t* sprite, float time)
-{
-  wb_sprite_set_time(sprite, time);
-  return wb_mesh_bounds(wb_sprite_render_to_mesh(sprite));
 }
 
 static bool save_pixels(const char* path)

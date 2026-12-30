@@ -6,11 +6,12 @@
 // Draws a sprite, in a window or into a file. These print what is wrong and return false if
 // they fail.
 
-// One or more moments of an animation.
+// One or more moments of an animation, and how much room they get.
 typedef struct {
   const char* animation; // NULL to play nothing, which shows the sprite's layout
   const float* times;    // in seconds
   int count;             // at least 1
+  float margin;          // the room on each side of the layout, in sizes of the layout
 } poses_t;
 
 // Saves a picture of each pose, at one scale. If there are several, their files are numbered by

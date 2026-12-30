@@ -6,7 +6,6 @@
 
 #include <withbones/texture.h>
 #include "opengl.h"
-#include "SOIL.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +13,16 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <unistd.h>
 #endif
+
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#define STBI_FAILURE_USERMSG // says what is wrong in words that more people know
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#include "../../vendor/stb/stb_image.h"
+#pragma GCC diagnostic pop
 
 struct wb_texture {
   unsigned int id;       // OpenGL's name for it, or 0 if nothing is loaded
@@ -46,18 +55,16 @@ bool wb_texture_load(wb_texture_t* self, const char* filename)
   unload(self);
   char path[1024];
   find_file(filename, path, sizeof(path));
-  int channels;
-  self->pixels = SOIL_load_image(path, &self->width, &self->height, &channels, SOIL_LOAD_RGBA);
-  if (self->pixels == NULL)
+  int width, height, channels;
+  unsigned char* pixels = stbi_load(path, &width, &height, &channels, 4);
+  if (pixels == NULL)
   {
-    fprintf(stderr, "%s: cannot read this image: %s\n", filename, SOIL_last_result());
-    unload(self);
+    fprintf(stderr, "%s: cannot read this image: %s\n", filename, stbi_failure_reason());
     return false;
   }
-  self->id = SOIL_create_OGL_texture(self->pixels, self->width, self->height, 4, 0, SOIL_FLAG_MULTIPLY_ALPHA);
-  if (self->id != 0) return true;
-  unload(self);
-  return false;
+  bool worked = wb_texture_load_image(self, (wb_image_t){pixels, width, height});
+  stbi_image_free(pixels);
+  return worked;
 }
 
 bool wb_texture_load_image(wb_texture_t* self, wb_image_t image)

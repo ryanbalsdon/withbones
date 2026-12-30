@@ -36,13 +36,8 @@ void glBindTexture(GLenum target, GLuint id)
 
 void glGetIntegerv(GLenum name, GLint* value)
 {
-  *value = name == GL_TEXTURE_BINDING_2D ? (GLint)bound : 4096;
-}
-
-// The loader reads this to see whether images can be any size.
-const GLubyte* glGetString(GLenum name)
-{
-  return (const GLubyte*)"GL_ARB_texture_non_power_of_two";
+  TEST_ASSERT_EQUAL_INT(GL_TEXTURE_BINDING_2D, name);
+  *value = bound;
 }
 
 void glTexImage2D(GLenum target, GLint level, GLint kept, GLsizei width, GLsizei height, GLint border,
@@ -217,6 +212,19 @@ static void test_loads_a_png(void)
   TEST_ASSERT_TRUE(solid > 1000 && clear > 1000);
 }
 
+// It is red, apart from its lower right pixel, which is half as bright and half blue.
+static void test_loads_an_interlaced_png_with_16_bits(void)
+{
+  TEST_ASSERT_TRUE(wb_texture_load(texture, "src/texture/test/interlaced_16_bit.png"));
+  wb_image_t image = wb_texture_get_image(texture);
+  TEST_ASSERT_EQUAL_INT(2, image.width);
+  TEST_ASSERT_EQUAL_INT(2, image.height);
+  const unsigned char red[] = {255, 0, 0, 255}, purple[] = {128, 0, 128, 255};
+  for (int i = 0; i < 3; i++)
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(red, &image.pixels[4 * i], 4);
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(purple, &image.pixels[12], 4);
+}
+
 static void test_missing_file_empties_the_texture(void)
 {
   wb_texture_load_image(texture, (wb_image_t){pair, 2, 1});
@@ -332,6 +340,7 @@ int main(void)
   RUN_TEST(test_loading_again_replaces_the_old_texture);
   RUN_TEST(test_images_without_pixels_or_a_size_do_not_load);
   RUN_TEST(test_loads_a_png);
+  RUN_TEST(test_loads_an_interlaced_png_with_16_bits);
   RUN_TEST(test_missing_file_empties_the_texture);
   RUN_TEST(test_mesh_is_drawn_with_the_texture);
   RUN_TEST(test_sprite_is_drawn_where_it_is_asked_to_be);
