@@ -17,7 +17,8 @@
 #include "theme.h"
 #include "ui.h"
 
-enum { LINE = 28, GAP = 10, MOST_CHOICES = 128 };
+#define LINE (ui_is_compact() ? 38 : 28)
+enum { GAP = 10, MOST_CHOICES = 128 };
 
 static float height_last_time = 600;
 

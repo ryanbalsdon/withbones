@@ -14,12 +14,18 @@
 enum { MODES_WIDTH = 344 };
 
 static void run_modes(wb_rect_t area);
+static void run_compact(wb_rect_t area);
 
 void top_bar_run(wb_rect_t area)
 {
   ui_touch("top bar", area);
   draw_rect(area, COLOUR_PANEL);
   draw_rect(wb_rect(area.origin.x, area.origin.y, area.size.width, 1), COLOUR_EDGE);
+  if (ui_is_compact())
+  {
+    run_compact(area);
+    return;
+  }
   wb_rect_t whole = area;
   cut_left(&area, 14);
   wb_rect_t brand = cut_left(&area, 190);
@@ -62,6 +68,35 @@ void top_bar_run(wb_rect_t area)
   char shown[300];
   snprintf(shown, sizeof(shown), "%s%s", file, project_has_unsaved_changes() ? " •" : "");
   if (project_has_picture() || can_save) draw_text_in(FONT_SMALL, shown, name, ALIGN_RIGHT, COLOUR_QUIET);
+}
+
+// Everything but the name, in the width of a phone.
+static void run_compact(wb_rect_t area)
+{
+  const float wide = fminf(area.size.width / 9, 48);
+  bool can_save = wb_sprite_layer_count(project.sprite) > 0;
+  if (ui_icon_button(cut_left(&area, wide), ICON_PLUS, "New", false)) dialogs_new();
+  if (ui_icon_button(cut_left(&area, wide), ICON_FOLDER, "Open", false)) dialogs_open();
+  wb_rect_t save = cut_left(&area, wide);
+  if (!can_save) ui_icon_button_off(save, ICON_DISK, "Save");
+  if (can_save && ui_icon_button(save, ICON_DISK, "Save", false)) dialogs_save(false);
+  wb_rect_t redo = cut_right(&area, wide), undo = cut_right(&area, wide);
+  if (project_undo_name() == NULL)
+    ui_icon_button_off(undo, ICON_UNDO, "Undo");
+  else if (ui_icon_button(undo, ICON_UNDO, "Undo", false))
+    project_undo();
+  if (project_redo_name() == NULL)
+    ui_icon_button_off(redo, ICON_REDO, "Redo");
+  else if (ui_icon_button(redo, ICON_REDO, "Redo", false))
+    project_redo();
+  static const icon_t icons[3] = {ICON_SCISSORS, ICON_FIGURE, ICON_FILM};
+  static const char* const names[3] = {"Cut", "Layout", "Animate"};
+  wb_rect_t bar = rect_around(centre_of(area), 3 * wide + 8, 40);
+  skin_plate(PLATE_INSET, bar, COLOUR_FIELD, 0, 0);
+  bar = inside(bar, 4);
+  for (int i = 0; i < 3; i++)
+    if (ui_icon_button(cut_left(&bar, wide), icons[i], names[i], project.mode == (editor_mode_t)i))
+      project_set_mode(i);
 }
 
 // They are in the order that a sprite is made.

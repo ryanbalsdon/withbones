@@ -21,6 +21,8 @@ typedef struct {
   bool shift, control, alt; // control is also the command key of a Mac
   bool space;               // held down
   char text[32];            // typed, as UTF-8
+  bool is_touch;            // a finger or pencil is used instead of a mouse
+  float reach;              // how much further away a handle can be grabbed
 } input_t;
 
 extern input_t input;
@@ -35,6 +37,7 @@ void input_take_all_keys(void);
 
 // ---- Pretend that something happened ----
 
+void input_set_touch(bool is_touch);
 void input_add_move(wb_point_t mouse);
 void input_add_button(int button, bool down);
 void input_add_key(int key, int modifiers, bool down);

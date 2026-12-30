@@ -20,7 +20,10 @@
 #include "theme.h"
 #include "ui.h"
 
-enum { BAR_HEIGHT = 42, RULER_HEIGHT = 24, ROW_HEIGHT = 23, LANE_HEIGHT = 21, NAMES_WIDTH = LAYERS_WIDTH };
+enum { BAR_HEIGHT = 42, RULER_HEIGHT = 24 };
+#define ROW_HEIGHT (ui_is_compact() ? 32 : 23)
+#define LANE_HEIGHT (ui_is_compact() ? 32 : 21)
+#define NAMES_WIDTH (ui_is_compact() ? 104 : LAYERS_WIDTH)
 enum { ALL_LAYERS = -2, NO_LANE = -1 };
 
 typedef struct {
@@ -51,6 +54,7 @@ static char new_name[WB_NAME_SIZE];
 static bool is_renaming;
 
 static void run_bar(wb_rect_t area);
+static void run_compact_bar(wb_rect_t area);
 static void run_animations(wb_rect_t area);
 static void run_ruler(wb_rect_t area);
 static void run_rows(wb_rect_t area);
@@ -82,7 +86,10 @@ void timeline_run(wb_rect_t area, float seconds)
       project.is_playing = false;
     }
   }
-  run_bar(cut_top(&area, BAR_HEIGHT));
+  if (ui_is_compact())
+    run_compact_bar(cut_top(&area, 2 * BAR_HEIGHT));
+  else
+    run_bar(cut_top(&area, BAR_HEIGHT));
   if (project.animation[0] == '\0')
   {
     draw_text_in(FONT_BODY, "There are no animations yet. Press New to start one", area, ALIGN_CENTRE,
@@ -174,6 +181,42 @@ static void run_bar(wb_rect_t area)
     cut_left(&area, NAMES_WIDTH - 10);
   }
   run_animations(area);
+}
+
+// Two rows: which animation, and then playing it.
+static void run_compact_bar(wb_rect_t area)
+{
+  wb_rect_t row = inside(cut_top(&area, BAR_HEIGHT), 3);
+  if (project.animation[0] != '\0')
+  {
+    const number_style_t style = {0.05f, 0.05f, 600, 2, "s"};
+    if (ui_number(cut_right(&row, 118), "Length", &length, &style)) keys_set_length(length);
+    length = wb_sprite_get_animation_length(project.sprite, project.animation);
+    cut_right(&row, 6);
+  }
+  run_animations(row);
+  if (project.animation[0] == '\0') return;
+  row = inside(cut_top(&area, BAR_HEIGHT), 1);
+  float wide = fminf(row.size.width / 8, 48);
+  if (ui_icon_button(cut_left(&row, wide), ICON_TO_START, "To the start", false)) project.time = 0;
+  if (ui_icon_button(cut_left(&row, wide), ICON_PREVIOUS, "Before", false))
+    project.time = keys_next_time(project.time, -1);
+  if (ui_icon_button(cut_left(&row, wide), project.is_playing ? ICON_PAUSE : ICON_PLAY, "Play##play",
+                     project.is_playing))
+    project_play_or_pause();
+  if (ui_icon_button(cut_left(&row, wide), ICON_NEXT, "After", false))
+    project.time = keys_next_time(project.time, 1);
+  char time[32];
+  snprintf(time, sizeof(time), "%.2f s", project.time);
+  draw_text_in(FONT_BODY, time, cut_left(&row, 60), ALIGN_CENTRE, COLOUR_TEXT);
+  if (ui_icon_button(cut_right(&row, wide), ICON_GHOSTS, "Ghosts", project.shows_ghosts))
+    project.shows_ghosts = !project.shows_ghosts;
+  bool loops = wb_sprite_is_animation_looping(project.sprite, project.animation);
+  if (ui_icon_button(cut_right(&row, wide), ICON_LOOP, "Repeat", loops))
+  {
+    wb_sprite_set_animation_looping(project.sprite, project.animation, !loops);
+    project_changed("Change repeating");
+  }
 }
 
 static void run_animations(wb_rect_t area)
@@ -451,7 +494,8 @@ static float place_marker(row_t row, int layer, int index)
 
 static bool find_marker(const row_t* rows, int count, key_place_t* found)
 {
-  float best = 9;
+  const float reach = 9 * input.reach;
+  float best = reach;
   for (int i = 0; i < count; i++)
   {
     if (fabsf(rows[i].middle - input.mouse.y) > ROW_HEIGHT / 2.0f) continue;
@@ -471,7 +515,7 @@ static bool find_marker(const row_t* rows, int count, key_place_t* found)
       }
     }
   }
-  return best < 9;
+  return best < reach;
 }
 
 // One in the first row stands for every keyframe at its time.

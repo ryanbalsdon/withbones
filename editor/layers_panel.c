@@ -1,7 +1,7 @@
 // The tree of layers
 //
 // layers_panel_run draws a row for each layer, further in than its parent. Dragging a row
-// onto another makes it move with that one.
+// onto another makes it move with that one. A finger has to hold the row first.
 
 #include <math.h>
 #include <stdio.h>
@@ -13,7 +13,8 @@
 #include "theme.h"
 #include "ui.h"
 
-enum { ROW_HEIGHT = 25, HEADING_HEIGHT = 38 };
+#define ROW_HEIGHT (ui_is_compact() ? 36 : 25)
+enum { HEADING_HEIGHT = 38 };
 
 static int dragged = WB_NO_LAYER; // the row that is being moved
 static bool has_moved;
@@ -117,9 +118,14 @@ static void run_row(wb_rect_t row, int layer, int* target)
   {
     project_select(layer);
     last_selected = layer;
-    dragged = layer;
+    dragged = input.is_touch ? WB_NO_LAYER : layer; // a finger scrolls, until it stays in place
     has_moved = false;
     press = input.mouse;
+  }
+  if (touch.held && dragged == WB_NO_LAYER && ui_is_long_press())
+  {
+    dragged = layer;
+    has_moved = true; // so that it shows that the row was picked up
   }
   if (touch.double_clicked) ui_focus("layer name");
 

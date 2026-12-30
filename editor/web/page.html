@@ -1,15 +1,20 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <title>WithBones</title>
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2128 }
-canvas { display: block; outline: none }
+body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none }
+canvas { display: block; outline: none; touch-action: none; -webkit-touch-callout: none }
+/* Text under 16px makes Safari zoom in. It has to be on the page for the keyboard to open. */
+#typing { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px }
 </style>
 <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
 <input id="files" type="file" accept=".json,.png,.jpg,.jpeg" multiple hidden>
+<input id="typing" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" tabindex="-1">
 <script>
 const picker = document.getElementById('files');
 var Module = {
@@ -33,6 +38,47 @@ picker.onchange = async () => {
     Module.ccall('editor_file_arrived', null, ['string'], ['/files/' + file.name]);
   picker.value = '';
 };
+// Fingers and pencils. These listen on the window, so they hear about a touch before GLFW does.
+const typing = document.getElementById('typing');
+let pinch = null;
+const middle = ([a, b]) => ({x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2,
+                             apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)});
+addEventListener('pointerdown', event => {
+  if (Module._editor_set_touch) Module._editor_set_touch(event.pointerType !== 'mouse');
+}, true);
+addEventListener('touchstart', event => {
+  if (event.touches.length !== 2 || !Module._editor_pinch) return;
+  pinch = middle(event.touches);
+  Module._editor_pinch(pinch.x, pinch.y, 0, 0, 1, true);
+}, true);
+addEventListener('touchmove', event => {
+  if (!pinch) return;
+  event.preventDefault();
+  event.stopPropagation(); // the first finger is not dragging anything
+  if (event.touches.length < 2) return;
+  const now = middle(event.touches);
+  Module._editor_pinch(now.x, now.y, now.x - pinch.x, now.y - pinch.y, now.apart / Math.max(pinch.apart, 1), false);
+  pinch = now;
+}, {capture: true, passive: false});
+// GLFW hears first here, because this is not a capturing listener.
+addEventListener('touchend', event => {
+  if (event.touches.length === 0) pinch = null;
+  if (!Module._editor_catch_up) return;
+  const text = Module._editor_catch_up();
+  if (text === 0) { typing.blur(); return; }
+  typing.value = Module.UTF8ToString(text);
+  typing.focus({preventScroll: true});
+  typing.select();
+});
+typing.oninput = () => Module.ccall('editor_typed', null, ['string', 'boolean'], [typing.value, false]);
+typing.onblur = () => Module.ccall('editor_typed', null, ['string', 'boolean'], [typing.value, true]);
+// GLFW listens for keys on the window and would type everything twice.
+for (const type of ['keydown', 'keypress', 'keyup'])
+  addEventListener(type, event => {
+    if (document.activeElement !== typing) return;
+    event.stopImmediatePropagation();
+    if (type === 'keydown' && event.key === 'Enter') typing.blur();
+  }, true);
 // The editor asks about unsaved changes itself, but it cannot stop the page from closing.
 addEventListener('beforeunload', event => { if (document.title.startsWith('•')) event.preventDefault(); });
 </script>

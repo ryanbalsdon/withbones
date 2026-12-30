@@ -518,19 +518,19 @@ static handle_t handle_at_mouse(void)
   {
     if (project_is_bone(layer)) return HANDLE_NONE;
     for (int i = 0; i < 4; i++)
-      if (distance_between(screen[i], input.mouse) < 11) return HANDLE_CORNER;
+      if (distance_between(screen[i], input.mouse) < 11 * input.reach) return HANDLE_CORNER;
     for (int i = 0; i < 4; i++)
     {
       wb_point_t a = screen[around[i]], b = screen[around[(i + 1) % 4]];
-      if (distance_between(wb_point((a.x + b.x) / 2, (a.y + b.y) / 2), input.mouse) < 10)
+      if (distance_between(wb_point((a.x + b.x) / 2, (a.y + b.y) / 2), input.mouse) < 10 * input.reach)
         return i % 2 == 0 ? HANDLE_END : HANDLE_SIDE;
     }
   }
   else if (project.tool == WB_KEYFRAME_TYPE_ROTATION)
   {
-    if (fabsf(distance - POSE_RING_RADIUS) < 9) return HANDLE_RING;
+    if (fabsf(distance - POSE_RING_RADIUS) < 9 * input.reach) return HANDLE_RING;
   }
-  else if (distance < 14)
+  else if (distance < 14 * input.reach)
   {
     return HANDLE_PIVOT;
   }

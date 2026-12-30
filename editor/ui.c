@@ -28,7 +28,8 @@ enum {
   TYPING_SIZE = 256,
   MOST_SCROLLS = 16
 };
-enum { ITEM_HEIGHT = 24, DIVIDER_HEIGHT = 9 };
+#define ITEM_HEIGHT (ui_is_compact() ? 38 : 24)
+enum { DIVIDER_HEIGHT = 9 };
 
 typedef struct {
   widget_id_t id;
@@ -59,6 +60,15 @@ static bool active_moved;
 static scroll_t scrolls[MOST_SCROLLS];
 static wb_rect_t scroll_window, clip_before, visible_before;
 static widget_id_t scroll_id;
+
+// What a finger has done since it landed.
+enum { FINGER_SLIP = 8 }; // how far it can move and still count as staying in place
+static struct {
+  wb_point_t start;
+  double since;
+  bool has_moved, is_long_press;
+  widget_id_t scrolls; // the area that it is scrolling
+} finger;
 
 // The field that is being typed in.
 static struct {
@@ -104,6 +114,8 @@ static void run_tip(void);
 static scroll_t* scroll_for(widget_id_t id);
 static int open_menu_from(widget_id_t id, wb_rect_t rect, bool clicked, const char* const* items, int count);
 
+static void follow_finger(void);
+
 // ---- Every frame ----
 
 void ui_start_frame(wb_rect_t area, float passed)
@@ -122,8 +134,29 @@ void ui_start_frame(wb_rect_t area, float passed)
   last_over = false;
   menu.was_refreshed = false;
   tip.text = NULL;
+  follow_finger();
   // Pressing anywhere else finishes typing.
   if (input.pressed && typing.id != 0 && hot != typing.id) typing.ended = true;
+}
+
+static void follow_finger(void)
+{
+  if (input.pressed)
+  {
+    finger.start = input.mouse;
+    finger.since = clock_time;
+    finger.has_moved = finger.is_long_press = false;
+    finger.scrolls = 0;
+  }
+  if (!input.is_touch || !input.down) return;
+  float distance = hypotf(input.mouse.x - finger.start.x, input.mouse.y - finger.start.y);
+  if (distance > FINGER_SLIP) finger.has_moved = true;
+  if (!finger.has_moved && clock_time - finger.since > 0.4) finger.is_long_press = true;
+}
+
+bool ui_is_long_press(void)
+{
+  return finger.is_long_press && active != 0;
 }
 
 void ui_finish_frame(void)
@@ -152,6 +185,37 @@ bool ui_is_busy(void)
 bool ui_is_held(void)
 {
   return active != 0;
+}
+
+void ui_let_go(void)
+{
+  active = 0;
+}
+
+bool ui_is_compact(void)
+{
+  return window.size.width < 760 || window.size.height < 500;
+}
+
+bool ui_is_landscape(void)
+{
+  return window.size.width > window.size.height;
+}
+
+const char* ui_typing(void)
+{
+  return typing.id != 0 ? typing.text : NULL;
+}
+
+void ui_set_typing(const char* text)
+{
+  snprintf(typing.text, sizeof(typing.text), "%s", text);
+  typing.cursor = typing.anchor = strlen(typing.text);
+}
+
+void ui_finish_typing(void)
+{
+  if (typing.id != 0) typing.ended = true;
 }
 
 void ui_cover(wb_rect_t area)
@@ -670,6 +734,15 @@ wb_rect_t ui_start_scroll(wb_rect_t rect, const char* label, float content_heigh
   scroll->height = rect.size.height;
   if (ui_takes_scroll(label, rect) && input.scrolled.y != 0 && !input.control)
     scroll->offset -= input.scrolled.y * 36;
+  // A finger drags the content itself. Once it has moved far enough up or down, whatever it
+  // pressed is let go.
+  if (input.is_touch && input.down && !input.pressed && rect_contains(rect, finger.start))
+  {
+    float x = fabsf(input.mouse.x - finger.start.x), y = fabsf(input.mouse.y - finger.start.y);
+    bool can_start = finger.scrolls == 0 && !finger.is_long_press && scroll->highest > 0;
+    if (can_start && y > FINGER_SLIP && y > 1.5f * x) active = finger.scrolls = scroll_id;
+    if (finger.scrolls == scroll_id) scroll->offset += input.moved.y;
+  }
   scroll->offset = fminf(fmaxf(scroll->offset, 0), scroll->highest);
   scroll_window = rect;
   visible_before = visible;

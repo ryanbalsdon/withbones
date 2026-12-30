@@ -34,6 +34,18 @@ touch_t ui_touch(const char* label, wb_rect_t rect);
 bool ui_is_busy(void);
 // Whether the mouse is dragging any widget.
 bool ui_is_held(void);
+// Whether a finger has stayed in place long enough to pick up what it is on. After that it
+// drags instead of scrolling.
+bool ui_is_long_press(void);
+// Forgets the press, so that it does not click anything.
+void ui_let_go(void);
+// Whether the window is the size of a phone, and whether it is on its side.
+bool ui_is_compact(void);
+bool ui_is_landscape(void);
+// The text being typed or NULL, for the keyboard on a screen.
+const char* ui_typing(void);
+void ui_set_typing(const char* text);
+void ui_finish_typing(void);
 // Puts a sheet in front of everything drawn so far. Later widgets are in front of it.
 void ui_cover(wb_rect_t window);
 

@@ -41,6 +41,7 @@ static void open_arguments(int count, char** arguments);
 static void draw_frame(void);
 static void measure_window(wb_size_t* size);
 static void run_areas(wb_rect_t area, float seconds);
+static void run_compact_areas(wb_rect_t area, float seconds);
 static void run_shortcuts(void);
 static void run_file_shortcuts(void);
 static void run_key_shortcuts(void);
@@ -108,6 +109,11 @@ static void run_areas(wb_rect_t area, float seconds)
   static float timeline_height = 300;
   static float shown; // how far the timeline has opened, from 0 to 1
   top_bar_run(cut_top(&area, TOP_BAR_HEIGHT));
+  if (ui_is_compact())
+  {
+    run_compact_areas(area, seconds);
+    return;
+  }
 
   float target = project.mode == MODE_ANIMATE ? 1 : 0;
   shown += (target - shown) * 0.25f;
@@ -128,6 +134,77 @@ static void run_areas(wb_rect_t area, float seconds)
   if (edge.held) timeline_height = fminf(fmaxf(timeline_height + input.moved.y, 130), top_of(area) - 200);
   if (edge.over || edge.held) ui_set_cursor(CURSOR_UPRIGHT);
 }
+
+// On a phone the panels take turns in one sheet, below the surface or beside it.
+static void run_compact_areas(wb_rect_t area, float seconds)
+{
+  enum { NONE, LAYERS, DETAILS, TIMELINE };
+  static const char* const names[] = {"", "Layers", "Details", "Timeline"};
+  static int shown = LAYERS;
+  static editor_mode_t last_mode;
+  if (project.mode != last_mode) shown = project.mode == MODE_ANIMATE ? TIMELINE : LAYERS;
+  last_mode = project.mode;
+  if (shown == TIMELINE && project.mode != MODE_ANIMATE) shown = LAYERS;
+
+  const int count = project.mode == MODE_ANIMATE ? 3 : 2;
+  bool is_beside = ui_is_landscape();
+  wb_rect_t column = is_beside && shown != NONE ? cut_right(&area, fminf(340, area.size.width / 2)) : area;
+  wb_rect_t tabs = cut_bottom(is_beside && shown != NONE ? &column : &area, 44);
+  wb_rect_t sheet =
+      is_beside ? column : cut_bottom(&area, shown == NONE ? 0 : roundf(area.size.height * 0.46f));
+  canvas_run(area);
+  if (shown == LAYERS) layers_panel_run(sheet);
+  if (shown == DETAILS) inspector_run(sheet);
+  if (shown == TIMELINE) timeline_run(sheet, seconds);
+
+  ui_touch("tabs", tabs);
+  draw_rect(tabs, COLOUR_EDGE);
+  const float width = tabs.size.width / count;
+  for (int i = 1; i <= count; i++)
+    if (ui_button(inside(cut_left(&tabs, width), 3), ICON_NONE, names[i],
+                  shown == i ? BUTTON_NORMAL : BUTTON_BARE))
+      shown = shown == i ? NONE : i;
+}
+
+// ---- Fingers and the keyboard on a screen ----
+
+#ifdef __EMSCRIPTEN__
+EMSCRIPTEN_KEEPALIVE void editor_set_touch(bool is_touch)
+{
+  input_set_touch(is_touch);
+}
+
+// Browsers only show a keyboard while they are telling the page about a touch. So the page calls
+// this then, instead of waiting for the next frame. Returns the text being typed, or NULL.
+EMSCRIPTEN_KEEPALIVE const char* editor_catch_up(void)
+{
+  for (int i = 0; i < 8 && input_is_waiting(); i++)
+    draw_frame();
+  draw_frame(); // a field that was just asked for is found in the frame after
+  return ui_typing();
+}
+
+EMSCRIPTEN_KEEPALIVE void editor_typed(const char* text, bool is_done)
+{
+  ui_set_typing(text);
+  if (is_done) ui_finish_typing();
+}
+
+EMSCRIPTEN_KEEPALIVE void editor_pinch(float x, float y, float across, float down, float zoom, bool is_start)
+{
+  int width, height;
+  glfwGetWindowSize(window, &width, &height);
+  if (is_start)
+  {
+    // The first finger was not a press after all.
+    project_restart_change();
+    cut_cancel();
+    pose_cancel();
+    ui_let_go();
+  }
+  if (!dialogs_are_open()) canvas_pinch(wb_point(x, height - y), wb_point(across, -down), zoom);
+}
+#endif
 
 // ---- Shortcuts ----
 

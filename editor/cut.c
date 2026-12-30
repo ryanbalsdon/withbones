@@ -426,7 +426,7 @@ static int corner_at_mouse(void)
   wb_point_t corners[4];
   shape_get_cut(project.layer, corners);
   int nearest = -1;
-  float best = 11;
+  float best = 11 * input.reach;
   for (int i = 0; i < 4; i++)
   {
     float distance = distance_between(canvas_to_screen(corners[i]), input.mouse);

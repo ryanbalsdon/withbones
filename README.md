@@ -218,6 +218,9 @@ open it (using `http://`, not `https://`). Otherwise only this machine can. Set 
 `PORT` to choose for yourself, such as `make serve BIND=127.0.0.1 PORT=8766`. The page is
 one file, `build/web/index.html`, so it also opens without a server.
 
+It works with fingers on a phone too. There the panels take turns in one sheet, and tapping an open
+tab closes it. Two fingers pan and zoom, and holding a layer in the list picks it up.
+
 Both run the same code. On the web, Emscripten turns the library's OpenGL calls into WebGL.
 
 It has three modes, in the order that a sprite is made.

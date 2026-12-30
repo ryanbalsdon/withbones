@@ -12,6 +12,8 @@
 void canvas_run(wb_rect_t area);
 // Shows everything again, after a different sprite or picture is opened.
 void canvas_reset_views(void);
+// Two fingers move and zoom the view. The place is between them.
+void canvas_pinch(wb_point_t at, wb_point_t moved, float zoom);
 
 // ---- For cut.c and pose.c ----
 

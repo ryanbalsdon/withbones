@@ -19,7 +19,7 @@ typedef struct {
 
 enum { MOST_EVENTS = 1024, MOST_KEYS = 32 };
 
-input_t input;
+input_t input = {.reach = 1};
 
 static event_t queue[MOST_EVENTS];
 static int queue_start, queue_count;
@@ -93,9 +93,18 @@ static void on_move(GLFWwindow* window, double x, double y)
 
 static void on_button(GLFWwindow* window, int button, int action, int modifiers)
 {
-  (void)window;
   (void)modifiers;
-  if (!real_mouse_is_off) add((event_t){.type = BUTTON, .code = button, .down = action == GLFW_PRESS});
+  if (real_mouse_is_off) return;
+  if (input.is_touch)
+  {
+    // Emscripten reports that a finger has landed without saying where, so ask.
+    double x, y;
+    glfwGetCursorPos(window, &x, &y);
+    on_move(window, x, y);
+  }
+  add((event_t){.type = BUTTON, .code = button, .down = action == GLFW_PRESS});
+  // A finger that has been lifted is not over anything.
+  if (input.is_touch && action == GLFW_RELEASE) add((event_t){.type = MOVE, .point = {-10000, -10000}});
 }
 
 static void on_key(GLFWwindow* window, int key, int scancode, int action, int modifiers)
@@ -127,6 +136,12 @@ void input_listen(GLFWwindow* window)
 }
 
 // ---- Pretend ----
+
+void input_set_touch(bool is_touch)
+{
+  input.is_touch = is_touch;
+  input.reach = is_touch ? 2 : 1;
+}
 
 void input_add_move(wb_point_t mouse)
 {

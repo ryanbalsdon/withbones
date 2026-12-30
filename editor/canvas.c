@@ -87,6 +87,12 @@ void canvas_reset_views(void)
   views[0].needs_fitting = views[1].needs_fitting = true;
 }
 
+void canvas_pinch(wb_point_t at, wb_point_t moved, float zoom)
+{
+  view()->origin = plus(view()->origin, moved);
+  zoom_by(zoom, at);
+}
+
 // ---- The view ----
 
 static view_t* view(void)
@@ -99,7 +105,8 @@ static void fit(void)
   wb_rect_t bounds = project.mode == MODE_CUT ? cut_bounds() : pose_bounds();
   float width = fmaxf(bounds.size.width, 0.01f), height = fmaxf(bounds.size.height, 0.01f);
   // Leave room for the tools and for handles around the edge.
-  float zoom = fminf((area.size.width - 150) / width, (area.size.height - 110) / height);
+  float zoom = fminf((area.size.width - (ui_is_compact() ? 110 : 150)) / width,
+                     (area.size.height - (ui_is_compact() ? 40 : 110)) / height);
   view()->zoom = fmaxf(zoom, 10);
   wb_point_t middle = centre_of(bounds);
   view()->origin =
