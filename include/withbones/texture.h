@@ -10,7 +10,8 @@ typedef struct {
   int width, height;
 } wb_image_t;
 
-// An image that OpenGL can draw. Loading and freeing one need a current OpenGL context.
+// An image that OpenGL can draw. Loading and freeing one need a current OpenGL context, unless the library
+// was built with MESH_ONLY=1. Then it only keeps the pixels, and its id is 0.
 typedef struct wb_texture wb_texture_t;
 
 wb_texture_t* wb_texture_alloc(void);

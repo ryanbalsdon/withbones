@@ -1,6 +1,11 @@
 // Everything the library draws becomes a mesh first. wb_mesh_render_with_tex_id puts
-// a mesh on the screen, and the other functions here use it. A program that draws
-// meshes some other way can leave this file out.
+// a mesh on the screen, and the others that draw use it. The textures it puts on them
+// are given to OpenGL here too.
+//
+// This is the only file that calls OpenGL. WB_MESH_ONLY leaves all of it out, for
+// programs that draw meshes some other way.
+
+#ifndef WB_MESH_ONLY
 
 #include <withbones/blaster.h>
 #include "opengl.h"
@@ -39,3 +44,27 @@ void wb_blaster_render(wb_blaster_t* self, wb_texture_t* texture)
   // Drawing with a colour array leaves the current colour undefined.
   glColor4f(1, 1, 1, 1);
 }
+
+unsigned int wb_opengl_add_texture(wb_image_t image)
+{
+  int bound = 0;
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+  unsigned int id = 0;
+  glGenTextures(1, &id);
+  glBindTexture(GL_TEXTURE_2D, id);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image.width, image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+               image.pixels);
+  glBindTexture(GL_TEXTURE_2D, bound);
+  return id;
+}
+
+void wb_opengl_delete_texture(unsigned int id)
+{
+  glDeleteTextures(1, &id);
+}
+
+#endif

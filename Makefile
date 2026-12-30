@@ -4,9 +4,11 @@ CFLAGS ?= -g -O2
 ifeq ($(shell uname -s),Darwin)
 # Apple marks all of OpenGL as deprecated.
 CPPFLAGS += -DGL_SILENCE_DEPRECATION
-LDLIBS += -framework OpenGL -framework Foundation -framework CoreFoundation
+opengl := -framework OpenGL
+LDLIBS += -framework Foundation -framework CoreFoundation
 else
-LDLIBS += -lGL -lm
+opengl := -lGL
+LDLIBS += -lm
 endif
 
 sources := $(wildcard src/*.c src/*/*.c)
@@ -22,7 +24,14 @@ PORT ?= 8765
 EMCC ?= emcc
 
 .PHONY: all test viewer editor serve format clean
+
+# MESH_ONLY=1 builds the library without OpenGL, for programs that draw the triangles themselves. It has a
+# folder of its own, so that the two are never mixed.
+ifdef MESH_ONLY
+all: build/mesh_only/libwithbones.a
+else
 all: build/libwithbones.a
+endif
 
 build/libwithbones.a: $(objects)
 	$(AR) rcs $@ $^
@@ -31,12 +40,28 @@ build/%.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
+mesh_only_objects := $(sources:%.c=build/mesh_only/%.o)
+build/mesh_only/libwithbones.a: $(mesh_only_objects)
+	$(AR) rcs $@ $^
+
+build/mesh_only/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(mesh_only_objects): CPPFLAGS += -Isrc/include -DWB_MESH_ONLY
+
 # Only the library and its own tests can see the private headers.
 $(objects) $(filter build/src/%,$(tests:%=%.o)): CPPFLAGS += -Isrc/include
 $(tests:%=%.o): CPPFLAGS += -Ivendor/unity/src
 
-$(tests): build/%: build/%.o $(unity) build/libwithbones.a
-	$(CC) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(LDLIBS) -o $@
+mesh_only_test := build/src/texture/test/mesh_only_test
+$(filter-out $(mesh_only_test),$(tests)): build/%: build/%.o $(unity) build/libwithbones.a
+	$(CC) $(LDFLAGS) $(filter %.o,$^) $(filter %.a,$^) $(opengl) $(LDLIBS) -o $@
+
+# This one has no OpenGL to link with.
+$(mesh_only_test).o: CPPFLAGS += -DWB_MESH_ONLY
+$(mesh_only_test): $(mesh_only_test).o $(unity) build/mesh_only/libwithbones.a
+	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 test: $(selected)
 	@test -n "$(strip $(selected))" || { echo "No matching test suites" >&2; exit 1; }
@@ -52,7 +77,7 @@ viewer: build/viewer/withbones
 viewer_objects := $(patsubst %.c,build/%.o,$(wildcard viewer/*.c))
 $(viewer_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
 build/viewer/withbones: $(viewer_objects) build/libwithbones.a
-	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) -lz $(LDLIBS) -o $@
+	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) -lz $(opengl) $(LDLIBS) -o $@
 
 # Build the editor. Start it with ./build/editor/wbedit, and any files to open.
 editor: build/editor/wbedit
@@ -60,7 +85,7 @@ editor: build/editor/wbedit
 editor_objects := $(patsubst %.c,build/%.o,$(wildcard editor/*.c))
 $(editor_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
 build/editor/wbedit: $(editor_objects) build/libwithbones.a
-	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
+	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(opengl) $(LDLIBS) -o $@
 
 # The editor on a web page. It is a single file, so it also opens without a server.
 serve: build/web/index.html
@@ -91,4 +116,4 @@ format:
 clean:
 	rm -rf build
 
--include $(unity:.o=.d) $(objects:.o=.d) $(tests:%=%.d) $(viewer_objects:.o=.d) $(editor_objects:.o=.d) $(web_library:.o=.d) $(web_editor:.o=.d)
+-include $(unity:.o=.d) $(objects:.o=.d) $(mesh_only_objects:.o=.d) $(tests:%=%.d) $(viewer_objects:.o=.d) $(editor_objects:.o=.d) $(web_library:.o=.d) $(web_editor:.o=.d)

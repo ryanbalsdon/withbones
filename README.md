@@ -2,7 +2,7 @@
 
 A 2D animation library. With bones!
 
-<p align="center"><img src="samples/bonecurl.webp" width="400" alt="A skeleton flexes its arm while a spark of light flies around and through its ribs"></p>
+<p align="center"><img src="samples/bonecurl.webp" width="200" alt="A skeleton flexes its arm while a spark of light flies around and through its ribs"></p>
 
 ## What is this?
 
@@ -113,7 +113,7 @@ make
 
 Compile your program with `-Iinclude`, and link `build/libwithbones.a` followed by `-lGL -lm`. On a Mac, use `-framework OpenGL -framework Foundation -framework CoreFoundation` instead. yyjson and stb are already in the archive.
 
-The library can be compiled without OpenGL helpers if you just want the triangle lists for a different graphics system like Vulkan, Metal, etc.
+The library can be compiled without OpenGL if you just want the triangle lists for a different graphics system like Vulkan, Metal, etc. Run `make MESH_ONLY=1`, which does not need OpenGL's headers, and link `build/mesh_only/libwithbones.a` without `-lGL`. Everything but the drawing functions still works, and textures only keep their pixels.
 
 ### Draw a sprite
 

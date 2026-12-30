@@ -76,16 +76,7 @@ bool wb_texture_load_image(wb_texture_t* self, wb_image_t image)
   for (size_t i = 0; i < bytes; ++i)
     pixels[i] = i % 4 == 3 ? image.pixels[i] : (image.pixels[i] * image.pixels[i | 3] + 127) / 255;
 
-  int bound = 0;
-  glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
-  glGenTextures(1, &self->id);
-  glBindTexture(GL_TEXTURE_2D, self->id);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image.width, image.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-  glBindTexture(GL_TEXTURE_2D, bound);
+  self->id = wb_opengl_add_texture((wb_image_t){pixels, image.width, image.height});
 
   self->pixels = memcpy(pixels, image.pixels, bytes);
   self->width = image.width;
@@ -110,7 +101,7 @@ wb_image_t wb_texture_get_image(const wb_texture_t* self)
 
 static void unload(wb_texture_t* self)
 {
-  if (self->id != 0) glDeleteTextures(1, &self->id);
+  if (self->id != 0) wb_opengl_delete_texture(self->id);
   free(self->pixels);
   *self = (wb_texture_t){0};
 }
