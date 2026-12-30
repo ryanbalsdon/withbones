@@ -144,6 +144,38 @@ static void test_keyframes_can_be_changed_and_removed(void)
   TEST_ASSERT_EQUAL_FLOAT(4, walk_at_start("hand"));
 }
 
+static void assert_times(float a, float b, float c, float d)
+{
+  const float expected[] = {a, b, c, d};
+  int count;
+  const wb_keyframe_t* keys = wb_sprite_list_keyframes(sprite, "order", 0, &count);
+  TEST_ASSERT_EQUAL_INT(4, count);
+  for (int i = 0; i < 4; i++)
+    TEST_ASSERT_EQUAL_FLOAT(expected[i], keys[i].time);
+}
+
+static void test_keyframes_stay_in_order_of_time(void)
+{
+  wb_sprite_add_animation(sprite, "order", "body");
+  wb_sprite_add_animation(sprite, "order", "arm"); // its keyframes come after, and stay as they are
+  add_key("order", "arm", WB_KEYFRAME_TYPE_ROTATION, 0.5f, 7);
+  const float times[] = {2, 0, 3, 1};
+  for (int i = 0; i < 4; i++)
+    add_key("order", "body", WB_KEYFRAME_TYPE_ROTATION, times[i], times[i]);
+  assert_times(0, 1, 2, 3);
+  wb_keyframe_t key = wb_sprite_get_keyframe(sprite, "order", 0, 0);
+  key.time = 2;
+  TEST_ASSERT_EQUAL_INT(2, wb_sprite_set_keyframe(sprite, "order", 0, 0, key)); // after the one at 2
+  assert_times(1, 2, 2, 3);
+  TEST_ASSERT_EQUAL_FLOAT(0, wb_sprite_get_keyframe(sprite, "order", 0, 2).z);
+  TEST_ASSERT_EQUAL_INT(
+      1, wb_sprite_set_keyframe(sprite, "order", 0, 1, wb_sprite_get_keyframe(sprite, "order", 0, 1)));
+  key.time = 0.25f;
+  TEST_ASSERT_EQUAL_INT(0, wb_sprite_set_keyframe(sprite, "order", 0, 2, key));
+  assert_times(0.25f, 1, 2, 3);
+  TEST_ASSERT_EQUAL_FLOAT(7, wb_sprite_get_keyframe(sprite, "order", find("arm"), 0).z);
+}
+
 static void test_keyframes_can_be_listed(void)
 {
   add_key("walk", "body", WB_KEYFRAME_TYPE_TRANSLATION, 1, 50);
@@ -291,6 +323,7 @@ int main(void)
   RUN_TEST(test_names_stay_unique);
   RUN_TEST(test_removing_an_animation_keeps_the_others);
   RUN_TEST(test_keyframes_can_be_changed_and_removed);
+  RUN_TEST(test_keyframes_stay_in_order_of_time);
   RUN_TEST(test_keyframes_can_be_listed);
   RUN_TEST(test_a_layer_knows_which_animations_it_has);
   RUN_TEST(test_missing_animations_are_empty);

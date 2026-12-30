@@ -189,11 +189,27 @@ wb_keyframe_t wb_sprite_get_keyframe(const wb_sprite_t* self, const char* animat
   return wb_keyframes_get(&self->keyframes, wb_animation_first_keyframe(found) + index);
 }
 
-void wb_sprite_set_keyframe(wb_sprite_t* self, const char* animation, int layer, int index,
-                            wb_keyframe_t keyframe)
+int wb_sprite_set_keyframe(wb_sprite_t* self, const char* animation, int layer, int index,
+                           wb_keyframe_t keyframe)
 {
   const wb_animation_t* found = wb_animations_find(&self->animations, animation, layer);
-  *wb_keyframes_at(&self->keyframes, wb_animation_first_keyframe(found) + index) = keyframe;
+  const int first = wb_animation_first_keyframe(found), end = wb_animation_keyframes_end(found);
+  wb_keyframe_t* keyframes = wb_keyframes_at(&self->keyframes, 0);
+  int place = first + index;
+  const float old_time = keyframes[place].time;
+  // Go past those between its old time and its new one, and end up after any at the new one.
+  while (keyframe.time > old_time && place + 1 < end && keyframes[place + 1].time <= keyframe.time)
+  {
+    keyframes[place] = keyframes[place + 1];
+    place++;
+  }
+  while (keyframe.time < old_time && place > first && keyframes[place - 1].time > keyframe.time)
+  {
+    keyframes[place] = keyframes[place - 1];
+    place--;
+  }
+  keyframes[place] = keyframe;
+  return place - first;
 }
 
 void wb_sprite_remove_keyframe(wb_sprite_t* self, const char* animation, int layer, int index)

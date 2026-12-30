@@ -19,7 +19,7 @@ typedef struct {
   bool selected;
   float start_offset; // in seconds, added to the time it is sampled at
 
-  // Its run in the sprite's list of keyframes. They are of every kind, in the order added.
+  // Its run in the sprite's list of keyframes. They are of every kind, in order of time.
   int first_keyframe, keyframe_count;
 } wb_animation_t;
 
@@ -52,7 +52,7 @@ void wb_animation_deselect(wb_animation_t* self);
 // The places in the list of the animation's first keyframe, and just after its last.
 int wb_animation_first_keyframe(const wb_animation_t* self);
 int wb_animation_keyframes_end(const wb_animation_t* self);
-// Call these when a keyframe has been put just after its last, for the animation it belongs to and
+// Call these when a keyframe has been added to its run, for the animation it belongs to and
 // for each one whose keyframes come later.
 void wb_animation_grow_keyframes(wb_animation_t* self);
 void wb_animation_shift_keyframes(wb_animation_t* self, int places);

@@ -67,26 +67,32 @@ static float time_in_loop(const wb_animation_t* self, float time)
   return time;
 }
 
+// The keyframes are in order of time, so this can stop once every kind that has started has both.
 static neighbours_t find_neighbours(const wb_animation_t* self, const wb_keyframes_t* keyframes, float time)
 {
   neighbours_t found = {0};
   const wb_keyframe_t **before = found.before, **after = found.after;
+  int unfinished = 0;
+  float latest = time;
   for (int i = 0; i < self->keyframe_count; i++)
   {
     const wb_keyframe_t* keyframe = wb_keyframes_at(keyframes, self->first_keyframe + i);
-    int type = keyframe->type;
-    if (type < 0 || type >= WB_KEYFRAME_TYPE_COUNT) continue;
-    float earliest = before[type] != NULL ? before[type]->time : 0;
-    float latest = after[type] != NULL ? after[type]->time : self->length;
-    if (keyframe->time <= time && keyframe->time >= earliest) before[type] = keyframe;
-    if (keyframe->time >= time && keyframe->time <= latest) after[type] = keyframe;
-  }
-
-  for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
-  {
-    // Stay in the layout until the first keyframe, and hold the last one after it.
-    if (before[type] == NULL) after[type] = NULL;
-    if (after[type] == NULL) after[type] = before[type];
+    const int type = keyframe->type;
+    if (keyframe->time > time && keyframe->time > self->length) break;
+    if (unfinished == 0 && keyframe->time > latest) break;
+    if (type < 0 || type >= WB_KEYFRAME_TYPE_COUNT || keyframe->time < 0) continue;
+    if (keyframe->time <= time)
+    {
+      // It stays there, unless there is another one to go to.
+      if (before[type] == NULL) unfinished++;
+      before[type] = after[type] = keyframe;
+    }
+    else if (before[type] != NULL && (after[type] == before[type] || after[type]->time == keyframe->time))
+    {
+      if (after[type] == before[type]) unfinished--;
+      after[type] = keyframe;
+      latest = keyframe->time;
+    }
   }
   return found;
 }

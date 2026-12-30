@@ -91,7 +91,9 @@ bool wb_sprite_rename_animation(wb_sprite_t* self, const char* name, const char*
 void wb_sprite_remove_animation(wb_sprite_t* self, const char* name);
 bool wb_sprite_is_animation_looping(const wb_sprite_t* self, const char* name);
 
-// ---- Keyframes. They belong to one animation of one layer, and are in no special order ----
+// ---- Keyframes. They belong to one animation of one layer, and are in order of time ----
+//
+// Those at the same time are in the order they were added.
 
 // Zero if the layer does not have the animation.
 int wb_sprite_keyframe_count(const wb_sprite_t* self, const char* animation, int layer);
@@ -100,8 +102,9 @@ int wb_sprite_keyframe_count(const wb_sprite_t* self, const char* animation, int
 const wb_keyframe_t* wb_sprite_list_keyframes(const wb_sprite_t* self, const char* animation, int layer,
                                               int* count);
 wb_keyframe_t wb_sprite_get_keyframe(const wb_sprite_t* self, const char* animation, int layer, int index);
-void wb_sprite_set_keyframe(wb_sprite_t* self, const char* animation, int layer, int index,
-                            wb_keyframe_t keyframe);
+// Returns its new index, because a different time can move it past others.
+int wb_sprite_set_keyframe(wb_sprite_t* self, const char* animation, int layer, int index,
+                           wb_keyframe_t keyframe);
 void wb_sprite_remove_keyframe(wb_sprite_t* self, const char* animation, int layer, int index);
 // What the animation gives a layer at a time, for one kind of movement. That is no movement
 // if the layer does not have the animation, and WB_NO_ALPHA is no movement of alpha.

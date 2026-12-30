@@ -267,10 +267,14 @@ wb_animation_t* wb_sprite_new_animation(wb_sprite_t* self, const char* name, int
   return wb_animations_at(&self->animations, wb_animations_count(&self->animations) - 1);
 }
 
-// Puts it after the animation's others, which moves along the keyframes of later animations.
+// Puts it after the animation's others that are not later, and moves along everything after that.
 bool wb_sprite_new_keyframe(wb_sprite_t* self, wb_animation_t* animation, wb_keyframe_t keyframe)
 {
-  if (!wb_keyframes_insert(&self->keyframes, wb_animation_keyframes_end(animation), keyframe)) return false;
+  int place = wb_animation_keyframes_end(animation);
+  while (place > wb_animation_first_keyframe(animation) &&
+         wb_keyframes_at(&self->keyframes, place - 1)->time > keyframe.time)
+    place--;
+  if (!wb_keyframes_insert(&self->keyframes, place, keyframe)) return false;
   wb_animation_grow_keyframes(animation);
   for (int i = wb_animations_count(&self->animations) - 1; i >= 0; i--)
   {

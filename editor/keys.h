@@ -51,10 +51,12 @@ bool keys_share_easing(void);
 // ---- Change ----
 
 // Moves the selected ones in time. Call keys_start_move first, and then keys_move with how
-// far they are from where they started. Any keyframes that they land on are replaced when
-// keys_finish_move is called.
+// far they are from where they started. It returns how far they could go. Any keyframes that they land on are
+// replaced when keys_finish_move is called.
 void keys_start_move(void);
-void keys_move(float seconds);
+float keys_move(float seconds);
+// Where that puts one that was at this time.
+float keys_moved_time(float before, float seconds);
 void keys_finish_move(void);
 void keys_remove_selected(void);
 void keys_remove(int layer, int index);

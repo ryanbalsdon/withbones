@@ -48,7 +48,6 @@ static enum { DRAG_NOTHING, DRAG_KEYS, DRAG_BOX } drag;
 static bool has_moved;
 static wb_point_t press;
 static float pressed_time;
-static key_place_t pressed_key;
 static float box_top; // where the box started, from the top of the rows. They may scroll
 
 static char new_name[WB_NAME_SIZE];
@@ -558,7 +557,6 @@ static void press_marker(key_place_t place, bool is_summary)
   if (!is_summary) pose_choose_tool(key.type);
   project.is_playing = false;
   project.time = key.time;
-  pressed_key = place;
   pressed_time = key.time;
   keys_start_move();
 }
@@ -568,8 +566,8 @@ static void continue_drag(const row_t* rows, int count, float top)
   if (distance_between(press, input.mouse) > 4) has_moved = true;
   if (drag == DRAG_KEYS && has_moved)
   {
-    keys_move(snapped(pressed_time + (input.mouse.x - press.x) / points_per_second) - pressed_time);
-    project.time = keys_get(pressed_key.layer, pressed_key.index).time;
+    float seconds = snapped(pressed_time + (input.mouse.x - press.x) / points_per_second) - pressed_time;
+    project.time = keys_moved_time(pressed_time, keys_move(seconds));
   }
   if (drag != DRAG_BOX) return;
   if (!has_moved)

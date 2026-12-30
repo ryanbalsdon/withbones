@@ -1,8 +1,9 @@
 // How keyframes are edited
 //
 // A keyframe's place is its layer and its index in that layer's list for the animation, and
-// those lists are in no special order. Removing one moves the later indexes down, so
-// everything here that removes goes backwards.
+// those lists are in order of time. So adding, removing or moving one changes the indexes of
+// others. add_key, remove_key and set_key are the only functions here that do those, and they
+// correct the selection. Everything that removes goes backwards.
 //
 // keys_set_pose is what most editing comes down to. Dragging in the main area and typing in
 // the side panel both call it, and it makes a keyframe when there is none.
@@ -32,11 +33,14 @@ static selected_t* selected; // in order of layer and then index, so that one ca
 static int selected_count, selected_room;
 static copied_t* copied;
 static int copied_count, copied_room;
+static float seconds_moved; // since keys_start_move
 
 static wb_vertex_t pose_at_start(int layer, wb_keyframe_type_t type);
 static void give_animation(int layer, const char* animation);
 static void free_name(const char* wanted, char name[WB_NAME_SIZE]);
+static int add_key(int layer, wb_keyframe_t key);
 static void remove_key(int layer, int index);
+static int set_key(int layer, int index, wb_keyframe_t key);
 static int find_selected(int layer, int index);
 
 // ---- The pose ----
@@ -70,7 +74,7 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
     wb_keyframe_t old = keys_get(layer, index);
     key.time = old.time;
     key.easing = old.easing;
-    wb_sprite_set_keyframe(project.sprite, animation, layer, index, key);
+    set_key(layer, index, key);
     return;
   }
 
@@ -85,12 +89,12 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
   {
     wb_vertex_t pose = pose_at_start(layer, type);
     wb_keyframe_t start = {.type = type, .x = pose.x, .y = pose.y, .z = pose.z};
-    wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), start);
+    add_key(layer, start);
     static bool has_said;
     if (!has_said) project_say("Also added a keyframe at the start, so that it moves from there");
     has_said = true;
   }
-  wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), key);
+  add_key(layer, key);
 }
 
 float keys_find_alpha(int layer, const char* animation, float time)
@@ -265,10 +269,12 @@ void keys_start_move(void)
   {
     selected[i].time_before = keys_get(selected[i].place.layer, selected[i].place.index).time;
   }
+  seconds_moved = 0;
 }
 
-void keys_move(float seconds)
+float keys_move(float seconds)
 {
+  if (keys_selected_count() == 0) return 0;
   // All of them stop when the first one reaches an end, so they stay as far apart.
   float length = wb_sprite_get_animation_length(project.sprite, project.animation);
   for (int i = 0; i < keys_selected_count(); i++)
@@ -277,14 +283,24 @@ void keys_move(float seconds)
     if (before + seconds < 0) seconds = -before;
     if (before + seconds > length) seconds = length - before;
   }
-  for (int i = 0; i < keys_selected_count(); i++)
+  // Start with the one in the lead, so that they never pass each other.
+  const bool is_later = seconds > seconds_moved;
+  const int count = keys_selected_count();
+  for (int i = 0; i < count; i++)
   {
-    selected_t one = selected[i];
+    selected_t one = selected[is_later ? count - 1 - i : i];
     wb_keyframe_t key = keys_get(one.place.layer, one.place.index);
-    key.time = roundf((one.time_before + seconds) * 10000) / 10000;
-    wb_sprite_set_keyframe(project.sprite, project.animation, one.place.layer, one.place.index, key);
+    key.time = keys_moved_time(one.time_before, seconds);
+    set_key(one.place.layer, one.place.index, key);
   }
-  project_changed(keys_selected_count() == 1 ? "Move keyframe" : "Move keyframes");
+  seconds_moved = seconds;
+  project_changed(count == 1 ? "Move keyframe" : "Move keyframes");
+  return seconds;
+}
+
+float keys_moved_time(float before, float seconds)
+{
+  return roundf((before + seconds) * 10000) / 10000;
 }
 
 void keys_finish_move(void)
@@ -321,7 +337,47 @@ void keys_remove(int layer, int index)
   project_changed("Delete keyframe");
 }
 
-// Also corrects the selection.
+// Returns its index, or -1 if there is not enough memory.
+static int add_key(int layer, wb_keyframe_t key)
+{
+  if (!wb_sprite_add_keyframe(project.sprite, project.animation, project_layer_name(layer), key)) return -1;
+  int count, index = -1;
+  const wb_keyframe_t* keys = keys_list(layer, &count);
+  while (index + 1 < count && keys[index + 1].time <= key.time)
+    index++;
+  int i = find_selected(layer, index);
+  while (i < keys_selected_count() && keys_selected(i).layer == layer)
+    selected[i++].place.index++;
+  return index;
+}
+
+// Returns its new index.
+static int set_key(int layer, int index, wb_keyframe_t key)
+{
+  const int now = wb_sprite_set_keyframe(project.sprite, project.animation, layer, index, key);
+  const bool was_selected = keys_is_selected(layer, index);
+  int place = find_selected(layer, index); // in the selection, and its entry there moves too
+  const selected_t one = was_selected ? selected[place] : (selected_t){0};
+
+  // The ones that it passed each move by one, towards where it was.
+  int later = was_selected ? place + 1 : place, earlier = place - 1;
+  while (later < selected_count && selected[later].place.layer == layer && selected[later].place.index <= now)
+  {
+    selected[later].place.index--;
+    if (was_selected) selected[place++] = selected[later];
+    later++;
+  }
+  while (earlier >= 0 && selected[earlier].place.layer == layer && selected[earlier].place.index >= now)
+  {
+    selected[earlier].place.index++;
+    if (was_selected) selected[place--] = selected[earlier];
+    earlier--;
+  }
+  if (was_selected) selected[place] = one;
+  if (was_selected) selected[place].place.index = now;
+  return now;
+}
+
 static void remove_key(int layer, int index)
 {
   wb_sprite_remove_keyframe(project.sprite, project.animation, layer, index);
@@ -338,7 +394,7 @@ void keys_set_easing(wb_easing_t easing)
     key_place_t place = keys_selected(i);
     wb_keyframe_t key = keys_get(place.layer, place.index);
     key.easing = easing;
-    wb_sprite_set_keyframe(project.sprite, project.animation, place.layer, place.index, key);
+    set_key(place.layer, place.index, key);
   }
   project_changed("Change easing");
 }
@@ -389,9 +445,8 @@ void keys_paste(void)
     last = fmaxf(last, key.time);
     give_animation(layer, animation);
     int there = keys_find(animation, layer, key.type, key.time);
-    if (there >= 0) wb_sprite_set_keyframe(project.sprite, animation, layer, there, key);
-    if (there < 0) wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), key);
-    keys_select(layer, keys_find(animation, layer, key.type, key.time));
+    there = there >= 0 ? set_key(layer, there, key) : add_key(layer, key);
+    if (there >= 0) keys_select(layer, there);
   }
   if (last > wb_sprite_get_animation_length(project.sprite, animation))
   {
@@ -427,8 +482,8 @@ void keys_match_ends(void)
       key.time = length;
       int there = keys_find(animation, layer, type, length);
       if (there == first) continue;
-      if (there >= 0) wb_sprite_set_keyframe(project.sprite, animation, layer, there, key);
-      if (there < 0) wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), key);
+      if (there >= 0) set_key(layer, there, key);
+      if (there < 0) add_key(layer, key);
       count++;
     }
   }
