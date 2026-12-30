@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How collisions work
 //
 // Everything is compared as particles, and each particle is a circle.

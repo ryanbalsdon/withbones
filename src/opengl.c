@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // Everything the library draws becomes a mesh first. wb_mesh_render_with_tex_id puts
 // a mesh on the screen, and the other functions here use it. A program that draws
 // meshes some other way can leave this file out.

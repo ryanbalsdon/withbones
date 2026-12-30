@@ -1,5 +1,3 @@
-// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 #ifndef WB_MATRIX_H
 #define WB_MATRIX_H
 

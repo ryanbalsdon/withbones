@@ -1,5 +1,3 @@
-// Copyright 2026 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How a font works
 //
 // wb_font_bake draws every letter once, into one image. After that,

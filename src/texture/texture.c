@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // A texture is an image that OpenGL can draw. wb_texture_load reads one from a file and
 // wb_texture_load_image copies one from memory. Both keep the pixels as well, because
 // stamps and collisions need to look at them.

@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How a sprite works
 //
 // A sprite is a picture cut into pieces that move on bones, like a paper puppet.

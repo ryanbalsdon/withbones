@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How sprites are loaded and saved
 //
 // wb_sprite_load builds a sprite from JSON text, and wb_sprite_save writes one as JSON

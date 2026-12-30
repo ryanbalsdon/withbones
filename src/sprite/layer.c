@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How a layer works
 //
 // A layer is a bone and a piece of the image that hangs from it. The piece has four

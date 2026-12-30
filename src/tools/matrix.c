@@ -1,5 +1,3 @@
-// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // Matrices that move, turn and stretch points in 2D. Each function stands alone.
 //
 // The 16 numbers are laid out for OpenGL, but only six matter in 2D:

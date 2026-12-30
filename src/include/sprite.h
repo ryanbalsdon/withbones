@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 #ifndef WB_SPRITE_PRIVATE_H
 #define WB_SPRITE_PRIVATE_H
 

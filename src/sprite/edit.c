@@ -1,5 +1,3 @@
-// Copyright 2026 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How a sprite is edited
 //
 // Most of this finds one thing and reads or changes it. The hard part is that layers know

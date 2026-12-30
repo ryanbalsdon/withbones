@@ -1,5 +1,3 @@
-// Copyright 2014 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How an animation works
 //
 // An animation says how one layer moves. It has a run of keyframes in the sprite's

@@ -1,5 +1,3 @@
-// Copyright 2012 Ryan Balsdon. Licensed under the GNU GPL, version 3 or later. See LICENSE.
-
 // How a blaster works
 //
 // A blaster holds particles in flight and the cannons that fire them. Launching
