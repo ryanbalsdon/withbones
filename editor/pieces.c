@@ -268,11 +268,12 @@ static bool can_change_z(void)
   return false;
 }
 
+// At least this far, because a keyframe can only have a whole number.
 static void come_forward(int layer, float distance)
 {
   project.is_playing = false;
   wb_vertex_t pose = pose_get(layer, WB_KEYFRAME_TYPE_Z);
-  pose.z += distance;
+  pose.z = distance > 0 ? ceilf(pose.z + distance) : floorf(pose.z + distance);
   pose_set(layer, WB_KEYFRAME_TYPE_Z, pose);
 }
 

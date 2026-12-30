@@ -18,6 +18,11 @@
 #include <math.h>
 #include <string.h>
 
+// A layer's z is a whole number, but easing goes through fractions of it. Floats cannot add those up exactly,
+// and layers that should be level would keep swapping places. So z is counted in thousandths while it is
+// added up, because whole numbers do add up exactly.
+static const float z_steps = 1000;
+
 static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b);
 static wb_matrix_t bone_for(const wb_layer_t* self, const wb_layers_t* layers, const wb_corner_t* corner);
 static int cut_into_triangles(const wb_layer_t* self, const wb_vertex_t corners[4],
@@ -52,7 +57,7 @@ void wb_layer_start_movements(wb_layer_t* self)
   self->movements[WB_KEYFRAME_TYPE_PIVOT] = wb_vertex_xy(layout->pivot.x, layout->pivot.y);
   self->movements[WB_KEYFRAME_TYPE_SCALE] = wb_layer_no_movement(WB_KEYFRAME_TYPE_SCALE);
   self->movements[WB_KEYFRAME_TYPE_ALPHA] = (wb_vertex_t){.x = self->alpha};
-  self->movements[WB_KEYFRAME_TYPE_Z] = wb_vertex_z(self->z);
+  self->movements[WB_KEYFRAME_TYPE_Z] = wb_vertex_z(self->z * z_steps);
 }
 
 void wb_layer_add_movement(wb_layer_t* self, wb_keyframe_type_t type, wb_vertex_t movement)
@@ -80,9 +85,7 @@ void wb_layer_move_bone(wb_layer_t* self, const wb_layers_t* layers, const wb_ma
     parent_z = parent->movements[WB_KEYFRAME_TYPE_Z].z;
   }
   if (movements[WB_KEYFRAME_TYPE_ALPHA].x < 0) movements[WB_KEYFRAME_TYPE_ALPHA].x = parent_alpha;
-  // Fractions do not add up exactly, and layers that should share a z would keep swapping places. Rounding
-  // before the parent's is added also keeps the layers of an arm in order while all of it moves.
-  movements[WB_KEYFRAME_TYPE_Z].z = roundf(movements[WB_KEYFRAME_TYPE_Z].z) + parent_z;
+  movements[WB_KEYFRAME_TYPE_Z].z += parent_z;
   wb_matrix_transform(&self->current_matrix, movements[WB_KEYFRAME_TYPE_TRANSLATION],
                       movements[WB_KEYFRAME_TYPE_PIVOT], movements[WB_KEYFRAME_TYPE_SCALE],
                       movements[WB_KEYFRAME_TYPE_ROTATION]);
@@ -219,6 +222,7 @@ bool wb_layer_has_picture(const wb_layer_t* self)
 
 wb_vertex_t wb_layer_get_movement(const wb_layer_t* self, wb_keyframe_type_t type)
 {
+  if (type == WB_KEYFRAME_TYPE_Z) return wb_vertex_z(self->movements[type].z / z_steps);
   return self->movements[type];
 }
 
@@ -251,6 +255,7 @@ static wb_vertex_t combine(wb_keyframe_type_t type, wb_vertex_t a, wb_vertex_t b
 {
   if (type == WB_KEYFRAME_TYPE_SCALE) return (wb_vertex_t){.x = a.x * b.x, .y = a.y * b.y, .z = a.z * b.z};
   if (type == WB_KEYFRAME_TYPE_ALPHA) return b.x < 0 ? a : b;
+  if (type == WB_KEYFRAME_TYPE_Z) return wb_vertex_z(a.z + roundf(b.z * z_steps));
   return (wb_vertex_t){.x = a.x + b.x, .y = a.y + b.y, .z = a.z + b.z};
 }
 

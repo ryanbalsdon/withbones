@@ -1,5 +1,6 @@
 #include "unity.h"
 #include <withbones/edit.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Which layers are in front, and where they get that from. The body carries the arm, which carries the
@@ -102,18 +103,18 @@ static void test_easing_changes_when_layers_cross(void)
     wb_easing_t easing;
     float before, after;
   } crossings[] = {
-      {WB_EASING_IN_OUT_SINE, 0.52f, 0.54f},
-      {WB_EASING_LINEAR, 0.54f, 0.56f},
-      {WB_EASING_IN_SINE, 0.69f, 0.71f},
-      {WB_EASING_OUT_SINE, 0.36f, 0.38f},
+      {WB_EASING_IN_OUT_SINE, 0.49f, 0.51f},
+      {WB_EASING_LINEAR, 0.49f, 0.51f},
+      {WB_EASING_IN_SINE, 0.66f, 0.68f},
+      {WB_EASING_OUT_SINE, 0.32f, 0.34f},
       {WB_EASING_HOLD, 0.99f, 1},
   };
   for (int i = 0; i < 5; i++)
   {
     tearDown();
     setUp();
-    add_z("pass", "hat", 0, 5, crossings[i].easing);
-    add_z("pass", "hat", 1, -5, WB_EASING_LINEAR);
+    add_z("pass", "hat", 0, 1, crossings[i].easing);
+    add_z("pass", "hat", 1, -1, WB_EASING_LINEAR);
     wb_sprite_reset_animation_selection(sprite, "pass");
     wb_sprite_set_time(sprite, crossings[i].before);
     assert_drawn("body", "arm", "hand", "hat");
@@ -134,8 +135,38 @@ static void test_a_group_keeps_its_own_order_while_it_moves(void)
     wb_sprite_set_time(sprite, i / 100.0f);
     wb_sprite_render_to_mesh(sprite);
     float arm = wb_layer_get_movement(wb_sprite_get_layer(sprite, "arm"), WB_KEYFRAME_TYPE_Z).z;
-    TEST_ASSERT_EQUAL_FLOAT((int)arm, arm);
     assert_z("hand", arm + 1);
+  }
+}
+
+// The arm gets there with its parent, and the hat on its own.
+static void test_layers_that_should_be_level_never_swap(void)
+{
+  srand(7);
+  for (int i = 0; i < 200; i++)
+  {
+    tearDown();
+    setUp();
+    int body = rand() % 2001 - 1000, arm = rand() % 2001 - 1000;
+    int from = rand() % 10001 - 5000, to = rand() % 10001 - 5000;
+    set_z("body", body);
+    set_z("arm", arm);
+    set_z("hat", body + arm);
+    const char* moving[] = {"body", "hat"};
+    for (int j = 0; j < 2; j++)
+    {
+      add_z("pass", moving[j], 0, from, WB_EASING_IN_OUT_SINE);
+      add_z("pass", moving[j], 1, to, WB_EASING_LINEAR);
+    }
+    wb_sprite_reset_animation_selection(sprite, "pass");
+    for (int j = 0; j <= 100; j++)
+    {
+      wb_sprite_set_time(sprite, j / 100.0f);
+      wb_sprite_render_to_mesh(sprite);
+      float arm_z = wb_layer_get_movement(wb_sprite_get_layer(sprite, "arm"), WB_KEYFRAME_TYPE_Z).z;
+      float hat_z = wb_layer_get_movement(wb_sprite_get_layer(sprite, "hat"), WB_KEYFRAME_TYPE_Z).z;
+      TEST_ASSERT_TRUE_MESSAGE(arm_z == hat_z, "the arm and the hat are not level");
+    }
   }
 }
 
@@ -163,6 +194,7 @@ int main(void)
   RUN_TEST(test_animations_that_play_together_add_up);
   RUN_TEST(test_easing_changes_when_layers_cross);
   RUN_TEST(test_a_group_keeps_its_own_order_while_it_moves);
+  RUN_TEST(test_layers_that_should_be_level_never_swap);
   RUN_TEST(test_z_is_saved_as_whole_numbers_and_only_where_it_is_set);
   return UNITY_END();
 }

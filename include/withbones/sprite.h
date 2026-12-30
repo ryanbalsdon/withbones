@@ -150,7 +150,7 @@ typedef enum {
   WB_KEYFRAME_TYPE_PIVOT,       // x and y
   WB_KEYFRAME_TYPE_SCALE,       // x and y, which multiply
   WB_KEYFRAME_TYPE_ALPHA,       // x, from 0 to 1. If several animations have it, the last one added wins
-  WB_KEYFRAME_TYPE_Z,           // z, how far to come forward. Drawing rounds it to a whole number
+  WB_KEYFRAME_TYPE_Z,           // z, how far to come forward. Saving rounds it to a whole number
   WB_KEYFRAME_TYPE_COUNT
 } wb_keyframe_type_t;
 

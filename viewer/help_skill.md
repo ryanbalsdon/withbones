@@ -200,8 +200,7 @@ layout turns it by 30:
 - `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
   for the layer and for children without their own.
 - `z`: a whole number, added to the layout's. Its children come with it. Layers swap when their totals
-  cross. The moving value is rounded, so go from 10 to -10, not 1 to -1, to swap close to halfway. To
-  choose the exact moment, use the easing `"hold"`.
+  cross, so going from 1 to -1 swaps them halfway. To choose the moment, use the easing `"hold"`.
 - `easing`: how everything in the keyframe goes on to the next one.
   - `"ease_in_out_sine"`, the default, starts and stops slowly.
   - `"ease_in_sine"` starts slowly and is fastest at the end, such as for a fall or a hit.

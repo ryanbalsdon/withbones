@@ -12,7 +12,7 @@
 
 // A layer's turn to be drawn.
 typedef struct {
-  float z; // always a whole number
+  float z;
   int layer;
 } wb_turn_t;
 WB_DEFINE_ARRAY(wb_turns, wb_turn_t)
