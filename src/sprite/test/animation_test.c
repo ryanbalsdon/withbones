@@ -208,6 +208,27 @@ static void test_movements_at_the_same_time_are_saved_together(void)
   TEST_ASSERT_EQUAL_STRING(text, again);
 }
 
+static void test_movements_at_the_same_time_can_ease_differently(void)
+{
+  TEST_ASSERT_NOT_NULL(wb_sprite_load(
+      sprite, "{\"image\": {\"size\": [1, 1]}, \"layers\": [{\"name\": \"body\"}], \"animations\": "
+              "[{\"name\": \"walk\", \"length\": 1, \"looping\": false, \"layers\": {\"body\": ["
+              "{\"time\": 0, \"rotation\": 10, \"easing\": \"hold\"},"
+              "{\"time\": 0, \"translation\": [0, 0], \"easing\": \"linear\"},"
+              "{\"time\": 1, \"rotation\": 50, \"translation\": [8, 0]}]}}]}"));
+  char text[4096];
+  for (int i = 0; i < 2; i++) // as it was written, and then as it was saved
+  {
+    wb_sprite_reset_animation_selection(sprite, "walk");
+    wb_sprite_set_time(sprite, 0.25f);
+    wb_sprite_render_to_mesh(sprite);
+    const wb_layer_t* body = wb_sprite_layer_at(sprite, 0);
+    TEST_ASSERT_EQUAL_FLOAT(10, wb_layer_get_movement(body, WB_KEYFRAME_TYPE_ROTATION).z);
+    TEST_ASSERT_EQUAL_FLOAT(2, wb_layer_get_movement(body, WB_KEYFRAME_TYPE_TRANSLATION).x);
+    reload(text);
+  }
+}
+
 static void test_every_easing_survives_a_reload(void)
 {
   wb_sprite_add_animation(sprite, "walk", "body");
@@ -316,6 +337,7 @@ int main(void)
   RUN_TEST(test_easing_survives_a_reload);
   RUN_TEST(test_everything_about_an_animation_survives_a_reload);
   RUN_TEST(test_movements_at_the_same_time_are_saved_together);
+  RUN_TEST(test_movements_at_the_same_time_can_ease_differently);
   RUN_TEST(test_every_easing_survives_a_reload);
   RUN_TEST(test_name_can_be_replaced_with_part_of_itself);
   RUN_TEST(test_long_animations_use_every_keyframe);

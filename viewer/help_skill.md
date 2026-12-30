@@ -9,7 +9,7 @@ A sprite is one image (PNG or JPEG) cut into layers that move like a paper puppe
 file says where each layer is in the image, where it goes, and how it moves. Each has a
 bone that turns around a pivot, and carries its children with it.
 
-Work in this order: plan, draw, cut, lay out, animate. Look at a picture after each step, and fix
+Work in this order: draw, cut, lay out, animate. Look at a picture after each step, and fix
 what is wrong before the next one.
 
 ## Commands
@@ -21,7 +21,7 @@ what is wrong before the next one.
     withbones SPRITE.json --animation NAME --time 0,0.25,0.5 --save pose.png
 
 - `--info` says what is wrong and where, or lists the animations, the tree of layers and the order they
-  are drawn in, in the layout or at that time.
+  are drawn in, in the layout or at that time, with the alpha of those that are see-through.
 - `--save` writes a PNG with a transparent background, 800 pixels wide and high unless `--size 1440` or
   another size is given. Every picture of a sprite has the same scale and place, which come from the
   corners of its layers in the layout, even where those are transparent. Anything that moves far outside
@@ -40,36 +40,21 @@ they can play its animations and change anything:
 - They can save over the file, so read it again before you change it.
 - It needs a screen. Use `--save` for your own checks.
 
-## Plan
+## Draw
 
-Start from the size the sprite will have on the screen, because it decides what is worth moving:
-
-    zoom = sprite's height on the screen / its height in the image's pixels
-    how far a bone's end moves on the screen = its length in the image * zoom * degrees / 57
-
-- Sketch the most extreme pose first. It shows what gets uncovered, what has to stretch, and which
-  points must stay together, such as a wrist and a cuff.
-- Do not make a bone whose end moves less than about 2 pixels. Turn it further, or leave it in its
-  parent's piece.
-- Prefer a few long bones that move clearly, such as a scarf or a sword, to many small ones.
-- Keep things that always move together in one piece, such as a hand and the sword it holds.
 - To keep a hand or foot on something that moves apart from the body, or stays still, make the
   forearm or calf a child of that thing. See "Joints that stretch".
 - Split anything that something else passes through. A coat needs a back and a front with the legs
   between them, and a ring around an arm needs a far half and a near half.
-
-## Draw
-
-- Draw the whole sprite put together first, then draw its parts to match.
 - Draw what a moving part uncovers, such as the keys under a hand that lifts.
-- Draw parts that have to meet, such as a lid and its box, in the pose where they touch. Then move them
-  apart in the image without turning them.
 - Give each part a solid, rounded end that reaches under its neighbour at the joint, with no outline on
-  the hidden end. A hollow end, such as an empty sleeve, shows when the joint bends. A cuff hides it best.
-- Draw cloth, tails and other parts that bend as one shape, and cut it into strips afterwards.
+  the hidden end.
+- Draw cloth, tails and other parts that bend as one shape, bent about halfway between their extremes,
+  and cut it into strips afterwards.
 - Leave eyes, mouths and anything else that changes off the face, and draw them as separate parts.
-- Draw every part at the same scale. Aim for 1 to 2 image pixels for each screen pixel, so
-  a zoom from 0.5 to 1. Fewer looks blurred, and many more makes thin lines flicker.
+- Draw every part at the same scale, with 1 to 2 image pixels for each screen pixel. To show the sprite
+  much smaller too, make a smaller copy of the whole image, and give it after the sprite:
+  `withbones SPRITE.json SMALL.png --save pose.png`. The sprite's file stays the same.
 - Use a transparent background, with empty space around each part.
 
 ## A complete example
@@ -201,12 +186,12 @@ layout turns it by 30:
 - `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
   for the layer and for children without their own.
 - `z`: a whole number, added to the layout's. Its children come with it. Layers swap when their totals
-  cross, so going from 1 to -1 swaps them halfway. To choose the moment, use the easing `"hold"`. To
-  switch sides during a movement, give `z` keyframes of its own, at other times than the movement's. The
-  movement goes on past them. Swap two layers when they overlap least, or the change shows as a jump.
-- `easing`: how everything in the keyframe goes on to the next one.
+  cross, so going from 1 to -1 swaps them halfway. To choose the moment, use the easing `"hold"`.
+- `easing`: how each kind of movement in the keyframe goes on to the next one of its kind. To ease two
+  kinds differently, such as a `z` that holds while a translation moves on, write two keyframes with the
+  same time.
   - `"ease_in_out_sine"`, the default, starts and stops slowly.
-  - `"ease_in_sine"` starts slowly and is fastest at the end, such as for a fall or a hit.
+  - `"ease_in_sine"` starts slowly and is fastest at the end.
   - `"ease_out_sine"` starts fast and stops slowly.
   - `"linear"` keeps one speed. Use it when a thing keeps moving through several keyframes.
   - `"hold"` stays as it is, and jumps when the next keyframe comes.
@@ -218,12 +203,10 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
 
 - For a loop, give each kind of movement the same values at time 0 and at the length.
 - For something that only appears sometimes, such as a flash or a second mouth, give it an alpha of 0
-  in its layout, and end its keyframes with an alpha of 0. To repeat it, move it back to its start while
-  it is invisible.
+  in its layout, and end its keyframes with an alpha of 0. Give it its starting size and place before
+  it shows. To repeat it, move it back to its start while it is invisible.
 - To swap two drawings at once, change both alphas in keyframes at the same time, and give every one of
-  them the easing `"hold"`. That also works for any other sudden change. Line up the joints of the two
-  drawings, not their boxes.
-- When a character turns around, do not put its front view under the part that shrinks.
+  them the easing `"hold"`. That also works for any other sudden change.
 - Overlapping layers show through each other while they are half faded, so fade a whole character
   quickly.
 - To move the whole sprite, such as for a jump, animate the layer that has all the others below it.
@@ -232,12 +215,8 @@ keyframe it stays there. Turning from 350 to 10 goes the long way back: write -1
 
 - Run `--info`, and check that the tree of layers is what you meant.
 - In the layout, check that every layer is whole, in its place, and in front of the right ones.
-- Save a pose at each different keyframe time and also between them, where fast movements and wide
-  bends go wrong. Look for gaps, seams, and parts that turn the wrong way or around the wrong place.
+- Save poses at the keyframes and between them, at each joint's widest turn, and just before and after a
+  swap. Look for gaps, seams and parts that turn the wrong way.
 - Look at the pictures over a bright colour, because dark hides gaps.
-- When one part passes another, such as a tongue between teeth, save the moment when they cross.
-- Look at every joint at its widest turn. A pivot in the wrong place may not show in the layout.
 - For a loop, compare a time just before the end with time 0. The length itself shows time 0 again.
   Look just after the start too, and where hidden parts reappear.
-- Shrink the pictures to the real size, because `--save` usually enlarges the sprite. If two poses
-  look the same there, the movement is too small.

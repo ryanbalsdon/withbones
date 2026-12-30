@@ -68,7 +68,7 @@ static void print_drawing_order(wb_sprite_t* sprite, const char* animation, floa
 {
   wb_sprite_reset_animation_selection(sprite, animation);
   wb_sprite_set_time(sprite, time);
-  wb_sprite_render_to_mesh(sprite); // works out every z
+  wb_sprite_render_to_mesh(sprite); // works out every z and alpha
   const int count = wb_sprite_layer_count(sprite);
   bool is_first = true;
   float previous = -INFINITY;
@@ -93,6 +93,8 @@ static void print_drawing_order(wb_sprite_t* sprite, const char* animation, floa
       const wb_layer_t* layer = wb_sprite_layer_at(sprite, i);
       if (!is_drawn(layer) || find_z(sprite, i) != z) continue;
       printf("%s%s", between, wb_layer_get_name(layer));
+      const float alpha = wb_layer_get_movement(layer, WB_KEYFRAME_TYPE_ALPHA).x;
+      if (alpha < 1) printf(" (alpha %.3g)", alpha);
       between = ", ";
     }
     printf("\n");
