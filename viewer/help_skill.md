@@ -54,8 +54,8 @@ Start from the size the sprite will have on the screen, because it decides what 
 - Draw what a moving part uncovers, such as the keys under a hand that lifts.
 - Draw parts that have to meet, such as a lid and its box, in the pose where they touch. Then move them
   apart in the image without turning them.
-- Give each part a rounded end that reaches under its neighbour at the joint, with no outline on the
-  hidden end. A cuff or sleeve hides a joint best.
+- Give each part a solid, rounded end that reaches under its neighbour at the joint, with no outline on
+  the hidden end. A hollow end, such as an empty sleeve, shows when the joint bends. A cuff hides it best.
 - Draw cloth, tails and other parts that bend as one shape, and cut it into strips afterwards.
 - Leave eyes, mouths and anything else that changes off the face, and draw them as separate parts.
 - Draw every part at the same scale. Aim for 1 to 2 image pixels for each screen pixel, so
@@ -79,9 +79,9 @@ lies beside it, pointing right, with its shoulder at its left end.
   "animations": [
     {"name": "wave", "length": 1, "looping": true, "layers": {
       "arm": [
-        {"time": 0, "rotation": 0, "ease_in": true, "ease_out": true},
-        {"time": 0.5, "rotation": 75, "ease_in": true, "ease_out": true},
-        {"time": 1, "rotation": 0, "ease_in": true, "ease_out": true}
+        {"time": 0, "rotation": 0, "enter": "ease", "leave": "ease"},
+        {"time": 0.5, "rotation": 75, "enter": "ease", "leave": "ease"},
+        {"time": 1, "rotation": 0, "enter": "ease", "leave": "ease"}
       ]
     }}
   ]
@@ -129,7 +129,8 @@ the natural parent, such as hips that carry the torso and both legs. `--info` ma
 ## Lay out: put the layers together
 
 - `pivot`: the joint the layer turns around, as a place in the image, or on its `shape` if it has one.
-  Put it inside the overlap with its parent.
+  Put it inside the overlap with its parent. It can also be outside the layer, such as at the middle of
+  a ball that a spark circles.
 - `translation`: how far to move the layer, right and down. It is not the place it ends up.
 - `rotation`: how far to turn it around the pivot.
 - `alpha`: from 0 for invisible to 1 for solid. Its children are the same, apart from those with an
@@ -185,16 +186,22 @@ layout turns it by 30:
 - `scale`: across and up, around the pivot. These multiply, so 1 is no change.
 - `alpha`: from 0 to 1. This one is not added. It replaces the layout's alpha while the animation plays,
   for the layer and for children without their own.
-- `ease_in`, `ease_out`: true to slow down on the way to this keyframe, or to start slowly from it.
+- `enter`: how it arrives here from the keyframe before. `"ease"` slows down to a stop, and `"linear"`,
+  the default, does not slow down.
+- `leave`: how it goes on to the next keyframe. `"ease"` starts slowly, and `"linear"`, the default, starts
+  at full speed. `"hold"` stays as it is, and jumps when the next keyframe comes.
 
-Each kind of movement goes evenly from one keyframe that has it to the next. A keyframe that leaves
-one out says nothing about it, and does not put it back to 0. Before the first and after the last, it
-holds. Turning from 350 to 10 goes the long way back: write -10 to 10.
+Both are for everything in the keyframe. Each kind of movement goes from one keyframe that has it to the
+next one that does. A keyframe that leaves one out says nothing about it, and does not put it back to 0.
+Before the first and after the last, it holds. Turning from 350 to 10 goes the long way back: write -10
+to 10.
 
 - For a loop, give each kind of movement the same values at time 0 and at the length.
 - For something that only appears sometimes, such as a flash or a second mouth, give it an alpha of 0
-  in its layout and keyframes where it shows. To swap two drawings at once, change both alphas with
-  two keyframes 0.001 seconds apart.
+  in its layout, and start and end its keyframes with 0 too. The first one holds from time 0, so without
+  that it shows too early. To repeat it, move it back to its start while it is invisible.
+- To swap two drawings at once, change both alphas in keyframes at the same time, and leave every one of
+  them with `"hold"`. That also works for any other sudden change.
 - Overlapping layers show through each other while they are half faded, so fade a whole character
   quickly.
 - To move the whole sprite, such as for a jump, animate the layer that has all the others below it.

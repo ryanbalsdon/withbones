@@ -152,11 +152,20 @@ typedef enum {
   WB_KEYFRAME_TYPE_COUNT
 } wb_keyframe_type_t;
 
+// How a movement goes from one keyframe to the next. Linear keeps one speed, and ease starts and stops
+// slowly. If a keyframe leaves in one way and the next is entered in the other, the movement changes
+// smoothly from the first to the second.
+//
+// Hold does not move at all, and jumps when it gets to the next keyframe, however that is entered.
+typedef enum { WB_LEAVE_LINEAR, WB_LEAVE_EASE, WB_LEAVE_HOLD } wb_leave_t;
+typedef enum { WB_ENTER_LINEAR, WB_ENTER_EASE } wb_enter_t;
+
 typedef struct {
   int type;
   float time;
   float x, y, z;
-  bool ease_in, ease_out; // arrive gently, leave gently
+  wb_enter_t enter; // on the way here from the keyframe before
+  wb_leave_t leave; // on the way to the next one
 } wb_keyframe_t;
 
 // Adds to the animation of one layer. Returns false if that layer has no such animation, or

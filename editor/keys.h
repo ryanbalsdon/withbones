@@ -54,7 +54,8 @@ void keys_move(float seconds);
 void keys_finish_move(void);
 void keys_remove_selected(void);
 void keys_remove(int layer, int index);
-void keys_set_easing(bool is_in, bool on);
+void keys_set_enter(wb_enter_t enter);
+void keys_set_leave(wb_leave_t leave);
 void keys_copy(void);
 // Puts the first one at the current time.
 void keys_paste(void);

@@ -105,8 +105,8 @@ static int count_keyframes(const wb_sprite_t* sprite, const char* animation, int
     for (int j = 0; j < i && !is_counted; j++)
     {
       const wb_keyframe_t other = wb_sprite_get_keyframe(sprite, animation, layer, j);
-      is_counted = other.time == keyframe.time && other.ease_in == keyframe.ease_in &&
-                   other.ease_out == keyframe.ease_out;
+      is_counted =
+          other.time == keyframe.time && other.enter == keyframe.enter && other.leave == keyframe.leave;
     }
     if (!is_counted) count++;
   }

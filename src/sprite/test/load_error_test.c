@@ -119,6 +119,10 @@ static void test_values_of_the_wrong_kind_say_what_was_expected(void)
   assert_layer_error("\"pivot\" should be a list of 2 numbers, not this list", "\"pivot\": [1, true]");
   assert_layer_error("\"alpha\" should be from 0 to 1", "\"alpha\": 50");
   assert_keyframe_error("keyframes[0]: \"alpha\" should be from 0 to 1", "{\"time\": 0, \"alpha\": -0.5}");
+  assert_keyframe_error("keyframes[0]: \"leave\" should be \"linear\", \"ease\" or \"hold\"",
+                        "{\"time\": 0, \"alpha\": 1, \"leave\": \"eaze\"}");
+  assert_keyframe_error("keyframes[0]: \"enter\" should be \"linear\" or \"ease\"",
+                        "{\"time\": 0, \"alpha\": 1, \"enter\": \"hold\"}");
   assert_animation_error("its \"length\" should be above 0", "\"length\": 0, \"layers\": {}");
   assert_animation_error("\"layers\" should be an object, not this list", "\"length\": 1, \"layers\": []");
   assert_animation_error("layer \"hand\": its keyframes should be a list, not an object",
@@ -208,7 +212,7 @@ static void test_mistakes_in_keyframes_give_their_place(void)
       "{\"time\": 0.5, \"rotation\": 1}, {\"time\": 0.5, \"rotation\": 2, \"scale\": [1, 1]}");
   // Different movements can ease differently at the same time.
   TEST_ASSERT_TRUE(load_animation("\"length\": 1, \"layers\": {\"hand\": [{\"time\": 0, \"rotation\": 1}, "
-                                  "{\"time\": 0, \"scale\": [0, 0], \"ease_out\": true}]}"));
+                                  "{\"time\": 0, \"scale\": [0, 0], \"leave\": \"ease\"}]}"));
 }
 
 // The path through its parents would be long, and layer names are never used twice.

@@ -109,15 +109,15 @@ static void test_easing_changes_progress_on_all_axes(void)
 
   TEST_ASSERT_EQUAL_FLOAT(0.25f, progress_at(0.25f));
 
-  first->ease_out = true;
+  first->leave = WB_LEAVE_EASE;
   TEST_ASSERT_LESS_THAN_FLOAT(0.25f, progress_at(0.25f));
 
-  last->ease_in = true;
+  last->enter = WB_ENTER_EASE;
   TEST_ASSERT_LESS_THAN_FLOAT(0.25f, progress_at(0.25f));
   TEST_ASSERT_GREATER_THAN_FLOAT(0.75f, progress_at(0.75f));
 
-  first->ease_out = false;
-  TEST_ASSERT_GREATER_THAN_FLOAT(0.25f, progress_at(0.25f));
+  first->leave = WB_LEAVE_LINEAR;
+  TEST_ASSERT_GREATER_THAN_FLOAT(0.75f, progress_at(0.75f));
 }
 
 static void test_unknown_kinds_of_keyframe_are_ignored(void)
@@ -147,7 +147,8 @@ static void reload(char text[4096])
 static void test_easing_survives_a_reload(void)
 {
   wb_sprite_add_animation(sprite, "walk", "body");
-  wb_sprite_add_keyframe(sprite, "walk", "body", (wb_keyframe_t){.type = translation, .ease_out = true});
+  wb_sprite_add_keyframe(sprite, "walk", "body",
+                         (wb_keyframe_t){.type = translation, .leave = WB_LEAVE_EASE});
   wb_sprite_add_keyframe(sprite, "walk", "body", (wb_keyframe_t){.type = translation, .time = 1, .x = 1});
   wb_sprite_reset_animation_selection(sprite, "walk");
   float before = body_x(0.25f);
@@ -186,10 +187,10 @@ static void test_movements_at_the_same_time_are_saved_together(void)
 {
   wb_sprite_add_animation(sprite, "walk", "body");
   const wb_keyframe_t keyframes[] = {
-      {.type = WB_KEYFRAME_TYPE_SCALE, .time = 1, .x = 2, .y = 3, .ease_in = true},
-      {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 1, .x = 8, .ease_in = true}, // replaced below
-      {.type = WB_KEYFRAME_TYPE_PIVOT, .time = 1, .x = 5},                        // eases differently
-      {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 1, .x = 7, .ease_in = true},
+      {.type = WB_KEYFRAME_TYPE_SCALE, .time = 1, .x = 2, .y = 3, .enter = WB_ENTER_EASE},
+      {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 1, .x = 8, .enter = WB_ENTER_EASE}, // replaced below
+      {.type = WB_KEYFRAME_TYPE_PIVOT, .time = 1, .x = 5},                               // eases differently
+      {.type = WB_KEYFRAME_TYPE_TRANSLATION, .time = 1, .x = 7, .enter = WB_ENTER_EASE},
   };
   for (int i = 0; i < 4; i++)
     wb_sprite_add_keyframe(sprite, "walk", "body", keyframes[i]);
@@ -197,11 +198,33 @@ static void test_movements_at_the_same_time_are_saved_together(void)
   float before = body_x(1);
   char text[4096], again[4096];
   reload(text);
-  TEST_ASSERT_NOT_NULL(strstr(text, "[{\"time\":1,\"translation\":[7,0],\"scale\":[2,3],\"ease_in\":true},"
+  TEST_ASSERT_NOT_NULL(strstr(text, "[{\"time\":1,\"translation\":[7,0],\"scale\":[2,3],\"enter\":\"ease\"},"
                                     "{\"time\":1,\"pivot\":[5,0]}]"));
   TEST_ASSERT_EQUAL_FLOAT(before, body_x(1));
   reload(again);
   TEST_ASSERT_EQUAL_STRING(text, again);
+}
+
+static void test_every_way_in_and_out_survives_a_reload(void)
+{
+  wb_sprite_add_animation(sprite, "walk", "body");
+  for (int i = 0; i < 3; i++)
+  {
+    const wb_keyframe_t keyframe = {.type = translation, .time = i, .leave = i, .enter = i % 2};
+    wb_sprite_add_keyframe(sprite, "walk", "body", keyframe);
+  }
+  char text[4096];
+  reload(text);
+  TEST_ASSERT_NOT_NULL(strstr(text,
+                              "[{\"time\":0,\"translation\":[0,0]},"
+                              "{\"time\":1,\"translation\":[0,0],\"enter\":\"ease\",\"leave\":\"ease\"},"
+                              "{\"time\":2,\"translation\":[0,0],\"leave\":\"hold\"}]"));
+  for (int i = 0; i < 3; i++)
+  {
+    const wb_keyframe_t keyframe = wb_sprite_get_keyframe(sprite, "walk", 0, i);
+    TEST_ASSERT_EQUAL_INT(i, keyframe.leave);
+    TEST_ASSERT_EQUAL_INT(i % 2, keyframe.enter);
+  }
 }
 
 static void test_name_can_be_replaced_with_part_of_itself(void)
@@ -244,12 +267,45 @@ static void test_easing_follows_a_circle(void)
   wb_keyframe_t* first = add_keyframe(translation, 0);
   wb_keyframe_t* last = add_keyframe(translation, 1);
   last->x = 1;
-  first->ease_out = true;
-  assert_x(1 - sqrtf(3) / 2, 1 / 3.0f);
-  last->ease_in = true;
+  first->leave = WB_LEAVE_EASE;
+  last->enter = WB_ENTER_EASE;
   assert_x(0.25f, 1 / 3.0f);
-  first->ease_out = false;
-  assert_x(0.5f, 1 / 3.0f);
+  assert_x(0.75f, 2 / 3.0f);
+}
+
+// A third of the way there, 7/27 of the change from one to the other is done.
+static void test_different_ways_out_and_in_are_mixed(void)
+{
+  wb_keyframe_t* first = add_keyframe(translation, 0);
+  wb_keyframe_t* last = add_keyframe(translation, 1);
+  last->x = 1;
+  first->leave = WB_LEAVE_EASE;
+  assert_x(0.25f * 20 / 27 + 1 / 3.0f * 7 / 27, 1 / 3.0f);
+  assert_x(0.5f, 0.5f);
+  assert_x(0.99f, 0.99f);
+  first->leave = WB_LEAVE_LINEAR;
+  last->enter = WB_ENTER_EASE;
+  assert_x(1 / 3.0f * 20 / 27 + 0.25f * 7 / 27, 1 / 3.0f);
+  assert_x(0.5f, 0.5f);
+  assert_x(0.01f, 0.01f);
+}
+
+static void test_hold_jumps_at_the_next_keyframe(void)
+{
+  wb_keyframe_t* first = add_keyframe(translation, 0);
+  first->x = 3;
+  first->leave = WB_LEAVE_HOLD;
+  wb_keyframe_t* last = add_keyframe(translation, 1);
+  last->x = 5;
+  for (int enter = WB_ENTER_LINEAR; enter <= WB_ENTER_EASE; enter++)
+  {
+    last->enter = enter;
+    assert_x(3, 0);
+    assert_x(3, 0.5f);
+    assert_x(3, 0.9999f);
+    assert_x(5, 1);
+    assert_x(5, 1.5f);
+  }
 }
 
 static void test_loops_can_be_short_or_empty(void)
@@ -274,11 +330,14 @@ int main(void)
   RUN_TEST(test_easing_survives_a_reload);
   RUN_TEST(test_everything_about_an_animation_survives_a_reload);
   RUN_TEST(test_movements_at_the_same_time_are_saved_together);
+  RUN_TEST(test_every_way_in_and_out_survives_a_reload);
   RUN_TEST(test_name_can_be_replaced_with_part_of_itself);
   RUN_TEST(test_long_animations_use_every_keyframe);
   RUN_TEST(test_missing_kinds_change_nothing_on_any_axis);
   RUN_TEST(test_moves_can_start_late);
   RUN_TEST(test_easing_follows_a_circle);
+  RUN_TEST(test_different_ways_out_and_in_are_mixed);
+  RUN_TEST(test_hold_jumps_at_the_next_keyframe);
   RUN_TEST(test_loops_can_be_short_or_empty);
   return UNITY_END();
 }

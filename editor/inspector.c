@@ -27,6 +27,8 @@ static void run_pose_line(wb_rect_t* area, wb_keyframe_type_t type);
 static void run_keyframe_marker(wb_rect_t area, wb_keyframe_type_t type);
 static void run_reset_marker(wb_rect_t area, wb_keyframe_type_t type);
 static void run_keyframes(wb_rect_t* area);
+static int run_choice(wb_rect_t row, const char* label, const char* const* names, const char* const* tips,
+                      int count, int current);
 static void run_corners(wb_rect_t* area);
 static void run_bone(wb_rect_t* area);
 static void run_corner(wb_rect_t* area, int corner);
@@ -257,15 +259,43 @@ static void run_keyframes(wb_rect_t* area)
       project.time = time;
     }
   }
-  bool in = key.ease_in, out = key.ease_out;
-  if (ui_switch(line(area), "Slow down before it", &in)) keys_set_easing(true, in);
-  ui_tip("Ease in: arrive gently instead of stopping suddenly");
-  if (ui_switch(line(area), "Speed up after it", &out)) keys_set_easing(false, out);
-  ui_tip("Ease out: leave gently instead of starting suddenly");
+  static const char* const enters[] = {"Linear##enter", "Ease##enter"};
+  static const char* const enter_tips[] = {"Arrive without slowing down", "Slow down before it"};
+  static const char* const leaves[] = {"Linear##leave", "Ease##leave", "Hold##leave"};
+  static const char* const leave_tips[] = {"Leave at full speed", "Speed up slowly after it",
+                                           "Stay like this, and jump at the next one"};
+  // No button is lit if the keyframes are different.
+  int enter = key.enter, leave = key.leave;
+  for (int i = 1; i < count; i++)
+  {
+    wb_keyframe_t other = keys_get(keys_selected(i).layer, keys_selected(i).index);
+    if (other.enter != key.enter) enter = -1;
+    if (other.leave != key.leave) leave = -1;
+  }
+  int new_enter = run_choice(line(area), "Enter", enters, enter_tips, 2, enter);
+  if (new_enter != enter) keys_set_enter(new_enter);
+  int new_leave = run_choice(line(area), "Leave", leaves, leave_tips, 3, leave);
+  if (new_leave != leave) keys_set_leave(new_leave);
   wb_rect_t row = line(area), left = cut_left(&row, row.size.width / 2);
   if (ui_button(inside(left, 1), ICON_COPY, "Copy", BUTTON_NORMAL)) keys_copy();
   ui_tip("Copy (Ctrl+C). Move to another time and paste (Ctrl+V)");
   if (ui_button(inside(row, 1), ICON_BIN, "Delete", BUTTON_NORMAL)) keys_remove_selected();
+}
+
+// A row of buttons, with the current one lit, or none for -1. Returns the one that is chosen now.
+static int run_choice(wb_rect_t row, const char* label, const char* const* names, const char* const* tips,
+                      int count, int current)
+{
+  int chosen = current;
+  ui_text(cut_left(&row, 62), label, COLOUR_QUIET);
+  const float width = row.size.width / count;
+  for (int i = 0; i < count; i++)
+  {
+    wb_rect_t button = inside(cut_left(&row, width), 1);
+    if (ui_button(button, ICON_NONE, names[i], i == current ? BUTTON_BRIGHT : BUTTON_NORMAL)) chosen = i;
+    ui_tip(tips[i]);
+  }
+  return chosen;
 }
 
 // ---- Corners ----

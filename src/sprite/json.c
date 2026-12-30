@@ -20,7 +20,7 @@
 //       "layers": {
 //         "the name of a layer": [
 //           {"time", "translation": [x, y], "rotation", "pivot": [x, y], "scale": [x, y],
-//            "alpha", "ease_in", "ease_out"}]}}]}
+//            "alpha", "enter", "leave"}]}}]}
 //
 // The cut is where a layer is in the image, and the shape is where it is drawn before anything
 // moves it. They are the same if there is no shape. Without a cut a layer has no picture, and is
@@ -31,6 +31,9 @@
 // added to it. An "alpha" goes from 0, for invisible, to 1. That of a keyframe replaces the layer's own,
 // and a layer with neither has its parent's. "follows" and "halfway" hold the names of the layers that
 // corners move with.
+//
+// A keyframe's "enter" is "linear" or "ease", and its "leave" can also be "hold". Both are linear if they
+// are missing. They are for every movement in the keyframe.
 //
 // The "size" of the image, the "name" of anything, the "length" and "layers" of an animation, and the "time"
 // of a keyframe have to be there. Scales are 1 if they are missing, and other numbers are 0.
@@ -130,15 +133,15 @@ enum {
   KEYFRAME_PIVOT,
   KEYFRAME_SCALE,
   KEYFRAME_ALPHA,
-  KEYFRAME_EASE_IN,
-  KEYFRAME_EASE_OUT,
+  KEYFRAME_ENTER,
+  KEYFRAME_LEAVE,
   KEYFRAME_FIELDS
 };
 static const field_t keyframe_fields[] = {
-    [KEYFRAME_TIME] = {"time", NUMBER, true},    [KEYFRAME_TRANSLATION] = {"translation", TWO_NUMBERS},
-    [KEYFRAME_ROTATION] = {"rotation", NUMBER},  [KEYFRAME_PIVOT] = {"pivot", TWO_NUMBERS},
-    [KEYFRAME_SCALE] = {"scale", TWO_NUMBERS},   [KEYFRAME_ALPHA] = {"alpha", NUMBER},
-    [KEYFRAME_EASE_IN] = {"ease_in", YES_OR_NO}, [KEYFRAME_EASE_OUT] = {"ease_out", YES_OR_NO},
+    [KEYFRAME_TIME] = {"time", NUMBER, true},   [KEYFRAME_TRANSLATION] = {"translation", TWO_NUMBERS},
+    [KEYFRAME_ROTATION] = {"rotation", NUMBER}, [KEYFRAME_PIVOT] = {"pivot", TWO_NUMBERS},
+    [KEYFRAME_SCALE] = {"scale", TWO_NUMBERS},  [KEYFRAME_ALPHA] = {"alpha", NUMBER},
+    [KEYFRAME_ENTER] = {"enter", TEXT},         [KEYFRAME_LEAVE] = {"leave", TEXT},
 };
 static const int movement_fields[WB_KEYFRAME_TYPE_COUNT] = {
     [WB_KEYFRAME_TYPE_TRANSLATION] = KEYFRAME_TRANSLATION,
@@ -147,6 +150,11 @@ static const int movement_fields[WB_KEYFRAME_TYPE_COUNT] = {
     [WB_KEYFRAME_TYPE_SCALE] = KEYFRAME_SCALE,
     [WB_KEYFRAME_TYPE_ALPHA] = KEYFRAME_ALPHA,
 };
+
+enum { ENTER_NAMES = 2, LEAVE_NAMES = 3 };
+static const char* const enter_names[ENTER_NAMES] = {[WB_ENTER_LINEAR] = "linear", [WB_ENTER_EASE] = "ease"};
+static const char* const leave_names[LEAVE_NAMES] = {
+    [WB_LEAVE_LINEAR] = "linear", [WB_LEAVE_EASE] = "ease", [WB_LEAVE_HOLD] = "hold"};
 
 static bool read_sprite(wb_sprite_t* sprite, yyjson_val* object);
 static bool read_image(wb_sprite_t* sprite, yyjson_val* object);
@@ -168,6 +176,7 @@ static bool has_keyframe(const wb_sprite_t* sprite, const wb_animation_t* animat
 static bool find_values(wb_sprite_t* sprite, yyjson_val* object, const field_t* fields, int field_count,
                         yyjson_val** values);
 static int find_field(const field_t* fields, int field_count, const char* key);
+static int find_name(yyjson_val* text, const char* const* names, int count);
 static float get_float(yyjson_val* number);
 static wb_point_t get_point(yyjson_val* pair);
 static bool is_yes(yyjson_val* value);
@@ -340,8 +349,8 @@ static void count_animations(yyjson_val* animations, wb_sprite_counts_t* counts)
         // Everything in it is a movement, apart from these.
         counts->keyframes += yyjson_obj_size(moment);
         if (yyjson_obj_get(moment, "time") != NULL) counts->keyframes--;
-        if (yyjson_obj_get(moment, "ease_in") != NULL) counts->keyframes--;
-        if (yyjson_obj_get(moment, "ease_out") != NULL) counts->keyframes--;
+        if (yyjson_obj_get(moment, "enter") != NULL) counts->keyframes--;
+        if (yyjson_obj_get(moment, "leave") != NULL) counts->keyframes--;
       }
     }
   }
@@ -546,6 +555,10 @@ static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson
   yyjson_val* values[KEYFRAME_FIELDS];
   if (!find_values(sprite, object, keyframe_fields, KEYFRAME_FIELDS, values)) return false;
   if (!check_alpha(sprite, values[KEYFRAME_ALPHA])) return false;
+  int enter = find_name(values[KEYFRAME_ENTER], enter_names, ENTER_NAMES);
+  int leave = find_name(values[KEYFRAME_LEAVE], leave_names, LEAVE_NAMES);
+  if (enter == ENTER_NAMES) return fail(sprite, "\"enter\" should be \"linear\" or \"ease\"");
+  if (leave == LEAVE_NAMES) return fail(sprite, "\"leave\" should be \"linear\", \"ease\" or \"hold\"");
   const wb_size_t image = wb_sprite_get_image_size(sprite);
   bool moves = false;
   for (int type = 0; type < WB_KEYFRAME_TYPE_COUNT; type++)
@@ -553,10 +566,8 @@ static bool read_keyframe(wb_sprite_t* sprite, wb_animation_t* animation, yyjson
     yyjson_val* value = values[movement_fields[type]];
     if (value == NULL) continue;
     moves = true;
-    wb_keyframe_t keyframe = {.type = type,
-                              .time = get_float(values[KEYFRAME_TIME]),
-                              .ease_in = is_yes(values[KEYFRAME_EASE_IN]),
-                              .ease_out = is_yes(values[KEYFRAME_EASE_OUT])};
+    wb_keyframe_t keyframe = {
+        .type = type, .time = get_float(values[KEYFRAME_TIME]), .enter = enter, .leave = leave};
     // Files usually have them in order, and then there is no need to search.
     if (keyframe.time <= latest[type] && has_keyframe(sprite, animation, type, keyframe.time))
       return fail(sprite, "another keyframe has a \"%s\" at the same time",
@@ -630,6 +641,17 @@ static int find_field(const field_t* fields, int field_count, const char* key)
   while (field < field_count && strcmp(fields[field].key, key) != 0)
     field++;
   return field;
+}
+
+// Returns the place of this text in the list, or the count if it is not there. The first one stands
+// for text that is missing.
+static int find_name(yyjson_val* text, const char* const* names, int count)
+{
+  if (text == NULL) return 0;
+  int place = 0;
+  while (place < count && strcmp(names[place], yyjson_get_str(text)) != 0)
+    place++;
+  return place;
 }
 
 // Zero if it is missing. yyjson_get_real would also return zero for a number written without
@@ -994,7 +1016,7 @@ static bool write_animations(wb_sprite_t* sprite, yyjson_mut_doc* doc, yyjson_mu
   return true;
 }
 
-// Movements that have the same time and easing are written together.
+// Movements that have the same time, and are entered and left in the same way, are written together.
 static bool write_keyframes(const wb_sprite_t* sprite, const wb_animation_t* animation, yyjson_mut_doc* doc,
                             yyjson_mut_val* list)
 {
@@ -1020,8 +1042,11 @@ static bool write_keyframes(const wb_sprite_t* sprite, const wb_animation_t* ani
         if (!write_movement(other, wb_sprite_get_image_size(sprite), doc, object)) return false;
       }
     }
-    if (keyframe->ease_in && !yyjson_mut_obj_add_bool(doc, object, "ease_in", true)) return false;
-    if (keyframe->ease_out && !yyjson_mut_obj_add_bool(doc, object, "ease_out", true)) return false;
+    const char *enter = enter_names[keyframe->enter], *leave = leave_names[keyframe->leave];
+    if (keyframe->enter != WB_ENTER_LINEAR && !yyjson_mut_obj_add_str(doc, object, "enter", enter))
+      return false;
+    if (keyframe->leave != WB_LEAVE_LINEAR && !yyjson_mut_obj_add_str(doc, object, "leave", leave))
+      return false;
   }
   return true;
 }
@@ -1069,7 +1094,7 @@ static bool is_replaced(const wb_keyframes_t* keyframes, int index, int end)
 
 static bool are_together(const wb_keyframe_t* a, const wb_keyframe_t* b)
 {
-  return a->time == b->time && a->ease_in == b->ease_in && a->ease_out == b->ease_out;
+  return a->time == b->time && a->enter == b->enter && a->leave == b->leave;
 }
 
 static bool has_children(const wb_sprite_t* sprite, int layer)

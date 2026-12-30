@@ -63,15 +63,15 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
                        .x = value.x,
                        .y = value.y,
                        .z = value.z,
-                       .ease_in = true,
-                       .ease_out = true};
+                       .enter = WB_ENTER_EASE,
+                       .leave = WB_LEAVE_EASE};
   int index = keys_find(animation, layer, type, key.time);
   if (index >= 0)
   {
     wb_keyframe_t old = keys_get(layer, index);
     key.time = old.time;
-    key.ease_in = old.ease_in;
-    key.ease_out = old.ease_out;
+    key.enter = old.enter;
+    key.leave = old.leave;
     wb_sprite_set_keyframe(project.sprite, animation, layer, index, key);
     return;
   }
@@ -86,7 +86,7 @@ void keys_set_pose(int layer, wb_keyframe_type_t type, wb_vertex_t value)
     wb_vertex_t rest = no_movement(type);
     if (type == WB_KEYFRAME_TYPE_ALPHA) rest.x = keys_find_alpha(layer, animation, 0);
     wb_keyframe_t start = {
-        .type = type, .x = rest.x, .y = rest.y, .z = rest.z, .ease_in = true, .ease_out = true};
+        .type = type, .x = rest.x, .y = rest.y, .z = rest.z, .enter = WB_ENTER_EASE, .leave = WB_LEAVE_EASE};
     wb_sprite_add_keyframe(project.sprite, animation, project_layer_name(layer), start);
     static bool has_said;
     if (!has_said) project_say("Also added a keyframe at the start, so that it moves from there");
@@ -275,16 +275,26 @@ static void remove_key(int layer, int index)
     if (selected[i].layer == layer && selected[i].index > index) selected[i].index--;
 }
 
-void keys_set_easing(bool is_in, bool on)
+void keys_set_enter(wb_enter_t enter)
 {
   for (int i = 0; i < selected_count; i++)
   {
     wb_keyframe_t key = keys_get(selected[i].layer, selected[i].index);
-    if (is_in) key.ease_in = on;
-    if (!is_in) key.ease_out = on;
+    key.enter = enter;
     wb_sprite_set_keyframe(project.sprite, project.animation, selected[i].layer, selected[i].index, key);
   }
-  project_changed("Change easing");
+  project_changed("Change how keyframes are entered");
+}
+
+void keys_set_leave(wb_leave_t leave)
+{
+  for (int i = 0; i < selected_count; i++)
+  {
+    wb_keyframe_t key = keys_get(selected[i].layer, selected[i].index);
+    key.leave = leave;
+    wb_sprite_set_keyframe(project.sprite, project.animation, selected[i].layer, selected[i].index, key);
+  }
+  project_changed("Change how keyframes are left");
 }
 
 void keys_copy(void)
