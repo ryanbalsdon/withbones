@@ -32,12 +32,18 @@
 #include "script.h"
 #include "theme.h"
 
+static const char help[] = {
+#embed "help.txt"
+    , 0};
+
 static GLFWwindow* window;
 static float scale; // pixels for each point
 
 static bool open_window(bool is_hidden, bool is_small);
+static bool asks_for_help(int count, char** arguments);
 static bool read_arguments(int count, char** arguments, bool* is_hidden, bool* is_small);
-static void open_arguments(int count, char** arguments);
+static bool open_arguments(int count, char** arguments);
+static void print_message(void);
 static void draw_frame(void);
 static void measure_window(wb_size_t* size);
 static void run_areas(wb_rect_t area, float seconds);
@@ -52,7 +58,13 @@ static void show_cursor(void);
 int main(int count, char** arguments)
 {
   bool is_hidden = false, is_small = false;
-  if (!read_arguments(count, arguments, &is_hidden, &is_small) || !open_window(is_hidden, is_small)) return 1;
+  if (asks_for_help(count, arguments))
+  {
+    printf("%s", help);
+    return 0;
+  }
+  if (!read_arguments(count, arguments, &is_hidden, &is_small)) return 2;
+  if (!open_window(is_hidden, is_small)) return 1;
   wb_size_t size;
   measure_window(&size);
   if (!draw_load(scale) || !skin_load() || !project_start())
@@ -61,7 +73,7 @@ int main(int count, char** arguments)
     return 1;
   }
   input_listen(window);
-  open_arguments(count, arguments);
+  if (!open_arguments(count, arguments)) return 1;
 #ifdef __EMSCRIPTEN__
   emscripten_set_main_loop(draw_frame, 0, true); // the browser asks for each frame
 #else
@@ -363,16 +375,32 @@ static void show_cursor(void)
 // Name a sprite, a picture or both. --script FILE runs the commands in script.h, --hidden does
 // not show the window, and --small makes it as small as it goes.
 
+static bool asks_for_help(int count, char** arguments)
+{
+  for (int i = 1; i < count; i++)
+    if (strcmp(arguments[i], "--help") == 0 || strcmp(arguments[i], "-h") == 0) return true;
+  return false;
+}
+
 static bool read_arguments(int count, char** arguments, bool* is_hidden, bool* is_small)
 {
   for (int i = 1; i < count; i++)
   {
-    if (strcmp(arguments[i], "--hidden") == 0) *is_hidden = true;
-    if (strcmp(arguments[i], "--small") == 0) *is_small = true;
-    if (strcmp(arguments[i], "--script") != 0) continue;
-    if (++i < count && script_load(arguments[i])) continue;
-    fprintf(stderr, "Cannot read the script\n");
-    return false;
+    if (strcmp(arguments[i], "--hidden") == 0)
+      *is_hidden = true;
+    else if (strcmp(arguments[i], "--small") == 0)
+      *is_small = true;
+    else if (strcmp(arguments[i], "--script") == 0)
+    {
+      if (++i < count && script_load(arguments[i])) continue;
+      fprintf(stderr, "Cannot read the script\n");
+      return false;
+    }
+    else if (arguments[i][0] == '-')
+    {
+      fprintf(stderr, "There is no option %s. See wbedit --help\n", arguments[i]);
+      return false;
+    }
   }
   return true;
 }
@@ -386,7 +414,8 @@ static void on_drop(GLFWwindow* self, int count, const char** paths)
       if (file_ends_with(paths[i], ".json") == (pass == 0)) file_add_arrival(paths[i]);
 }
 
-static void open_arguments(int count, char** arguments)
+// Returns false if one cannot be opened, after printing why.
+static bool open_arguments(int count, char** arguments)
 {
   glfwSetDropCallback(window, on_drop);
   bool has_file = false;
@@ -408,8 +437,23 @@ static void open_arguments(int count, char** arguments)
       {
         bool worked = pass == 0 ? project_open(arguments[i]) : project_open_picture(arguments[i]);
         if (!worked && pass == 1) project_say("Cannot open %s", arguments[i]);
+        if (!worked)
+        {
+          print_message();
+          return false;
+        }
       }
     }
   }
   if (!has_file) dialogs_welcome();
+  print_message();
+  return true;
+}
+
+// Whoever started the editor may only see the terminal.
+static void print_message(void)
+{
+  float age;
+  const char* message = project_message(&age);
+  if (message != NULL) fprintf(stderr, "%s\n", message);
 }

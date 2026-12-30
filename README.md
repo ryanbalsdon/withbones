@@ -202,6 +202,8 @@ make editor
 ./build/editor/wbedit viewer/assets/dino.json
 ```
 
+That opens a sprite and the image it names. `wbedit --help` shows what else it can open.
+
 Its fonts, icons and example are inside the program, so it can be copied to another folder too.
 
 Or use it on a web page, with Python 3 and Emscripten (tested with 7.0.5). Install that with

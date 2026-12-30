@@ -30,6 +30,15 @@ what is wrong before the next one.
 - Always use one of these. Without them it opens a window and waits for a person to close it.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
 
+To show a person your work, do not build a page or a tool for it. Open the sprite in the editor, where
+they can play its animations and change anything:
+
+    wbedit SPRITE.json
+
+- It loads the image that the file names, and runs until they close it, so start it in the background.
+- They can save over the file, so read it again before you change it.
+- It needs a screen. Use `--save` for your own checks.
+
 ## Plan
 
 Start from the size the sprite will have on the screen, because it decides what is worth moving:

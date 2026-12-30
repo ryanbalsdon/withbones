@@ -7,6 +7,9 @@ Usage:
 
 Without an IMAGE it uses the one that the sprite's file names.
 
+To let a person look at a sprite and change it, open it in the editor, which loads the image too:
+  wbedit SPRITE.json
+
 Options:
   --animation NAME   play this animation. Without it, the sprite rests in its layout
   --time SECONDS     stop at this time in the animation. A picture starts at 0.
