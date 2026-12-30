@@ -1,7 +1,8 @@
 // Shows one sprite. It is for checking a sprite's file, by eye or from a script.
 //
-// main reads the sprite and then does one of three things with it: print what is in it
-// (info.c), save pictures of it, or play it in a window (both in stage.c).
+// main reads the sprite and then does one of four things with it: print what is in it
+// (info.c), save pictures of it, or play it in the terminal or a window (all in stage.c). It picks
+// the terminal if that can show pictures.
 //
 // Every problem is printed on stderr, and ends the program with 1. If the command itself is
 // wrong it ends with 2.
@@ -9,6 +10,7 @@
 #include "file.h"
 #include "info.h"
 #include "stage.h"
+#include "terminal.h"
 #include <withbones/edit.h>
 #include <math.h>
 #include <stdio.h>
@@ -30,8 +32,8 @@ typedef struct {
   float* times;               // in seconds, or NULL if none are given
   int time_count;
   float margin; // see poses_t
-  int size;     // of a saved picture in pixels, or 0 if it is not given
-  bool info, help, help_skill;
+  int size;     // of a picture in pixels, or 0 if it is not given
+  bool info, window, help, help_skill;
 } options_t;
 
 static bool read_options(int count, char** arguments, options_t* options);
@@ -63,13 +65,17 @@ int main(int count, char** arguments)
                          .times = has_times ? options.times : &start,
                          .count = has_times ? options.time_count : 1,
                          .margin = options.margin,
-                         .size = options.size > 0 ? options.size : 800};
+                         .size = options.size > 0       ? options.size
+                                 : options.save != NULL ? 800
+                                                        : 600};
   bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
   if (worked && !options.info) worked = find_image(sprite, &options);
   if (worked && options.info)
     info_print(sprite, options.sprite);
   else if (worked && options.save != NULL)
     worked = stage_save_pictures(sprite, options.image, poses, options.save);
+  else if (worked && !options.window && terminal_open())
+    worked = stage_show_in_terminal(sprite, options.image, poses, has_times || poses.animation == NULL);
   else if (worked)
     worked = stage_show_window(sprite, options.sprite, options.image, poses, has_times);
   wb_sprite_free(sprite);
@@ -86,6 +92,8 @@ static bool read_options(int count, char** arguments, options_t* options)
     const char *argument = arguments[i], *value = arguments[i + 1]; // NULL after the last one
     if (strcmp(argument, "--info") == 0)
       options->info = true;
+    else if (strcmp(argument, "--window") == 0)
+      options->window = true;
     else if (strcmp(argument, "--help") == 0 || strcmp(argument, "-h") == 0)
       options->help = true;
     else if (strcmp(argument, "--help-skill") == 0)
@@ -129,14 +137,14 @@ static bool check_options(const options_t* options)
   const char* problem = NULL;
   if (options->sprite == NULL)
     problem = "Give the sprite's JSON file.";
-  else if (options->info && options->save != NULL)
-    problem = "Use either --info or --save, not both.";
+  else if (options->info + options->window + (options->save != NULL) > 1)
+    problem = "Use only one of --info, --window and --save.";
   else if (options->times != NULL && options->animation == NULL)
     problem = "--time needs an --animation. Nothing moves without one.";
   else if (options->time_count > 1 && options->save == NULL)
-    problem = "Several times need --save. A window shows one.";
-  else if (options->size > 0 && options->save == NULL)
-    problem = "--size needs --save. A window can be resized by hand.";
+    problem = "Several times need --save. Nothing else shows more than one.";
+  else if (options->size > 0 && (options->window || options->info))
+    problem = "--size is for a picture. A window can be resized by hand.";
   if (problem == NULL) return true;
   fprintf(stderr, "%s See --help.\n", problem);
   return false;

@@ -158,15 +158,16 @@ The original game's versioned sprite file loader is outside this extraction.
 ## Check a sprite
 
 The viewer, `withbones`, is a command-line tool for checking a sprite's file, for people and
-for programs that write them. It needs GLFW 3.4 or later and pkg-config (`brew install glfw pkg-config` on
-a Mac), and Clang 19 or later for C23's `#embed`.
+for programs that write them. It needs GLFW 3.4 or later, zlib and pkg-config (`brew install glfw pkg-config` on
+a Mac, which has zlib), and Clang 19 or later for C23's `#embed`.
 
 ```sh
 make viewer
 ./build/viewer/withbones dino.json --info                    # check the file, and list what is in it
 ./build/viewer/withbones dino.json --save rest.png           # save a picture of it
 ./build/viewer/withbones dino.json --animation walk --time 0.5 --save walk.png
-./build/viewer/withbones dino.json --animation walk          # play it in a window
+./build/viewer/withbones dino.json --animation walk          # play it in the terminal or a window
+./build/viewer/withbones dino.json --animation walk --window # play it in a window
 ./build/viewer/withbones dino.json dino_red.png              # use another image
 ```
 
@@ -183,6 +184,12 @@ can be compared. Both come from its layout, so an animation that moves far outsi
 `--margin 2` leaves more room: twice the sprite's own size on each side.
 `--size 1440` saves a picture 1440 pixels wide and high, instead of 800.
 
+Without `--info` or `--save` it shows the sprite in the terminal itself, which also works over ssh. An
+animation plays until a key is pressed. The terminal has to know
+[kitty's graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol), as Kitty, Ghostty and Rex
+do. In others, and inside tmux, it opens a window. `--window` always does. Large pictures play with fewer
+frames a second: `--size 400` is smoother than the usual 600, and `--size 800` is sharper.
+
 `--help` lists the options. `--help-skill` is for AI agents: it explains the whole file format and
 how to cut, lay out and animate a sprite well. It is also in [help_skill.md](viewer/help_skill.md),
 and is written as a skill file, so it can be saved as one.
@@ -190,7 +197,7 @@ and is written as a skill file, so it can be saved as one.
 The viewer ends with 0 if everything worked, 1 if a file has a problem, and 2 if the command does.
 Problems are printed on stderr.
 
-Everything it needs is inside the one file, apart from the GLFW and OpenGL libraries. To use it
+Everything it needs is inside the one file, apart from the GLFW, OpenGL and zlib libraries. To use it
 anywhere, copy it to a folder on your path, such as with `cp build/viewer/withbones ~/.local/bin/`.
 
 ## Make a sprite

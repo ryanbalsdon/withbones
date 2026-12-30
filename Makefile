@@ -52,7 +52,7 @@ viewer: build/viewer/withbones
 viewer_objects := $(patsubst %.c,build/%.o,$(wildcard viewer/*.c))
 $(viewer_objects): CPPFLAGS += $(embeds) $(shell pkg-config --cflags glfw3)
 build/viewer/withbones: $(viewer_objects) build/libwithbones.a
-	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) $(LDLIBS) -o $@
+	$(CC) $(LDFLAGS) $^ $(shell pkg-config --libs glfw3) -lz $(LDLIBS) -o $@
 
 # Build the editor. Start it with ./build/editor/wbedit, and any files to open.
 editor: build/editor/wbedit

@@ -1,11 +1,12 @@
 // See stage.h.
 //
-// Both functions draw the same way, with draw_sprite. It puts the sprite's layout in the middle, with
+// They all draw the same way, with draw_sprite. It puts the sprite's layout in the middle, with
 // room around it for animations to move in. In a window it does so again for every frame, because the
 // size can change.
 
 #include "stage.h"
 #include "file.h"
+#include "terminal.h"
 #include <GLFW/glfw3.h>
 #include <withbones/edit.h>
 #include <float.h>
@@ -27,6 +28,7 @@
 
 enum { WINDOW_WIDTH = 400, WINDOW_HEIGHT = 300 };
 enum { HOLD_SECONDS = 1 };
+static const float window_color[] = {0.11f, 0.14f, 0.16f};
 enum { LOGO_MARGIN = 20 };
 
 static GLFWwindow* window;
@@ -39,6 +41,9 @@ static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
 
 static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path);
+static bool send_picture(wb_sprite_t* sprite, float time, int size);
+static unsigned char* draw_picture(wb_sprite_t* sprite, float time, int size);
+static float find_time(wb_sprite_t* sprite, const char* animation);
 static bool open_hidden(int size);
 static bool open_window(int width, int height, bool is_visible);
 static void close_window(void);
@@ -48,7 +53,7 @@ static bool find_bounds(wb_sprite_t* sprite);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
 static void draw_logo(wb_size_t size);
-static bool save_pixels(int size, const char* path);
+static unsigned char* read_pixels(int size);
 
 // ---- Save pictures ----
 
@@ -78,11 +83,44 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
 static bool save_picture(wb_sprite_t* sprite, float time, int size, const char* path)
 {
   glClearColor(0, 0, 0, 0); // the background is transparent
-  start_frame(wb_size(size, size));
-  // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
-  glViewport(0, 0, size, size);
-  draw_sprite(sprite, time, wb_size(size, size));
-  return save_pixels(size, path);
+  unsigned char* pixels = draw_picture(sprite, time, size);
+  if (pixels == NULL) return false;
+  bool worked = stbi_write_png(path, size, size, 4, pixels, size * 4) != 0;
+  if (!worked) fprintf(stderr, "%s: cannot write this file\n", path);
+  free(pixels);
+  return worked;
+}
+
+// ---- Show it in the terminal ----
+
+bool stage_show_in_terminal(wb_sprite_t* sprite, const char* image, poses_t poses, bool is_paused)
+{
+  margin = poses.margin;
+  bool worked = open_hidden(poses.size);
+  if (!worked) fprintf(stderr, "Cannot start OpenGL to draw %d pixels wide and high\n", poses.size);
+  worked = worked && load_image(image) && find_bounds(sprite);
+  wb_sprite_reset_animation_selection(sprite, poses.animation);
+  glfwSetTime(0);
+  if (worked && is_paused) worked = send_picture(sprite, poses.times[0], poses.size);
+  while (worked && !is_paused && !terminal_has_key())
+  {
+    worked = send_picture(sprite, find_time(sprite, poses.animation), poses.size);
+    terminal_wait();
+  }
+  terminal_close();
+  close_window();
+  return worked;
+}
+
+static bool send_picture(wb_sprite_t* sprite, float time, int size)
+{
+  glClearColor(window_color[0], window_color[1], window_color[2], 1);
+  unsigned char* pixels = draw_picture(sprite, time, size);
+  if (pixels == NULL) return false;
+  bool worked = terminal_show(pixels, size);
+  if (!worked) fprintf(stderr, "The terminal did not take the picture\n");
+  free(pixels);
+  return worked;
 }
 
 // ---- Show it in a window ----
@@ -106,16 +144,10 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
   snprintf(names, sizeof(names), "%s - %s", file_name(path), file_name(image));
   glfwSetWindowTitle(window, names);
 
-  // The library repeats an animation that loops. One that plays once holds its last pose for a
-  // while here, to show how it ends, and is then played again.
-  bool loops = wb_sprite_is_animation_looping(sprite, poses.animation);
-  float length = wb_sprite_get_animation_length(sprite, poses.animation);
-  float time = poses.times[0];
   glfwSetTime(0);
   while (!glfwWindowShouldClose(window))
   {
-    double now = glfwGetTime();
-    if (!is_paused) time = loops ? now : fmod(now, length + HOLD_SECONDS);
+    const float time = is_paused ? poses.times[0] : find_time(sprite, poses.animation);
     int width, height;
     glfwGetWindowSize(window, &width, &height);
     const wb_size_t size = {width, height};
@@ -127,6 +159,15 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
   }
   close_window();
   return true;
+}
+
+// Where a playing animation is now. The library repeats one that loops. One that plays once holds its last
+// pose for a while here, to show how it ends, and is then played again.
+static float find_time(wb_sprite_t* sprite, const char* animation)
+{
+  const double now = glfwGetTime();
+  if (wb_sprite_is_animation_looping(sprite, animation)) return now;
+  return fmod(now, wb_sprite_get_animation_length(sprite, animation) + HOLD_SECONDS);
 }
 
 // ---- Draw ----
@@ -160,6 +201,17 @@ static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size)
   wb_sprite_set_scale(sprite, file_scale * scale);
   wb_sprite_set_time(sprite, time);
   wb_sprite_render_at_point(sprite, texture, lower_left);
+}
+
+// Draws it over OpenGL's clear color, and returns the pixels, with the bottom row first. Free them
+// afterwards.
+static unsigned char* draw_picture(wb_sprite_t* sprite, float time, int size)
+{
+  start_frame(wb_size(size, size));
+  // GLFW gives twice the real size on a Mac's Retina screen, even without GLFW_SCALE_FRAMEBUFFER.
+  glViewport(0, 0, size, size);
+  draw_sprite(sprite, time, wb_size(size, size));
+  return read_pixels(size);
 }
 
 static void draw_logo(wb_size_t size)
@@ -199,14 +251,14 @@ static bool find_bounds(wb_sprite_t* sprite)
   return false;
 }
 
-static bool save_pixels(int size, const char* path)
+static unsigned char* read_pixels(int size)
 {
   const size_t count = (size_t)size * size;
   unsigned char* pixels = malloc(count * 4);
   if (pixels == NULL)
   {
     fprintf(stderr, "There is not enough memory for a picture %d pixels wide and high\n", size);
-    return false;
+    return NULL;
   }
   glReadPixels(0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
   // OpenGL's colours are multiplied by alpha here, and a PNG's are not.
@@ -221,10 +273,7 @@ static bool save_pixels(int size, const char* path)
     }
   }
   stbi_flip_vertically_on_write(true); // OpenGL starts from the bottom row
-  bool worked = stbi_write_png(path, size, size, 4, pixels, size * 4) != 0;
-  if (!worked) fprintf(stderr, "%s: cannot write this file\n", path);
-  free(pixels);
-  return worked;
+  return pixels;
 }
 
 // ---- Load ----
@@ -297,7 +346,7 @@ static bool open_window(int width, int height, bool is_visible)
   glfwSwapInterval(1);
 
   // What the library expects from OpenGL. Its colours are already multiplied by alpha.
-  glClearColor(0.11f, 0.14f, 0.16f, 1);
+  glClearColor(window_color[0], window_color[1], window_color[2], 1);
   glEnable(GL_BLEND);
   glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   glEnable(GL_TEXTURE_2D);

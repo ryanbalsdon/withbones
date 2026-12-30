@@ -2,7 +2,9 @@ withbones checks, shows and takes pictures of an animated sprite.
 
 Usage:
   withbones SPRITE.json --info                 check the file and list what is in it
-  withbones SPRITE.json [IMAGE]                show it in a window
+  withbones SPRITE.json [IMAGE]                show it in the terminal, or in a window if the
+                                               terminal cannot show pictures
+  withbones SPRITE.json [IMAGE] --window       show it in a window
   withbones SPRITE.json [IMAGE] --save OUT.png save a transparent PNG, without opening a window
 
 Without an IMAGE it uses the one that the sprite's file names.
@@ -17,7 +19,9 @@ Options:
                      OUT-1.png, OUT-2.png and OUT-3.png
   --margin SIZES     how much room to leave on each side of the layout, for animations to move in.
                      1 is as much as the sprite's own size. It is 0.35 without this
-  --size PIXELS      how wide and high to save a picture. It is 800 without this
+  --size PIXELS      how wide and high to save a picture, or to draw one for the terminal, which
+                     stretches it to fit. Without this it is 800 to save, and 600 for the
+                     terminal
   -h, --help         show this
   --help-skill       for AI agents: how to cut, lay out and animate a sprite, with the whole
                      file format. Read it before making or changing a sprite
