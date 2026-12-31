@@ -206,6 +206,11 @@ void file_ask(void)
   EM_ASM({ Module.askForFiles(); });
 }
 
+void file_show_licenses(void)
+{
+  EM_ASM({ window.open('licenses.txt', '_blank', 'noopener'); });
+}
+
 static void offer_download(const char* path)
 {
   EM_ASM({ Module.offerFile(UTF8ToString($0)); }, path);
@@ -214,6 +219,10 @@ static void offer_download(const char* path)
 #else
 
 void file_ask(void)
+{
+}
+
+void file_show_licenses(void)
 {
 }
 

@@ -2,6 +2,8 @@
 
 A 2D animation library. With bones!
 
+**[Try the editor in your browser](https://ryanbalsdon.github.io/withbones/)**. There is nothing to install, and it works on a phone too.
+
 <p align="center"><img src="samples/bonecurl.webp" width="200" alt="A skeleton flexes its arm while a spark of light flies around and through its ribs"></p>
 
 ## What is this?
@@ -30,11 +32,17 @@ It grew out of the animation system in a 2012 iOS game called Super Cavemen.
 
 <p align="center"><img src="samples/sunbinder.webp" width="100%" alt="A magician flying backwards throws a ball of fire at the missile in pursuit"></p>
 
+### Try it first
+
+[Open the editor](https://ryanbalsdon.github.io/withbones/) in a browser, and drop a picture or a sprite on it. Your files stay on your device. The rest of this section is for running it, and the `withbones` command, on your own computer.
+
 ### Get the tools
 
-You need Clang 19 or later, GNU Make, GLFW 3.4 or later, zlib and pkg-config. On a Mac, `brew install glfw pkg-config` adds what is missing from Apple's developer tools. On Linux you also need the development headers for OpenGL. Then, in the WithBones folder, run
+You need Clang 19 or later, GNU Make, GLFW 3.4 or later, zlib and pkg-config. On a Mac, `brew install glfw pkg-config` adds what is missing from Apple's developer tools. On Linux you also need the development headers for OpenGL. Then run
 
 ```sh
+git clone https://github.com/ryanbalsdon/withbones.git
+cd withbones
 git submodule update --init
 make viewer editor
 ```
@@ -71,9 +79,9 @@ Press F1 for the shortcuts. The panel on the right has the exact numbers, the ea
 
 Saving makes a JSON file that names the picture, so keep the two together. You can swap in a picture of another size later (mipmaps or LOD), as long as it has the same proportions.
 
-### Use the editor on a web page
+### Build the web page yourself
 
-The editor also runs in a browser, and on a phone. This needs Python 3 and Emscripten (tested with 7.0.5). Install that with `sudo pacman -S emscripten` on Arch, or with `brew install emscripten` on a Mac.
+The [editor on the web](https://ryanbalsdon.github.io/withbones/) is built from the `main` branch. To build and serve your own copy, you need Python 3 and Emscripten (tested with 7.0.5). Install that with `sudo pacman -S emscripten` on Arch, or with `brew install emscripten` on a Mac.
 
 ```sh
 make serve
@@ -84,7 +92,7 @@ make serve
 ```sh
 withbones samples/bonecurl.json --animation idle            # play it in the terminal or a window
 withbones samples/bonecurl.json --animation idle --window   # play it in a window
-withbones samples/bonecurl.json small.png                   # use another image
+withbones samples/dino.json samples/dino_blue.png           # use another image
 withbones samples/bonecurl.json --save rest.png             # save a picture of it
 withbones samples/bonecurl.json --animation idle --time 2.4 --save pose.png
 withbones samples/bonecurl.json --info                      # check the file, and list what is in it
@@ -106,9 +114,11 @@ To check the work of an agent from a remote or headless (SSH only) environment, 
 
 ### Build the library
 
-On Linux, install Clang, GNU Make and the development headers for desktop OpenGL (including GLX). The library does not need GLFW or a new Clang, which are only for the two tools. From the repository root, run
+On Linux, install Clang, GNU Make and the development headers for desktop OpenGL (including GLX). The library does not need GLFW or a new Clang. Then run
 
 ```sh
+git clone https://github.com/ryanbalsdon/withbones.git
+cd withbones
 git submodule update --init
 make
 ```
@@ -238,7 +248,7 @@ Use the TTF files from [Google Fonts](https://fonts.google.com), not the WOFF2 o
 - `src` is the library, with a folder for each part and its tests. Drawing with OpenGL is in `src/opengl.c`. Private headers are in `src/include`.
 - `viewer` is `withbones`. It only uses the public headers.
 - `editor` is `wbedit`. It only uses the public headers too. Its buttons and icons are sprites, drawn by [skin.c](editor/skin.c).
-- `samples` has the sprites on this page, each with its image and a WebP of its animation. One of the tests loads a sample image.
+- `samples` has the sprites on this page, each with its image and a WebP of its animation, and a dinosaur with three skins in two sizes. One of the tests loads a sample image.
 - `vendor` has other people's code, as submodules.
 
 ### Format and test
@@ -258,4 +268,4 @@ Each C file in a `test` folder is a separate Unity suite. They cover the whole l
 
 WithBones has the [MIT license](LICENSE). You can use it in anything, including closed and commercial programs, as long as you include its license text, such as on a page of credits. Include [yyjson's](https://github.com/ibireme/yyjson/blob/master/LICENSE) too, because it is part of the library.
 
-stb is in the public domain, and Unity, which only the tests use, has the MIT license. The logo uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt).
+stb is in the public domain, and Unity, which only the tests use, has the MIT license. The logo uses Titan One under the [SIL Open Font License](viewer/assets/TitanOne-OFL.txt), and the editor uses Fira Sans under [the same one](editor/assets/FiraSans-OFL.txt). The licenses for what is inside the web page are published with it, in [licenses.txt](https://ryanbalsdon.github.io/withbones/licenses.txt).

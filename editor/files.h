@@ -39,6 +39,8 @@ bool file_ends_with(const char* path, const char* ending);
 // On a web page, asks for files. They arrive through file_take_arrival, and any that are
 // dropped on the page do too.
 void file_ask(void);
+// On a web page, opens the licenses of what is inside it in another tab.
+void file_show_licenses(void);
 // Returns whether a file has arrived since the last call.
 bool file_take_arrival(char path[PATH_SIZE]);
 void file_add_arrival(const char* path);

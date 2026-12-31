@@ -103,11 +103,20 @@ build/wasm/%.o: %.c
 $(web_library): CPPFLAGS += -Isrc/include
 $(web_editor): CPPFLAGS += $(embeds)
 
-build/web/index.html: $(web_editor) $(web_library) editor/web/page.html
+build/web/index.html: $(web_editor) $(web_library) editor/web/page.html build/web/licenses.txt
 	@mkdir -p $(@D)
 	$(web_link) $(filter %.o,$^) -sSTACK_SIZE=1MB -sFORCE_FILESYSTEM \
 	  -sEXPORTED_RUNTIME_METHODS=ccall,FS,UTF8ToString \
 	  --shell-file editor/web/page.html -o $@
+
+# The page has other people's code and a font inside, and their licenses have to go with it.
+licenses := LICENSE vendor/yyjson/LICENSE vendor/stb/LICENSE editor/assets/FiraSans-OFL.txt
+build/web/licenses.txt: $(licenses)
+	@mkdir -p $(@D)
+	set -e; exec > $@.new; \
+	for f in $(licenses); do printf '==== %s ====\n\n' $$f; cat $$f; echo; done; \
+	printf '==== Emscripten ====\n\n'; cat "$$(em-config EMSCRIPTEN_ROOT)/LICENSE"
+	mv $@.new $@
 
 # Other people's code is skipped by .clang-format-ignore.
 format:

@@ -17,11 +17,23 @@ void wb_mesh_render_with_tex_id(wb_mesh_t* self, int texture_id)
   glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound_texture);
   if (texture_id != bound_texture) glBindTexture(GL_TEXTURE_2D, texture_id);
 
-  glVertexPointer(3, GL_FLOAT, 0, wb_mesh_get_positions(self));
-  glTexCoordPointer(2, GL_FLOAT, 0, wb_mesh_get_uvs(self));
+  const int vertices = wb_mesh_vertex_count(self);
   glEnableClientState(GL_COLOR_ARRAY);
-  glColorPointer(4, GL_FLOAT, 0, wb_mesh_get_colours(self));
-  glDrawArrays(GL_TRIANGLES, 0, wb_mesh_vertex_count(self));
+  for (int first = 0; first < vertices;)
+  {
+    int count = vertices - first;
+#ifdef __EMSCRIPTEN__
+    // Emscripten interleaves the nine floats per vertex in a 2 MiB buffer.
+    // Split at triangle boundaries and start each draw at zero in that buffer.
+    const int limit = 3 * 16384;
+    if (count > limit) count = limit;
+#endif
+    glVertexPointer(3, GL_FLOAT, 0, wb_mesh_get_positions(self) + first);
+    glTexCoordPointer(2, GL_FLOAT, 0, wb_mesh_get_uvs(self) + first);
+    glColorPointer(4, GL_FLOAT, 0, wb_mesh_get_colours(self) + first);
+    glDrawArrays(GL_TRIANGLES, 0, count);
+    first += count;
+  }
   glDisableClientState(GL_COLOR_ARRAY);
 
   int gl_error = glGetError();

@@ -53,6 +53,7 @@ static void run_picture(wb_rect_t window);
 static void run_help(wb_rect_t window);
 static void do_or_ask(pending_t what);
 static void do_pending(void);
+static void cancel_dialog(void);
 static void open_now(const char* path);
 static void save_to(const char* path);
 static void run_folder(wb_rect_t area);
@@ -94,7 +95,7 @@ void dialogs_run(wb_rect_t window)
   case DIALOG_NONE:
     break;
   }
-  if (!ui_is_busy() && input_take_key(GLFW_KEY_ESCAPE)) dialog = DIALOG_NONE;
+  if (!ui_is_busy() && input_take_key(GLFW_KEY_ESCAPE)) cancel_dialog();
 }
 
 bool dialogs_are_open(void)
@@ -191,6 +192,12 @@ static void do_or_ask(pending_t what)
     do_pending();
 }
 
+static void cancel_dialog(void)
+{
+  dialog = DIALOG_NONE;
+  pending = NOTHING;
+}
+
 static void do_pending(void)
 {
   dialog = DIALOG_NONE;
@@ -283,11 +290,7 @@ static void run_files(wb_rect_t window)
                      BUTTON_BRIGHT))
     accepts = true;
   cut_right(&buttons, 8);
-  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, "Cancel", BUTTON_NORMAL))
-  {
-    dialog = DIALOG_NONE;
-    pending = NOTHING;
-  }
+  if (ui_button(cut_right(&buttons, fminf(110, widest)), ICON_NONE, "Cancel", BUTTON_NORMAL)) cancel_dialog();
   if (!accepts || chosen[0] == '\0' || dialog == DIALOG_NONE) return;
 
   char path[PATH_SIZE];
@@ -387,7 +390,7 @@ static void run_unsaved(wb_rect_t window)
     do_pending();
   cut_right(&buttons, 8);
   if (ui_button(cut_right(&buttons, fminf(110, buttons.size.width)), ICON_NONE, "Cancel", BUTTON_NORMAL))
-    dialog = DIALOG_NONE;
+    cancel_dialog();
 }
 
 static void run_replace(wb_rect_t window)
@@ -427,7 +430,7 @@ static void run_picture(wb_rect_t window)
   }
   cut_right(&buttons, 8);
   if (ui_button(cut_right(&buttons, fminf(100, buttons.size.width)), ICON_NONE, "Cancel", BUTTON_NORMAL))
-    dialog = DIALOG_NONE;
+    cancel_dialog();
 }
 
 // ---- Help ----
@@ -485,6 +488,8 @@ static void run_help(wb_rect_t window)
   height = top - top_of(rest);
   ui_finish_scroll();
   if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Close", BUTTON_BRIGHT)) dialog = DIALOG_NONE;
+  if (is_web && ui_button(cut_left(&buttons, 110), ICON_NONE, "Licenses", BUTTON_NORMAL))
+    file_show_licenses();
 }
 
 // ---- Helpers ----
