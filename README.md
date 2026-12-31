@@ -60,12 +60,12 @@ The examples below expect that.
 Start from a PNG or JPEG with the pieces drawn apart from each other, on a transparent background if you can.
 
 ```sh
-wbedit                          # start blank and import everything later
-wbedit character.png            # start a sprite from a picture
-wbedit samples/bonecurl.json    # or open an example
+wbedit                                 # start blank and import everything later
+wbedit character.png                   # start a sprite from a picture
+wbedit samples/bonecurl_simple.json    # or open an example with only four pieces
 ```
 
-The animations on this page were made this way. Open `samples/sunbinder.json` or `samples/thegrind.json` too, to see how they were made.
+The animations on this page were made this way. Open `samples/bonecurl.json`, `samples/sunbinder.json` or `samples/thegrind.json` to see how they were made.
 
 The editor has three modes, in the order that a sprite is made.
 

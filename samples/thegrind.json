@@ -6097,6 +6097,7 @@
           {"time": 0.663, "easing": "ease_out_sine", "translation": [-897.8187, -124.8443], "scale": [6.07, 6.07]},
           {"time": 0.706, "translation": [-897.8187, -124.8443], "scale": [6.21, 6.21]},
           {"time": 0.782, "easing": "ease_in_sine", "translation": [-895.493, -127.1701], "scale": [5.89, 5.89]},
+          {"time": 0.782, "easing": "hold", "z": 30},
           {"time": 0.854, "easing": "linear", "translation": [-790.8359, -162.0558], "scale": [3.71, 3.71]},
           {"time": 0.907, "easing": "linear", "translation": [-681.5273, -206.2443], "scale": [1.85, 1.85]},
           {"time": 0.914, "easing": "hold", "z": -66},

@@ -441,6 +441,17 @@
               ]
             },
             {
+              "name": "Casting armhole",
+              "pivot": [488, 279],
+              "cut": [227.0, 1778, 305.814, 1949],
+              "shape": [453.64, 150, 540.12, 353],
+              "z": -6,
+              "halfway": {
+                "lower right": "Casting sleeve",
+                "upper right": "Casting sleeve"
+              }
+            },
+            {
               "name": "Casting shoulder",
               "z": -6,
               "pivot": [484, 274],
@@ -448,175 +459,189 @@
                 {
                   "name": "Casting sleeve",
                   "pivot": [488, 279],
-                  "cut": [227, 1778, 419.8424, 1949],
-                  "shape": [451, 150, 681, 353],
+                  "cut": [306.233, 1778, 428.429, 1949],
+                  "shape": [540.12, 150, 673.52, 353],
                   "halfway": {
-                    "lower right": "Casting elbow",
-                    "upper right": "Casting elbow"
+                    "lower left": "Casting armhole",
+                    "upper left": "Casting armhole"
                   }
                 },
                 {
                   "name": "Casting elbow",
-                  "pivot": [681, 273],
-                  "cut": [420.8833, 1778, 607, 1949],
-                  "shape": [681, 150, 903, 353],
-                  "halfway": {
+                  "pivot": [721.36, 254],
+                  "cut": [428.848, 1778, 515.618, 1949],
+                  "shape": [673.52, 150, 769.2, 353],
+                  "follows": {
                     "lower left": "Casting sleeve",
-                    "upper left": "Casting sleeve"
-                  },
+                    "upper left": "Casting sleeve",
+                    "lower right": "Casting forearm",
+                    "upper right": "Casting forearm"
+                  }
+                },
+                {
+                  "name": "Casting forearm",
+                  "pivot": [721.36, 254],
+                  "cut": [516.038, 1778, 607.0, 1949],
+                  "shape": [769.2, 150, 869.48, 353],
                   "follows": {
                     "lower right": "Casting cuff",
                     "upper right": "Casting cuff"
-                  }
+                  },
+                  "children": [
+                    {
+                      "name": "Casting cuff",
+                      "pivot": [938.52, 191],
+                      "cut": [897, 222, 1000, 306],
+                      "shape": [835.52, 159, 958.52, 259],
+                      "children": [
+                        {
+                          "name": "Wrist medallion",
+                          "z": 1,
+                          "pivot": [892.52, 206],
+                          "cut": [942, 1647, 1036, 1741],
+                          "shape": [828.52, 142, 956.52, 270],
+                          "alpha": 0.4214
+                        }
+                      ],
+                      "z": 3
+                    },
+                    {
+                      "name": "Open palm",
+                      "z": 2,
+                      "pivot": [943.52, 194.0],
+                      "children": [
+                        {
+                          "name": "Casting palm",
+                          "pivot": [943.52, 194.0],
+                          "cut": [964, 1299, 1085.5152, 1468],
+                          "shape": [922.62, 62.9, 1060.37, 253.85],
+                          "follows": {
+                            "lower left": "Casting cuff",
+                            "upper left": "Casting cuff"
+                          },
+                          "children": [
+                            {
+                              "name": "Little finger",
+                              "pivot": [1060.37, 89.03],
+                              "cut": [
+                                [1086.5572, 1345.2438],
+                                [1150, 1327.5871],
+                                [1086.5572, 1299],
+                                [1150, 1299]
+                              ],
+                              "shape": [
+                                [1060.37, 115.15],
+                                [1132.57, 95.2],
+                                [1060.37, 62.9],
+                                [1132.57, 62.9]
+                              ],
+                              "follows": {
+                                "lower left": "Casting palm",
+                                "upper left": "Casting palm"
+                              }
+                            },
+                            {
+                              "name": "Middle finger",
+                              "pivot": [1060.37, 130.35],
+                              "cut": [
+                                [1086.5572, 1372.1493],
+                                [1150, 1362.9005],
+                                [1086.5572, 1345.2438],
+                                [1150, 1327.5871]
+                              ],
+                              "shape": [
+                                [1060.37, 145.55],
+                                [1132.57, 135.1],
+                                [1060.37, 115.15],
+                                [1132.57, 95.2]
+                              ],
+                              "follows": {
+                                "lower left": "Casting palm",
+                                "upper left": "Casting palm"
+                              }
+                            },
+                            {
+                              "name": "Index",
+                              "pivot": [1060.37, 166.93],
+                              "cut": [
+                                [1086.5572, 1409.9851],
+                                [1150, 1409.9851],
+                                [1086.5572, 1372.1493],
+                                [1150, 1362.9005]
+                              ],
+                              "shape": [
+                                [1060.37, 188.3],
+                                [1132.57, 188.3],
+                                [1060.37, 145.55],
+                                [1132.57, 135.1]
+                              ],
+                              "follows": {
+                                "lower left": "Casting palm",
+                                "upper left": "Casting palm"
+                              }
+                            },
+                            {
+                              "name": "Thumb",
+                              "pivot": [1060.37, 221.07],
+                              "cut": [
+                                [1086.5572, 1468],
+                                [1150, 1468],
+                                [1086.5572, 1409.9851],
+                                [1150, 1409.9851]
+                              ],
+                              "shape": [
+                                [1060.37, 253.85],
+                                [1132.57, 253.85],
+                                [1060.37, 188.3],
+                                [1132.57, 188.3]
+                              ],
+                              "follows": {
+                                "lower left": "Casting palm",
+                                "upper left": "Casting palm"
+                              }
+                            },
+                            {
+                              "name": "Ring finger",
+                              "z": -1,
+                              "pivot": [1048.97, 137.95],
+                              "cut": [
+                                [1077.6199, 1373.8308],
+                                [1148.3167, 1362.9005],
+                                [1077.6199, 1349.4478],
+                                [1148.3167, 1328.4279]
+                              ],
+                              "shape": [
+                                [1046.12, 147.45],
+                                [1129.72, 136.05],
+                                [1046.12, 121.8],
+                                [1129.72, 99.0]
+                              ],
+                              "rotation": 11
+                            }
+                          ]
+                        },
+                        {
+                          "name": "Reflected heat",
+                          "z": 4,
+                          "pivot": [1062.27, 164.55],
+                          "cut": [942, 1647, 1036, 1741],
+                          "shape": [930.22, 32.5, 1194.32, 296.6],
+                          "alpha": 0.2352
+                        }
+                      ],
+                      "rotation": -10.73
+                    }
+                  ],
+                  "rotation": 27.42
                 }
-              ]
+              ],
+              "rotation": -14.01
             },
             {
               "name": "Cast aim",
               "z": -3,
               "pivot": [971, 191],
               "children": [
-                {
-                  "name": "Casting cuff",
-                  "pivot": [971, 191],
-                  "cut": [897, 222, 1000, 306],
-                  "shape": [868, 159, 991, 259],
-                  "children": [
-                    {
-                      "name": "Wrist medallion",
-                      "z": 1,
-                      "pivot": [925, 206],
-                      "cut": [942, 1647, 1036, 1741],
-                      "shape": [861, 142, 989, 270],
-                      "alpha": 0.4214
-                    }
-                  ]
-                },
-                {
-                  "name": "Open palm",
-                  "z": -1,
-                  "pivot": [976, 194],
-                  "children": [
-                    {
-                      "name": "Casting palm",
-                      "pivot": [976, 194],
-                      "cut": [964, 1299, 1085.5152, 1468],
-                      "shape": [954, 56, 1099, 257],
-                      "follows": {
-                        "lower left": "Casting cuff",
-                        "upper left": "Casting cuff"
-                      },
-                      "children": [
-                        {
-                          "name": "Little finger",
-                          "pivot": [1099, 83.5],
-                          "cut": [
-                            [1086.5572, 1345.2438],
-                            [1150, 1327.5871],
-                            [1086.5572, 1299],
-                            [1150, 1299]
-                          ],
-                          "shape": [
-                            [1099, 111],
-                            [1175, 90],
-                            [1099, 56],
-                            [1175, 56]
-                          ],
-                          "follows": {
-                            "lower left": "Casting palm",
-                            "upper left": "Casting palm"
-                          }
-                        },
-                        {
-                          "name": "Middle finger",
-                          "pivot": [1099, 127],
-                          "cut": [
-                            [1086.5572, 1372.1493],
-                            [1150, 1362.9005],
-                            [1086.5572, 1345.2438],
-                            [1150, 1327.5871]
-                          ],
-                          "shape": [
-                            [1099, 143],
-                            [1175, 132],
-                            [1099, 111],
-                            [1175, 90]
-                          ],
-                          "follows": {
-                            "lower left": "Casting palm",
-                            "upper left": "Casting palm"
-                          }
-                        },
-                        {
-                          "name": "Index",
-                          "pivot": [1099, 165.5],
-                          "cut": [
-                            [1086.5572, 1409.9851],
-                            [1150, 1409.9851],
-                            [1086.5572, 1372.1493],
-                            [1150, 1362.9005]
-                          ],
-                          "shape": [
-                            [1099, 188],
-                            [1175, 188],
-                            [1099, 143],
-                            [1175, 132]
-                          ],
-                          "follows": {
-                            "lower left": "Casting palm",
-                            "upper left": "Casting palm"
-                          }
-                        },
-                        {
-                          "name": "Thumb",
-                          "pivot": [1099, 222.5],
-                          "cut": [
-                            [1086.5572, 1468],
-                            [1150, 1468],
-                            [1086.5572, 1409.9851],
-                            [1150, 1409.9851]
-                          ],
-                          "shape": [
-                            [1099, 257],
-                            [1175, 257],
-                            [1099, 188],
-                            [1175, 188]
-                          ],
-                          "follows": {
-                            "lower left": "Casting palm",
-                            "upper left": "Casting palm"
-                          }
-                        },
-                        {
-                          "name": "Ring finger",
-                          "z": -1,
-                          "pivot": [1087, 135],
-                          "cut": [
-                            [1077.6199, 1373.8308],
-                            [1148.3167, 1362.9005],
-                            [1077.6199, 1349.4478],
-                            [1148.3167, 1328.4279]
-                          ],
-                          "shape": [
-                            [1084, 145],
-                            [1172, 133],
-                            [1084, 118],
-                            [1172, 94]
-                          ],
-                          "rotation": 11
-                        }
-                      ]
-                    },
-                    {
-                      "name": "Reflected heat",
-                      "z": 4,
-                      "pivot": [1101, 163],
-                      "cut": [942, 1647, 1036, 1741],
-                      "shape": [962, 24, 1240, 302],
-                      "alpha": 0.2352
-                    }
-                  ]
-                },
                 {
                   "name": "Suspension",
                   "z": 24,
@@ -1243,7 +1268,8 @@
                         "upper left": "Coil 1"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 4.25]
                 },
                 {
                   "name": "Coil 3",
@@ -1264,7 +1290,8 @@
                         "upper left": "Coil 2"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 8.74]
                 },
                 {
                   "name": "Coil 4",
@@ -1285,7 +1312,8 @@
                         "upper left": "Coil 3"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 13.22]
                 },
                 {
                   "name": "Coil 5",
@@ -1306,7 +1334,8 @@
                         "upper left": "Coil 4"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 17.71]
                 },
                 {
                   "name": "Coil 6",
@@ -1327,7 +1356,8 @@
                         "upper left": "Coil 5"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 22.2]
                 },
                 {
                   "name": "Coil 7",
@@ -1348,7 +1378,8 @@
                         "upper left": "Coil 6"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 26.69]
                 },
                 {
                   "name": "Coil 8",
@@ -1369,7 +1400,8 @@
                         "upper left": "Coil 7"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 31.17]
                 },
                 {
                   "name": "Coil 9",
@@ -1390,7 +1422,8 @@
                         "upper left": "Coil 8"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 35.66]
                 },
                 {
                   "name": "Coil 10",
@@ -1411,7 +1444,8 @@
                         "upper left": "Coil 9"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 40.15]
                 },
                 {
                   "name": "Coil 11",
@@ -1432,7 +1466,8 @@
                         "upper left": "Coil 10"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 44.64]
                 },
                 {
                   "name": "Coil 12",
@@ -1453,7 +1488,8 @@
                         "upper left": "Coil 11"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 49.13]
                 },
                 {
                   "name": "Coil 13",
@@ -1489,7 +1525,8 @@
                         "upper left": "Coil 12"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 53.61]
                 },
                 {
                   "name": "Coil 14",
@@ -1510,7 +1547,8 @@
                         "upper left": "Coil 13"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 52.55]
                 },
                 {
                   "name": "Coil 15",
@@ -1531,7 +1569,8 @@
                         "upper left": "Coil 14"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 44.05]
                 },
                 {
                   "name": "Coil 16",
@@ -1552,7 +1591,8 @@
                         "upper left": "Coil 15"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 38.56]
                 },
                 {
                   "name": "Coil 17",
@@ -1573,7 +1613,8 @@
                         "upper left": "Coil 16"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 33.08]
                 },
                 {
                   "name": "Coil 18",
@@ -1594,7 +1635,8 @@
                         "upper left": "Coil 17"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 27.59]
                 },
                 {
                   "name": "Coil 19",
@@ -1615,7 +1657,8 @@
                         "upper left": "Coil 18"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 22.1]
                 },
                 {
                   "name": "Coil 20",
@@ -1636,7 +1679,8 @@
                         "upper left": "Coil 19"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 16.61]
                 },
                 {
                   "name": "Coil 21",
@@ -1657,7 +1701,8 @@
                         "upper left": "Coil 20"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 11.13]
                 },
                 {
                   "name": "Coil 22",
@@ -1678,7 +1723,8 @@
                         "upper left": "Coil 21"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 5.64]
                 },
                 {
                   "name": "Coil 23",
@@ -1720,7 +1766,8 @@
                         "upper left": "Coil 23"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, -5.33]
                 },
                 {
                   "name": "Coil 25",
@@ -1741,7 +1788,8 @@
                         "upper left": "Coil 24"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, -1.04]
                 },
                 {
                   "name": "Coil 26",
@@ -1762,7 +1810,8 @@
                         "upper left": "Coil 25"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 4.12]
                 },
                 {
                   "name": "Coil 27",
@@ -1783,7 +1832,8 @@
                         "upper left": "Coil 26"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.27]
                 },
                 {
                   "name": "Coil 28",
@@ -1804,7 +1854,8 @@
                         "upper left": "Coil 27"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 29",
@@ -1840,7 +1891,8 @@
                         "upper left": "Coil 28"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 30",
@@ -1861,7 +1913,8 @@
                         "upper left": "Coil 29"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 31",
@@ -1882,7 +1935,8 @@
                         "upper left": "Coil 30"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 32",
@@ -1903,7 +1957,8 @@
                         "upper left": "Coil 31"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 33",
@@ -1924,7 +1979,8 @@
                         "upper left": "Coil 32"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 34",
@@ -1945,7 +2001,8 @@
                         "upper left": "Coil 33"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 35",
@@ -1966,7 +2023,8 @@
                         "upper left": "Coil 34"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 36",
@@ -1987,7 +2045,8 @@
                         "upper left": "Coil 35"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 },
                 {
                   "name": "Coil 37",
@@ -2008,7 +2067,8 @@
                         "upper left": "Coil 36"
                       }
                     }
-                  ]
+                  ],
+                  "translation": [0, 9.41]
                 }
               ]
             },
@@ -2026,12 +2086,24 @@
           "name": "Far hip",
           "z": -30,
           "pivot": [825, 464],
+          "translation": [-35, 0],
+          "rotation": 5,
           "children": [
             {
               "name": "Far thigh",
               "pivot": [822, 464],
-              "cut": [1015, 3, 1351.3644, 331],
-              "shape": [771, 270, 1172, 661],
+              "cut": [
+                [1015, 331],
+                [1351.3644, 175],
+                [1015, 3],
+                [1351.3644, 3]
+              ],
+              "shape": [
+                [771, 661],
+                [1172, 475.04],
+                [771, 270],
+                [1172, 270]
+              ],
               "halfway": {
                 "lower right": "Far shin",
                 "upper right": "Far shin"
@@ -2040,19 +2112,51 @@
             {
               "name": "Far shin",
               "pivot": [1171, 342],
-              "cut": [1352.4045, 3, 1924, 331],
-              "shape": [1172, 270, 1853, 661],
+              "rotation": -11,
+              "cut": [
+                [1352.4045, 175],
+                [1533, 158],
+                [1352.4045, 3],
+                [1533, 3]
+              ],
+              "shape": [
+                [1172, 475.04],
+                [1387.17, 454.77],
+                [1172, 270],
+                [1387.17, 270]
+              ],
               "halfway": {
                 "lower left": "Far thigh",
                 "upper left": "Far thigh"
               },
               "children": [
                 {
-                  "name": "Far boot",
+                  "name": "Far cuff",
                   "z": -1,
-                  "pivot": [1821, 600],
-                  "cut": [964, 1474, 1146, 1616],
-                  "shape": [1784, 502, 2001, 671]
+                  "pivot": [1429, 474],
+                  "rotation": -20,
+                  "cut": [
+                    [1713, 331],
+                    [1924, 331],
+                    [1713, 3],
+                    [1924, 3]
+                  ],
+                  "shape": [
+                    [1209.62, 535],
+                    [1461, 535],
+                    [1209.62, 144],
+                    [1461, 144]
+                  ],
+                  "children": [
+                    {
+                      "name": "Far boot",
+                      "z": -1,
+                      "pivot": [1429, 474],
+                      "rotation": 20,
+                      "cut": [964, 1474, 1146, 1616],
+                      "shape": [1392, 376, 1609, 545]
+                    }
+                  ]
                 }
               ]
             }
@@ -2062,12 +2166,13 @@
           "name": "Near hip",
           "z": -21,
           "pivot": [784, 466],
+          "rotation": -4,
           "children": [
             {
               "name": "Near thigh",
               "pivot": [790, 468],
               "cut": [3, 222, 543.513, 401],
-              "shape": [595, 391, 1239, 604],
+              "shape": [595, 391, 1184, 604],
               "halfway": {
                 "lower right": "Near shin",
                 "upper right": "Near shin"
@@ -2075,9 +2180,9 @@
             },
             {
               "name": "Near shin",
-              "pivot": [1240, 496],
+              "pivot": [1185, 496],
               "cut": [544.5532, 222, 891, 401],
-              "shape": [1239, 391, 1652, 604],
+              "shape": [1184, 391, 1567, 604],
               "halfway": {
                 "lower left": "Near thigh",
                 "upper left": "Near thigh"
@@ -2086,9 +2191,9 @@
                 {
                   "name": "Near boot",
                   "z": -1,
-                  "pivot": [1635, 492],
+                  "pivot": [1550, 492],
                   "cut": [1713, 337, 1925, 498],
-                  "shape": [1596, 369, 1848, 561]
+                  "shape": [1511, 369, 1763, 561]
                 }
               ]
             }
@@ -2101,9 +2206,9 @@
             {
               "name": "High silk 1",
               "z": -37,
-              "pivot": [667, 442],
+              "pivot": [585, 470],
               "cut": [759, 554, 1017.2728, 721],
-              "shape": [667, 326, 975, 525],
+              "shape": [585, 354, 893, 553],
               "follows": {
                 "lower left": "Slipstream",
                 "upper left": "Slipstream"
@@ -2112,9 +2217,9 @@
             {
               "name": "High silk 2",
               "z": -37,
-              "pivot": [975, 436],
+              "pivot": [893, 464],
               "cut": [1018.313, 554, 1223.1307, 721],
-              "shape": [975, 326, 1220, 525],
+              "shape": [893, 354, 1138, 553],
               "follows": {
                 "lower left": "High silk 1",
                 "upper left": "High silk 1"
@@ -2123,9 +2228,9 @@
             {
               "name": "High silk 3",
               "z": -37,
-              "pivot": [1220, 422],
+              "pivot": [1138, 450],
               "cut": [1224.171, 554, 1351.687, 721],
-              "shape": [1220, 326, 1373, 525],
+              "shape": [1138, 354, 1291, 553],
               "follows": {
                 "lower left": "High silk 2",
                 "upper left": "High silk 2"
@@ -2134,9 +2239,9 @@
             {
               "name": "High silk 4",
               "z": -37,
-              "pivot": [1373, 386],
+              "pivot": [1291, 414],
               "cut": [1352.7272, 554, 1469, 721],
-              "shape": [1373, 326, 1512, 525],
+              "shape": [1291, 354, 1430, 553],
               "follows": {
                 "lower left": "High silk 3",
                 "upper left": "High silk 3"
@@ -5571,11 +5676,15 @@
           { "time": 3.2, "rotation": 0 }
         ],
         "Casting shoulder": [
-          { "time": 0, "easing": "linear", "rotation": 0 },
-          { "time": 0.4, "easing": "ease_out_sine", "rotation": 0.115 },
-          { "time": 1.2, "rotation": -2.04 },
-          { "time": 2.8, "easing": "ease_in_sine", "rotation": 2.27 },
-          { "time": 3.2, "rotation": 0 }
+          { "time": 0, "rotation": 0.0 },
+          { "time": 0.32, "rotation": -3.46 },
+          { "time": 0.84, "rotation": -9.68 },
+          { "time": 1.29, "rotation": -10.18 },
+          { "time": 1.75, "rotation": 13.24 },
+          { "time": 2.08, "rotation": 5.15 },
+          { "time": 2.47, "rotation": -4.42 },
+          { "time": 2.88, "rotation": -1.94 },
+          { "time": 3.2, "rotation": 0.0 }
         ],
         "Cast aim": [
           { "time": 0, "translation": [0, 0] },
@@ -5589,36 +5698,23 @@
           { "time": 3.2, "translation": [0, 0] }
         ],
         "Casting cuff": [
-          { "time": 0, "easing": "linear", "rotation": 0 },
-          { "time": 0.27, "easing": "ease_out_sine", "rotation": -0.025 },
-          { "time": 1.07, "rotation": -3.55 },
-          { "time": 2.67, "easing": "ease_in_sine", "rotation": 3.5 },
-          { "time": 2.88, "rotation": 3.1732 },
-          { "time": 3.2, "rotation": 0 }
-        ],
-        "Casting elbow": [
-          { "time": 0, "easing": "linear", "translation": [0, 0], "scale": [1, 1] },
-          { "time": 0.09, "easing": "ease_out_sine", "scale": [1, 1.003] },
-          { "time": 0.26, "easing": "ease_out_sine", "translation": [-0.5, 31] },
-          { "time": 0.49, "scale": [1, 0.94] },
-          { "time": 1.06, "translation": [-14, 46] },
-          { "time": 1.29, "scale": [1, 1.08] },
-          { "time": 2.09, "scale": [1, 0.94] },
-          { "time": 2.66, "easing": "ease_in_sine", "translation": [13, 16] },
-          { "time": 2.88, "translation": [11.6339, 17.5179] },
-          { "time": 2.89, "easing": "ease_in_sine", "scale": [1, 1.08] },
-          { "time": 3.2, "translation": [0, 0], "scale": [1, 1] }
+          { "time": 0, "easing": "linear", "rotation": 0.0 },
+          { "time": 0.27, "easing": "ease_out_sine", "rotation": -0.01 },
+          { "time": 1.07, "rotation": -1.24 },
+          { "time": 2.67, "easing": "ease_in_sine", "rotation": 1.22 },
+          { "time": 2.88, "rotation": 1.11 },
+          { "time": 3.2, "rotation": 0.0 }
         ],
         "Open palm": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.32, "rotation": -0.3 },
-          { "time": 0.96, "rotation": 3.3 },
-          { "time": 1.31, "rotation": 1 },
-          { "time": 1.75, "rotation": -4.1 },
-          { "time": 2.22, "rotation": -2.6 },
-          { "time": 2.65, "rotation": 1 },
-          { "time": 2.88, "rotation": 0.0678 },
-          { "time": 3.2, "rotation": 0 }
+          { "time": 0, "rotation": 0.0 },
+          { "time": 0.32, "rotation": -1.61 },
+          { "time": 0.84, "rotation": -1.96 },
+          { "time": 1.29, "rotation": -6.27 },
+          { "time": 1.75, "rotation": 5.37 },
+          { "time": 2.08, "rotation": -0.44 },
+          { "time": 2.47, "rotation": -3.23 },
+          { "time": 2.88, "rotation": -0.72 },
+          { "time": 3.2, "rotation": 0.0 }
         ],
         "Little finger": [
           { "time": 0, "rotation": 0 },
@@ -7924,6 +8020,17 @@
           { "time": 2.7541, "alpha": 0 },
           { "time": 2.9227, "alpha": 0.35 },
           { "time": 3.2, "translation": [919.0576, -3.2251], "alpha": 0 }
+        ],
+        "Casting forearm": [
+          { "time": 0, "rotation": 0.0 },
+          { "time": 0.32, "rotation": 5.09 },
+          { "time": 0.84, "rotation": 15.88 },
+          { "time": 1.29, "rotation": 19.29 },
+          { "time": 1.75, "rotation": -25.07 },
+          { "time": 2.08, "rotation": -8.23 },
+          { "time": 2.47, "rotation": 8.03 },
+          { "time": 2.88, "rotation": 2.93 },
+          { "time": 3.2, "rotation": 0.0 }
         ]
       }
     },
@@ -8456,13 +8563,14 @@
           { "time": 2.56, "rotation": 0 }
         ],
         "Casting shoulder": [
-          { "time": 0, "rotation": 2 },
-          { "time": 0.17, "rotation": -4 },
-          { "time": 0.63, "rotation": 2.2 },
-          { "time": 1.14, "rotation": -2.8 },
-          { "time": 1.45, "rotation": 3 },
-          { "time": 2.08, "rotation": -2 },
-          { "time": 2.56, "rotation": 0 }
+          { "time": 0, "easing": "ease_out_sine", "rotation": 0.6 },
+          { "time": 0.115, "rotation": 5.6 },
+          { "time": 0.43, "rotation": -9.09 },
+          { "time": 0.91, "rotation": -13.53 },
+          { "time": 1.21, "rotation": -1.31 },
+          { "time": 1.53, "rotation": 6.28 },
+          { "time": 2.04, "rotation": -7.98 },
+          { "time": 2.56, "rotation": 0.0 }
         ],
         "Cast aim": [
           { "time": 0, "easing": "ease_out_sine", "translation": [51, 39] },
@@ -8475,32 +8583,23 @@
           { "time": 2.56, "translation": [0, 0] }
         ],
         "Casting cuff": [
-          { "time": 0, "rotation": -3.4 },
-          { "time": 0.18, "rotation": -6 },
-          { "time": 0.73, "rotation": 4.1 },
-          { "time": 1.24, "rotation": -2 },
-          { "time": 1.69, "rotation": 2 },
-          { "time": 2.14, "rotation": -3.3 },
-          { "time": 2.56, "rotation": 0 }
-        ],
-        "Casting elbow": [
-          { "time": 0, "translation": [20, 16] },
-          { "time": 0.13, "translation": [31, 40] },
-          { "time": 0.49, "translation": [-33, 32] },
-          { "time": 1.07, "translation": [-18, 52] },
-          { "time": 1.52, "translation": [7, 17] },
-          { "time": 2, "translation": [9, 12] },
-          { "time": 2.56, "translation": [0, 0] }
+          { "time": 0, "rotation": -1.19 },
+          { "time": 0.18, "rotation": -2.1 },
+          { "time": 0.73, "rotation": 1.43 },
+          { "time": 1.24, "rotation": -0.7 },
+          { "time": 1.69, "rotation": 0.7 },
+          { "time": 2.14, "rotation": -1.15 },
+          { "time": 2.56, "rotation": 0.0 }
         ],
         "Open palm": [
-          { "time": 0, "rotation": -5 },
-          { "time": 0.13, "rotation": -9 },
-          { "time": 0.53, "rotation": 3 },
-          { "time": 0.84, "rotation": -2 },
-          { "time": 1.22, "rotation": 9 },
-          { "time": 1.51, "rotation": -1 },
-          { "time": 2.13, "rotation": -4 },
-          { "time": 2.56, "rotation": 0 }
+          { "time": 0, "easing": "ease_out_sine", "rotation": 2.23 },
+          { "time": 0.115, "rotation": 6.71 },
+          { "time": 0.43, "rotation": -4.94 },
+          { "time": 0.91, "rotation": -5.72 },
+          { "time": 1.21, "rotation": 13.39 },
+          { "time": 1.53, "rotation": 2.76 },
+          { "time": 2.04, "rotation": -7.01 },
+          { "time": 2.56, "rotation": 0.0 }
         ],
         "Little finger": [
           { "time": 0, "rotation": 4.2 },
@@ -11214,6 +11313,16 @@
           { "time": 1.5823, "easing": "ease_in_sine", "alpha": 0, "translation": [-289.6238, 258.7427], "scale": [0.21, 0.21] },
           { "time": 1.9708, "alpha": 0.9, "scale": [1.22, 0.86] },
           { "time": 2.0268, "alpha": 0, "translation": [-124.1782, 83.6061], "scale": [0.41, 0.17] }
+        ],
+        "Casting forearm": [
+          { "time": 0, "easing": "ease_out_sine", "rotation": -9.63 },
+          { "time": 0.115, "rotation": -25.07 },
+          { "time": 0.43, "rotation": 16.82 },
+          { "time": 0.91, "rotation": 19.29 },
+          { "time": 1.21, "rotation": -4.21 },
+          { "time": 1.53, "rotation": -10.98 },
+          { "time": 2.04, "rotation": 11.93 },
+          { "time": 2.56, "rotation": 0.0 }
         ]
       }
     }

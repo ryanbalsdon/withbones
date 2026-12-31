@@ -1,0 +1,60 @@
+{
+  "image": {
+    "file": "bonecurl_simple.png",
+    "size": [1632, 1200],
+    "frame": [1200, 1200]
+  },
+  "layers": [
+    {
+      "name": "Body",
+      "cut": [60, 60, 1140, 1140],
+      "pivot": [600, 600],
+      "children": [
+        {
+          "name": "Skull",
+          "cut": [1160, 16, 1524, 384],
+          "pivot": [1338, 336],
+          "translation": [-470, 66]
+        },
+        {
+          "name": "Upper arm",
+          "cut": [1160, 1004, 1616, 1188],
+          "pivot": [1568, 1064],
+          "translation": [-1028, -420],
+          "children": [
+            {
+              "name": "Forearm",
+              "cut": [1160, 400, 1580, 988],
+              "pivot": [1219, 940],
+              "translation": [-2, 178]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "animations": [
+    {
+      "name": "curl",
+      "length": 2,
+      "looping": true,
+      "layers": {
+        "Skull": [
+          { "time": 0, "rotation": 0 },
+          { "time": 1, "rotation": -5 },
+          { "time": 2, "rotation": 0 }
+        ],
+        "Upper arm": [
+          { "time": 0, "rotation": 0 },
+          { "time": 1, "rotation": 5 },
+          { "time": 2, "rotation": 0 }
+        ],
+        "Forearm": [
+          { "time": 0, "rotation": 0 },
+          { "time": 1, "rotation": 25 },
+          { "time": 2, "rotation": 0 }
+        ]
+      }
+    }
+  ]
+}

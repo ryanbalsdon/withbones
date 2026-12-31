@@ -26,7 +26,7 @@ jobs:
 
       # The web editor embeds this sample at build time.
       - name: Check the sample picture
-        run: file --brief --mime-type samples/bonecurl.png | grep -x image/png
+        run: file --brief --mime-type samples/bonecurl_simple.png | grep -x image/png
 
       - uses: emscripten-core/setup-emsdk@v16
         with:

@@ -24,10 +24,10 @@ static const unsigned char brand_font[] = {
 #embed "../viewer/assets/TitanOne-Regular.ttf"
 };
 static const char example[] = {
-#embed "../samples/bonecurl.json"
+#embed "../samples/bonecurl_simple.json"
     , 0};
 static const unsigned char example_picture[] = {
-#embed "../samples/bonecurl.png"
+#embed "../samples/bonecurl_simple.png"
 };
 
 const asset_t asset_skin = {skin, sizeof(skin)};

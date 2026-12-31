@@ -1,6 +1,6 @@
 // How the document is kept
 //
-// History is a list of whole sprites, saved as text. That is about 50 KB for the skeleton, so
+// History is a list of whole sprites, saved as text. That is about 50 KB for samples/bonecurl.json, so
 // hundreds of steps cost less than one photograph, and undoing cannot miss anything.
 // project_finish_frame adds a step when something changed and the mouse has let go.
 //
