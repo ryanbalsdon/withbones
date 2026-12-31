@@ -1,0 +1,38 @@
+# Run the library's tests on every push to main and every pull request.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push to the same branch or pull request replaces the run before it.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Install Clang and OpenGL's headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang libgl-dev
+
+      - name: Build
+        run: make -j"$(nproc)" && make -j"$(nproc)" MESH_ONLY=1
+
+      - name: Test
+        run: make -j"$(nproc)" test
