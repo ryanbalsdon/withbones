@@ -51,6 +51,30 @@ bool file_is_same(const char* a, const char* b)
   return first.st_dev == second.st_dev && first.st_ino == second.st_ino;
 }
 
+file_version_t file_get_version(const char* path)
+{
+  struct stat now;
+  if (stat(path, &now) != 0) return (file_version_t){0};
+#ifdef __APPLE__
+  const struct timespec changed = now.st_mtimespec;
+#else
+  const struct timespec changed = now.st_mtim;
+#endif
+  return (file_version_t){.exists = true,
+                          .device = now.st_dev,
+                          .number = now.st_ino,
+                          .size = now.st_size,
+                          .seconds = changed.tv_sec,
+                          .nanoseconds = changed.tv_nsec};
+}
+
+bool file_is_same_version(file_version_t a, file_version_t b)
+{
+  if (!a.exists || !b.exists) return a.exists == b.exists;
+  if (a.device != b.device || a.number != b.number) return false;
+  return a.size == b.size && a.seconds == b.seconds && a.nanoseconds == b.nanoseconds;
+}
+
 bool file_number(char* numbered, size_t size, const char* path, int number, int count)
 {
   if (count == 1) return snprintf(numbered, size, "%s", path) < (int)size;

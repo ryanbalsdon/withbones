@@ -9,6 +9,9 @@ Usage:
 
 Without an IMAGE it uses the one that the sprite's file names.
 
+While it plays in the terminal, or is in a window, it loads the sprite and its image again whenever
+their files change. If one has a problem, it says so and keeps showing the last version that worked.
+
 To let a person look at a sprite and change it, open it in the editor, which loads the image too:
   wbedit SPRITE.json
 

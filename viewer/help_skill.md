@@ -30,7 +30,8 @@ what is wrong before the next one.
 - Without a `frame`, pictures are square, 800 pixels wide, and go by the corners of the layers in the layout,
   with a margin of 0.35, or 0.15 for a person. So give every sprite a frame. Never add a layer to make room.
 - Several times save numbered pictures, such as pose-1.png to pose-3.png, or pose-01.png to pose-12.png.
-- Always use one of these. Without them it shows the sprite to a person, and waits for them.
+- Always use one of these. Without them it shows the sprite to a person, and waits for them. If they leave it
+  open, it shows each change to the files as you save it.
 - It ends with 0 if everything worked, 1 if a file has a problem and 2 if the command does.
 
 To show a person your work, do not build a page or a tool for it. Open the sprite in the editor, where

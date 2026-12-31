@@ -100,6 +100,8 @@ withbones samples/bonecurl.json --info                      # check the file, an
 
 It plays in the terminal itself, even over ssh, until you press a key. The terminal has to know [kitty's graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol), as Kitty, Ghostty and Rex do. In others, and inside tmux, it opens a GUI window.
 
+While it plays, it loads the JSON file or the image again whenever you save one, and carries on from the same moment of the animation. If a file has a problem, it says so and keeps showing the last version that worked.
+
 Problems are printed on stderr. It ends with 0 if everything worked, 1 if a file has a problem, and 2 if the command does. `--help` lists every option.
 
 ### Let an AI agent make one

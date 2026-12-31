@@ -9,6 +9,7 @@
 
 #include "file.h"
 #include "info.h"
+#include "load.h"
 #include "stage.h"
 #include "terminal.h"
 #include <withbones/edit.h>
@@ -45,9 +46,7 @@ static bool read_times(const char* text, options_t* options);
 static bool read_margin(const char* text, options_t* options);
 static bool read_size(const char* text, options_t* options);
 static void choose_room(const wb_sprite_t* sprite, options_t* options);
-static wb_sprite_t* load_sprite(const char* path);
 static bool find_image(const wb_sprite_t* sprite, options_t* options);
-static bool has_animation(const wb_sprite_t* sprite, const char* name);
 
 int main(int count, char** arguments)
 {
@@ -60,26 +59,37 @@ int main(int count, char** arguments)
   }
   if (!check_options(&options)) return 2;
 
+  // Each version is from before its file is read, so that no later change is missed.
+  files_t files = {.sprite = options.sprite,
+                   .is_image_chosen = options.image != NULL,
+                   .sprite_version = file_get_version(options.sprite)};
   wb_sprite_t* sprite = load_sprite(options.sprite);
   if (sprite == NULL) return 1;
   const float start = 0;
+  const bool is_margin_given = options.margin >= 0;
   bool has_times = options.times != NULL;
   choose_room(sprite, &options);
   const poses_t poses = {.animation = options.animation,
                          .times = has_times ? options.times : &start,
                          .count = has_times ? options.time_count : 1,
                          .margin = options.margin,
+                         .is_margin_given = is_margin_given,
                          .size = options.size};
-  bool worked = poses.animation == NULL || has_animation(sprite, poses.animation);
+  bool worked = poses.animation == NULL || load_has_animation(sprite, poses.animation);
   if (worked && !options.info) worked = find_image(sprite, &options);
+  if (options.image != NULL)
+  {
+    files.image = options.image;
+    files.image_version = file_get_version(options.image);
+  }
   if (worked && options.info)
     info_print(sprite, options.sprite, poses.animation, poses.times[0]);
   else if (worked && options.save != NULL)
     worked = stage_save_pictures(sprite, options.image, poses, options.save);
   else if (worked && !options.window && terminal_open())
-    worked = stage_show_in_terminal(sprite, options.image, poses, has_times || poses.animation == NULL);
+    worked = stage_show_in_terminal(&sprite, files, poses, has_times || poses.animation == NULL);
   else if (worked)
-    worked = stage_show_window(sprite, options.sprite, options.image, poses, has_times);
+    worked = stage_show_window(&sprite, files, poses, has_times);
   wb_sprite_free(sprite);
   free(options.times);
   return worked ? 0 : 1;
@@ -218,14 +228,12 @@ static bool read_size(const char* text, options_t* options)
   return true;
 }
 
-// Chooses the margin and size that were not given. A frame already says how much room there should be, so it
-// gets no margin, and a saved picture has a pixel for each of the frame's.
+// Chooses the margin and size that were not given. A saved picture has a pixel for each of the frame's.
 static void choose_room(const wb_sprite_t* sprite, options_t* options)
 {
   const wb_size_t frame = wb_sprite_get_frame_size(sprite);
   const bool has_frame = frame.width > 0, saves = options->save != NULL;
-  // Saved pictures have more room, because they are for checking that nothing goes wrong far outside.
-  if (options->margin < 0) options->margin = has_frame ? 0 : saves ? 0.35f : 0.15f;
+  if (options->margin < 0) options->margin = stage_choose_margin(sprite, saves);
   if (options->size > 0) return;
   options->size = saves ? 800 : 600;
   if (!has_frame || !saves) return;
@@ -235,60 +243,17 @@ static void choose_room(const wb_sprite_t* sprite, options_t* options)
 
 // ---- The sprite ----
 
-static wb_sprite_t* load_sprite(const char* path)
-{
-  char* text = file_read(path);
-  if (text == NULL)
-  {
-    fprintf(stderr, "%s: cannot read this file\n", path);
-    return NULL;
-  }
-  wb_sprite_t* sprite = wb_sprite_alloc();
-  if (sprite != NULL && wb_sprite_load(sprite, text) == NULL)
-  {
-    fprintf(stderr, "%s: %s\n", path, wb_sprite_get_load_error(sprite));
-    sprite = wb_sprite_free(sprite);
-  }
-  free(text);
-  return sprite;
-}
-
 // Uses the image that the sprite names, unless the command has another. Then nothing may be saved over
 // either file.
 static bool find_image(const wb_sprite_t* sprite, options_t* options)
 {
   static char path[MOST_PATH];
-  const char* file = wb_sprite_get_image_file(sprite);
-  if (options->image == NULL && file == NULL)
-  {
-    fprintf(stderr, "%s: its \"image\" has no \"file\", so give an image after it\n", options->sprite);
-    return false;
-  }
   if (options->image == NULL)
   {
-    if (!file_beside(path, sizeof(path), options->sprite, file))
-    {
-      fprintf(stderr, "%s: the path of its image is too long\n", options->sprite);
-      return false;
-    }
+    if (!load_find_image(path, sizeof(path), sprite, options->sprite)) return false;
     options->image = path;
   }
   if (options->save == NULL || !replaces_own_file(options)) return true;
   fprintf(stderr, "--save would replace one of the sprite's own files\n");
-  return false;
-}
-
-static bool has_animation(const wb_sprite_t* sprite, const char* name)
-{
-  int count = wb_sprite_animation_count(sprite);
-  for (int i = 0; i < count; i++)
-  {
-    if (strcmp(wb_sprite_animation_name(sprite, i), name) == 0) return true;
-  }
-  fprintf(stderr, "There is no animation \"%s\". ", name);
-  if (count == 0) fprintf(stderr, "This sprite has none.");
-  for (int i = 0; i < count; i++)
-    fprintf(stderr, "%s\"%s\"", i == 0 ? "This sprite has " : ", ", wb_sprite_animation_name(sprite, i));
-  fprintf(stderr, "\n");
   return false;
 }

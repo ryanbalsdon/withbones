@@ -2,11 +2,12 @@
 //
 // They all draw the same way, with draw_sprite. It puts the sprite's frame in the middle, or its layout if it
 // has no frame, with room around it for animations to move in. In a window it does so again for every frame,
-// because the size can change.
+// because the size can change. It takes in changes to the sprite's files between two frames.
 
 #include "stage.h"
-#include "file.h"
+#include "load.h"
 #include "terminal.h"
+#include "watch.h"
 #include <GLFW/glfw3.h>
 #include <withbones/edit.h>
 #include <float.h>
@@ -40,7 +41,8 @@ static GLFWwindow* window;
 static wb_texture_t* texture;
 static wb_rect_t bounds; // the sprite's frame, or around its layout, at the scale in its file
 static float file_scale;
-static float margin; // see poses_t
+static float margin;          // see poses_t
+static const char* animation; // the one that is playing, or NULL
 
 static wb_mesh_t* logo; // with its top left corner at (0, 0)
 static wb_texture_t* logo_texture;
@@ -53,18 +55,29 @@ static picture_size_t find_picture_size(const wb_sprite_t* sprite, poses_t poses
 static picture_size_t find_window_size(const wb_sprite_t* sprite, poses_t poses);
 static wb_size_t add_margin(wb_size_t size, float sizes);
 static unsigned char* draw_picture(wb_sprite_t* sprite, float time, picture_size_t size);
-static float find_time(wb_sprite_t* sprite, const char* animation);
+static float find_time(wb_sprite_t* sprite);
 static bool open_hidden(picture_size_t size);
 static bool open_window(picture_size_t size, bool is_visible);
 static void close_window(void);
+static void start_watching(files_t files);
+static bool take_changes(wb_sprite_t** sprite, poses_t poses);
+static void show_names(const wb_sprite_t* sprite, files_t files);
+static bool prepare(wb_sprite_t* sprite, const char* image, poses_t poses);
+static bool place_sprite(wb_sprite_t* sprite, poses_t poses);
 static bool load_image(const char* path);
 static bool load_logo(void);
-static bool find_bounds(wb_sprite_t* sprite);
 static bool has_frame(const wb_sprite_t* sprite);
 static void start_frame(wb_size_t size);
 static void draw_sprite(wb_sprite_t* sprite, float time, wb_size_t size);
 static void draw_logo(wb_size_t size, float scale, float space);
 static unsigned char* read_pixels(picture_size_t size);
+
+float stage_choose_margin(const wb_sprite_t* sprite, bool is_saved)
+{
+  if (has_frame(sprite)) return 0;
+  // Saved pictures have more room, because they are for checking that nothing goes wrong far outside.
+  return is_saved ? 0.35f : 0.15f;
+}
 
 // ---- Save pictures ----
 
@@ -76,9 +89,7 @@ bool stage_save_pictures(wb_sprite_t* sprite, const char* image, poses_t poses, 
     fprintf(stderr, "Cannot start OpenGL to draw %d by %d pixels\n", size.width, size.height);
     return false;
   }
-  margin = poses.margin;
-  bool worked = load_image(image) && find_bounds(sprite);
-  wb_sprite_reset_animation_selection(sprite, poses.animation);
+  bool worked = prepare(sprite, image, poses);
   for (int i = 0; worked && i < poses.count; i++)
   {
     char path[MOST_PATH];
@@ -153,19 +164,19 @@ static float find_needed_margin(const wb_sprite_t* sprite, int layer)
 
 // ---- Show it in the terminal ----
 
-bool stage_show_in_terminal(wb_sprite_t* sprite, const char* image, poses_t poses, bool is_paused)
+bool stage_show_in_terminal(wb_sprite_t** sprite, files_t files, poses_t poses, bool is_paused)
 {
-  margin = poses.margin;
-  const picture_size_t size = find_picture_size(sprite, poses);
+  const picture_size_t size = find_picture_size(*sprite, poses);
   bool worked = open_hidden(size);
   if (!worked) fprintf(stderr, "Cannot start OpenGL to draw %d by %d pixels\n", size.width, size.height);
-  worked = worked && load_image(image) && find_bounds(sprite) && load_logo();
-  wb_sprite_reset_animation_selection(sprite, poses.animation);
+  worked = worked && prepare(*sprite, files.image, poses) && load_logo();
+  if (worked && !is_paused) start_watching(files);
   glfwSetTime(0);
-  if (worked && is_paused) worked = send_picture(sprite, poses.times[0], size);
+  if (worked && is_paused) worked = send_picture(*sprite, poses.times[0], size);
   while (worked && !is_paused && !terminal_has_key())
   {
-    worked = send_picture(sprite, find_time(sprite, poses.animation), size);
+    take_changes(sprite, poses);
+    worked = send_picture(*sprite, find_time(*sprite), size);
     terminal_wait();
   }
   terminal_close();
@@ -186,35 +197,32 @@ static bool send_picture(wb_sprite_t* sprite, float time, picture_size_t size)
 
 // ---- Show it in a window ----
 
-bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image, poses_t poses,
-                       bool is_paused)
+bool stage_show_window(wb_sprite_t** sprite, files_t files, poses_t poses, bool is_paused)
 {
-  if (!open_window(find_window_size(sprite, poses), true))
+  if (!open_window(find_window_size(*sprite, poses), true))
   {
     fprintf(stderr, "Cannot open a window. --save and --info do not need one.\n");
     return false;
   }
-  margin = poses.margin;
-  if (!load_image(image) || !find_bounds(sprite) || !load_logo())
+  if (!prepare(*sprite, files.image, poses) || !load_logo())
   {
     close_window();
     return false;
   }
-  wb_sprite_reset_animation_selection(sprite, poses.animation);
-  char names[256];
-  snprintf(names, sizeof(names), "%s - %s", file_name(path), file_name(image));
-  glfwSetWindowTitle(window, names);
+  show_names(*sprite, files);
+  start_watching(files);
 
   glfwSetTime(0);
   while (!glfwWindowShouldClose(window))
   {
-    const float time = is_paused ? poses.times[0] : find_time(sprite, poses.animation);
+    if (take_changes(sprite, poses)) show_names(*sprite, files);
+    const float time = is_paused ? poses.times[0] : find_time(*sprite);
     int width, height;
     glfwGetWindowSize(window, &width, &height);
     const wb_size_t size = {width, height};
     start_frame(size);
     draw_logo(size, 1, LOGO_MARGIN);
-    draw_sprite(sprite, time, size); // after the logo, so that it is in front where they meet
+    draw_sprite(*sprite, time, size); // after the logo, so that it is in front where they meet
     glfwSwapBuffers(window);
     glfwPollEvents();
   }
@@ -222,13 +230,69 @@ bool stage_show_window(wb_sprite_t* sprite, const char* path, const char* image,
   return true;
 }
 
+static void show_names(const wb_sprite_t* sprite, files_t files)
+{
+  const char* image = files.is_image_chosen ? files.image : wb_sprite_get_image_file(sprite);
+  char names[256];
+  snprintf(names, sizeof(names), "%s - %s", file_name(files.sprite), file_name(image));
+  glfwSetWindowTitle(window, names);
+}
+
+// ---- Play it, and keep up with its files ----
+
 // Where a playing animation is now. The library repeats one that loops. One that plays once holds its last
 // pose for a while here, to show how it ends, and is then played again.
-static float find_time(wb_sprite_t* sprite, const char* animation)
+static float find_time(wb_sprite_t* sprite)
 {
   const double now = glfwGetTime();
-  if (wb_sprite_is_animation_looping(sprite, animation)) return now;
-  return fmod(now, wb_sprite_get_animation_length(sprite, animation) + HOLD_SECONDS);
+  const float length = wb_sprite_get_animation_length(sprite, animation);
+  if (!wb_sprite_is_animation_looping(sprite, animation)) return fmod(now, length + HOLD_SECONDS);
+  return length > 0 ? fmod(now, length) : 0;
+}
+
+// Without this the sprite still plays, but stays as it is.
+static void start_watching(files_t files)
+{
+  glfwWindowHint(GLFW_VISIBLE, false);
+  GLFWwindow* context = glfwCreateWindow(1, 1, "", NULL, window); // only for its OpenGL
+  if (context == NULL || !watch_start(files, context))
+    fprintf(stderr, "Cannot watch the files, so later changes to them will not show\n");
+}
+
+// Swaps in whatever has finished loading, between two frames. Returns whether there is another sprite.
+static bool take_changes(wb_sprite_t** sprite, poses_t poses)
+{
+  const changes_t changes = watch_take();
+  if (changes.texture != NULL)
+  {
+    wb_texture_free(texture);
+    texture = changes.texture;
+  }
+  if (changes.sprite == NULL) return false;
+  // Another length would put the same clock at another place, so start it from the place itself.
+  glfwSetTime(find_time(*sprite));
+  wb_sprite_free(*sprite);
+  *sprite = changes.sprite;
+  if (!poses.is_margin_given) poses.margin = stage_choose_margin(*sprite, false);
+  place_sprite(*sprite, poses);
+  return true;
+}
+
+// Gets everything ready to draw the sprite.
+static bool prepare(wb_sprite_t* sprite, const char* image, poses_t poses)
+{
+  return load_image(image) && place_sprite(sprite, poses);
+}
+
+// Returns false if there is nothing to see.
+static bool place_sprite(wb_sprite_t* sprite, poses_t poses)
+{
+  margin = poses.margin;
+  file_scale = wb_sprite_get_scale(sprite);
+  if (!load_find_bounds(sprite, &bounds)) return false;
+  animation = poses.animation != NULL && load_has_animation(sprite, poses.animation) ? poses.animation : NULL;
+  wb_sprite_reset_animation_selection(sprite, animation);
+  return true;
 }
 
 // ---- Draw ----
@@ -315,44 +379,6 @@ static void draw_logo(wb_size_t size, float scale, float space)
   glScalef(scale, scale, 1);
   wb_mesh_render_with_tex_id(logo, wb_texture_get_id(logo_texture));
   glPopMatrix();
-}
-
-// Uses the frame. Without one, it surrounds every layer that is not hidden, where the layout puts it. That
-// includes the ones that are invisible until an animation shows them. Returns false if there is nothing to
-// see.
-static bool find_bounds(wb_sprite_t* sprite)
-{
-  file_scale = wb_sprite_get_scale(sprite);
-  wb_sprite_reset_animation_selection(sprite, NULL);
-  wb_sprite_render_to_mesh(sprite); // puts the layers in their places
-  float left = INFINITY, bottom = INFINITY, right = -INFINITY, top = -INFINITY;
-  for (int i = 0; i < wb_sprite_layer_count(sprite); i++)
-  {
-    const wb_layer_t* layer = wb_sprite_layer_at(sprite, i);
-    if (wb_layer_is_hidden(layer) || !wb_layer_has_picture(layer)) continue;
-    wb_point_t corners[4];
-    wb_sprite_get_outline(sprite, i, corners);
-    for (int j = 0; j < 4; j++)
-    {
-      left = fminf(left, corners[j].x);
-      right = fmaxf(right, corners[j].x);
-      bottom = fminf(bottom, corners[j].y);
-      top = fmaxf(top, corners[j].y);
-    }
-  }
-  bounds = wb_rect(left, bottom, right - left, top - bottom);
-  float longest = fmaxf(bounds.size.width, bounds.size.height);
-  if (!isfinite(longest) || longest <= 0)
-  {
-    fprintf(stderr, "There is nothing to draw. Is every layer hidden, or without a size?\n");
-    return false;
-  }
-  if (!has_frame(sprite)) return true;
-  // It hangs from the upper left corner of the image, which is 1 wide at a scale of 1.
-  const wb_size_t image = wb_sprite_get_image_size(sprite), frame = wb_sprite_get_frame_size(sprite);
-  const float pixel = file_scale / image.width;
-  bounds = wb_rect(0, (image.height - frame.height) * pixel, frame.width * pixel, frame.height * pixel);
-  return true;
 }
 
 static bool has_frame(const wb_sprite_t* sprite)
@@ -466,6 +492,7 @@ static bool open_window(picture_size_t size, bool is_visible)
 
 static void close_window(void)
 {
+  watch_stop();
   // Textures have to go before OpenGL does.
   texture = wb_texture_free(texture);
   logo_texture = wb_texture_free(logo_texture);
