@@ -487,9 +487,12 @@ static void run_help(wb_rect_t window)
   }
   height = top - top_of(rest);
   ui_finish_scroll();
-  if (ui_button(cut_right(&buttons, 110), ICON_NONE, "Close", BUTTON_BRIGHT)) dialog = DIALOG_NONE;
-  if (is_web && ui_button(cut_left(&buttons, 110), ICON_NONE, "Licenses", BUTTON_NORMAL))
-    file_show_licenses();
+  const float width = fminf(110, (buttons.size.width - 16) / 3);
+  if (ui_button(cut_right(&buttons, width), ICON_NONE, "Close", BUTTON_BRIGHT)) dialog = DIALOG_NONE;
+  if (!is_web) return;
+  if (ui_button(cut_left(&buttons, width), ICON_NONE, "GitHub", BUTTON_NORMAL)) file_show_project();
+  cut_left(&buttons, 8);
+  if (ui_button(cut_left(&buttons, width), ICON_NONE, "Licenses", BUTTON_NORMAL)) file_show_licenses();
 }
 
 // ---- Helpers ----

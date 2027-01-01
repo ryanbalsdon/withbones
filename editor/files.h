@@ -41,6 +41,8 @@ bool file_ends_with(const char* path, const char* ending);
 void file_ask(void);
 // On a web page, opens the licenses of what is inside it in another tab.
 void file_show_licenses(void);
+// On a web page, opens the project's page on GitHub in another tab.
+void file_show_project(void);
 // Returns whether a file has arrived since the last call.
 bool file_take_arrival(char path[PATH_SIZE]);
 void file_add_arrival(const char* path);

@@ -211,6 +211,11 @@ void file_show_licenses(void)
   EM_ASM({ window.open('licenses.txt', '_blank', 'noopener'); });
 }
 
+void file_show_project(void)
+{
+  EM_ASM({ window.open('https://github.com/ryanbalsdon/withbones', '_blank', 'noopener'); });
+}
+
 static void offer_download(const char* path)
 {
   EM_ASM({ Module.offerFile(UTF8ToString($0)); }, path);
@@ -223,6 +228,10 @@ void file_ask(void)
 }
 
 void file_show_licenses(void)
+{
+}
+
+void file_show_project(void)
 {
 }
 
